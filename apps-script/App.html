@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Chamada Orla</title>
+<meta name="claude:search" content="App de chamada para professores de um clube de treino na praia. O professor entra com nome e PIN, marca quem veio em cada turma, manda mensagem pronta no WhatsApp para quem faltou e vê o relatório semanal de faltas e treinos por aluno. Também tem a área do aluno, com gráficos da evolução de força nos exercícios base e da bioimpedância. Visual preto, branco e cinza com formas geométricas e amarelo pontual. Modo demonstração com nomes fictícios.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Chamada Orla · preto, branco e cinzas; amarelo só no que pede ação/atenção.
+   Geometria Bauhaus: círculo = presente, quadrado vazio = ainda não marcado. */
+:root{color-scheme:light;--bg:#fff;--ink:#111;--g:#6e6e6e;--g2:#9a9a9a;--line:#e2e2e2;--soft:#f3f3f1;--y:#f2c300;--wa:#111}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.45 Outfit,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+.wrap{max-width:560px;margin:0 auto;padding:0 max(18px,env(safe-area-inset-left,0px)) calc(96px + env(safe-area-inset-bottom,0px))}
+header{position:sticky;top:0;z-index:5;background:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0 12px;border-bottom:1px solid var(--line)}
+header img{height:30px;width:auto;display:block}
+.who{font-size:14px;color:var(--g);text-align:right;line-height:1.2}
+.who b{color:var(--ink);font-weight:600;display:block}
+.link{background:none;border:0;padding:0;color:var(--g);text-decoration:underline;cursor:pointer;font-size:13px}
+h1{font-size:30px;line-height:1.05;letter-spacing:-.02em;margin:22px 0 4px;font-weight:700}
+h2{font-size:19px;margin:28px 0 10px;font-weight:700;display:flex;align-items:center;gap:8px}
+h2 .sq{width:12px;height:12px;background:var(--ink);display:inline-block}
+h2 .ci{width:12px;height:12px;background:var(--y);border-radius:50%;display:inline-block}
+.sub{color:var(--g);margin:0 0 16px;font-size:15px}
+.row{display:flex;gap:8px;align-items:center}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:9px 15px;min-height:42px;cursor:pointer;font-size:15px;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.field{display:block;margin:0 0 14px}
+.field span{display:block;font-size:14px;color:var(--g);margin-bottom:5px}
+input[type=text],input[type=tel],input[type=date],input[type=password],input[type=search],select{width:100%;font-size:16px;border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;background:#fff;min-height:48px}
+input:focus,select:focus{border-color:var(--ink);outline:none}
+:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.btn{font-weight:600;font-size:16px;border-radius:999px;min-height:50px;padding:0 22px;cursor:pointer;border:1.5px solid var(--ink);background:var(--ink);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn.out{background:#fff;color:var(--ink)}
+.btn.sm{min-height:38px;padding:0 14px;font-size:14px}
+.btn.full{width:100%}
+.btn svg{width:20px;height:20px;flex:none}
+.btn:disabled{opacity:.45;cursor:default}
+.wa{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid var(--ink);border-radius:999px;min-height:38px;padding:0 13px;font-size:14px;font-weight:600;color:var(--ink);text-decoration:none;background:#fff;flex:none}
+.wa svg{width:16px;height:16px}
+.wa.hot{background:var(--y);border-color:var(--y)}
+/* lista de chamada */
+.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.list li{border-bottom:1px solid var(--line)}
+.al{display:flex;align-items:center;gap:14px;width:100%;background:none;border:0;padding:13px 2px;text-align:left;cursor:pointer;min-height:60px}
+.mk{width:30px;height:30px;flex:none;border:2px solid var(--ink);border-radius:4px;transition:border-radius .18s,background .18s;position:relative}
+.on .mk{border-radius:50%;background:var(--ink)}
+.on .mk::after{content:"";position:absolute;left:9px;top:5px;width:7px;height:12px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.nm{flex:1;font-size:17px;font-weight:500;line-height:1.2}
+.nm small{display:block;color:var(--g);font-size:13px;font-weight:400;margin-top:2px}
+.tag{font-size:12px;border-radius:999px;padding:2px 8px;background:var(--soft);color:#333;white-space:nowrap}
+.tag.y{background:var(--y);color:#111}
+.count{display:flex;align-items:baseline;gap:8px;margin:18px 0 10px}
+.count b{font-size:40px;line-height:1;font-weight:700;letter-spacing:-.02em}
+.count span{color:var(--g)}
+.status{font-size:13px;color:var(--g);min-height:18px}
+.status.err{color:#b00020}
+/* cartões e números */
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 4px}
+.tile{background:var(--soft);border-radius:14px;padding:12px 12px 10px}
+.tile b{display:block;font-size:26px;line-height:1.1;font-weight:700}
+.tile span{font-size:12.5px;color:var(--g);line-height:1.25;display:block}
+.tile.y{background:var(--y)}
+.tile.y span{color:#333}
+.item{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+.item .nm{font-size:16px}
+.barw{flex:1;max-width:90px;height:8px;background:var(--soft);border-radius:4px;overflow:hidden}
+.barw i{display:block;height:100%;background:var(--ink)}
+.num{font-weight:700;font-variant-numeric:tabular-nums;min-width:22px;text-align:right}
+.empty{color:var(--g);padding:16px 0;font-size:15px}
+.box{background:var(--soft);border-radius:16px;padding:16px;margin:12px 0}
+/* navegação */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav .in{max-width:560px;margin:0 auto;display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+nav button{background:none;border:0;padding:9px 0 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12.5px;color:var(--g)}
+nav button i{width:20px;height:20px;border:2px solid currentColor;display:block}
+nav button:nth-child(1) i{border-radius:50%}
+nav button:nth-child(3) i{border-radius:0 0 0 100%}
+nav button:nth-child(4) i{border-radius:20px 20px 0 0;height:12px;margin-top:8px}
+nav button[aria-current=page]{color:var(--ink);font-weight:600}
+nav button[aria-current=page] i{background:var(--ink)}
+/* login */
+.login{min-height:100vh;display:flex;flex-direction:column;justify-content:center;max-width:400px;margin:0 auto;padding:30px 22px}
+.login img{width:170px;margin-bottom:34px}
+.art{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;height:64px;margin-bottom:26px}
+.art span{background:var(--ink)}
+.art .c{border-radius:50%}
+.art .q{border-radius:0 0 0 100%;background:var(--y)}
+.art .s{background:var(--soft);border:2px solid var(--ink)}
+.art .h{border-radius:64px 64px 0 0;align-self:end;height:50%;background:var(--g2)}
+.msg{color:#b00020;font-size:14px;min-height:20px;margin:4px 0 10px}
+/* folha (formulário sobreposto) */
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}
+.sheet .pn{background:#fff;width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow:auto}
+.sheet h3{margin:0 0 16px;font-size:22px}
+.toggle{display:flex;align-items:center;gap:10px;margin:4px 0 16px;font-size:15px}
+.toggle input{width:22px;height:22px;accent-color:#111}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1}
+.foot{color:var(--g);font-size:12px;margin:30px 0 0;line-height:1.4}
+.hidden{display:none!important}
+/* evolução */
+.cds{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.cd{border:1.5px solid var(--line);border-radius:16px;padding:14px 14px 8px}
+.cdh{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.cdn{font-weight:600;font-size:16px}
+.cdh b{font-size:24px;font-weight:700;white-space:nowrap}
+.dl{display:block;font-size:13px;color:var(--g);margin-top:2px}
+.dl.up{color:var(--ink);font-weight:600}
+.fig{position:relative;height:110px;margin-top:6px;touch-action:pan-y}
+.fig svg{display:block;overflow:visible}
+.tip{position:absolute;background:var(--ink);color:#fff;font-size:13px;padding:4px 9px;border-radius:8px;white-space:nowrap;pointer-events:none}
+.tb{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}
+.tb th,.tb td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.tb th:first-child,.tb td:first-child{text-align:left;white-space:normal}
+.tb th{color:var(--g);font-weight:500}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--soft);border-radius:999px;padding:4px;margin-bottom:18px}
+.seg button{border:0;background:none;border-radius:999px;min-height:42px;cursor:pointer;font-weight:600;color:var(--g)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const LOGO = 'data:image/png;base64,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';
+const WA_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.5-.2z"/></svg>';
+
+/* ---------- ponte com o servidor (Apps Script) ou modo demonstração ---------- */
+const API_URL = '';   // endereço /exec do Apps Script, preenchido na versão hospedada fora do Google
+const NO_GOOGLE = !(window.google && google.script && google.script.run);
+const DEMO = NO_GOOGLE && !API_URL;
+const APP_LINK = NO_GOOGLE && API_URL ? location.origin + location.pathname : '';
+function api(fn, ...args) {
+  if (DEMO) return Demo.call(fn, args);
+  if (NO_GOOGLE) return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) })
+    .then(r => r.json()).then(j => { if (!j.ok) throw new Error(j.erro); return j.r; });
+  return new Promise((ok, fail) => {
+    google.script.run.withSuccessHandler(ok).withFailureHandler(e => fail(e))[fn](...args);
+  });
+}
+
+/* ---------- utilidades ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TZ = 'America/Sao_Paulo';
+function hojeISO(d = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+function isoParaData(iso) { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d, 12)); }
+function somaDias(iso, n) { const d = isoParaData(iso); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+function diaSemana(iso) { return isoParaData(iso).getUTCDay(); }
+function br(iso) { if (!iso) return '—'; const [y, m, d] = iso.split('-'); return d + '/' + m; }
+function diaExtenso(iso) {
+  const hoje = hojeISO();
+  if (iso === hoje) return 'hoje';
+  if (iso === somaDias(hoje, -1)) return 'ontem';
+  return ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][diaSemana(iso)] + ' (' + br(iso) + ')';
+}
+function primeiroNome(n) { return String(n).trim().split(/\s+/)[0]; }
+function telBR(t) {
+  t = String(t || '').replace(/\D/g, '');
+  if (!t) return '';
+  return (t.length <= 11 ? '55' : '') + t;
+}
+function telFmt(t) {
+  t = String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+  if (t.length === 11) return `(${t.slice(0,2)}) ${t.slice(2,7)}-${t.slice(7)}`;
+  if (t.length === 10) return `(${t.slice(0,2)}) ${t.slice(2,6)}-${t.slice(6)}`;
+  return t;
+}
+function linkWA(aluno, modelo, dia) {
+  const tel = telBR(aluno.tel);
+  if (!tel) return '';
+  const txt = modelo.replace('{nome}', primeiroNome(aluno.nome)).replace('{prof}', S.eu.nome).replace('{dia}', dia || 'de hoje');
+  return 'https://wa.me/' + tel + '?text=' + encodeURIComponent(txt);
+}
+function waBtn(aluno, modelo, dia, rotulo = 'WhatsApp', hot = false) {
+  const href = linkWA(aluno, modelo, dia);
+  if (!href) return '<span class="tag">sem telefone</span>';
+  return `<a class="wa${hot ? ' hot' : ''}" href="${href}" target="_blank" rel="noopener">${WA_ICON}${esc(rotulo)}</a>`;
+}
+let toastT;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2200); }
+function erroTxt(e) { return String((e && e.message) || e || 'Erro').replace(/^Error:\s*/, '').replace(/^Exception:\s*/, ''); }
+function tratarErro(e) {
+  const m = erroTxt(e);
+  if (/SESSAO/.test(m)) { sair(); toast('Entre de novo, por favor.'); return; }
+  toast(m);
+}
+
+/* ---------- estado ---------- */
+const S = { modo: location.hash === '#aluno' ? 'aluno' : (localStorage.getItem('orla_modo') || 'prof'), tokenAluno: localStorage.getItem('orla_aluno') || '', token: localStorage.getItem('orla_token') || '', eu: null, turmas: [], alunos: [], aba: 'chamada', data: hojeISO(), turma: '', presentes: new Set(), emOutra: new Set(), feita: false, periodo: 'semana', rel: null };
+const turmaNome = id => (S.turmas.find(t => t.id === id) || {}).nome || 'Sem turma';
+
+/* ---------- login ---------- */
+function telaLogin(msg = '') {
+  const al = S.modo === 'aluno';
+  $('#app').innerHTML = `
+  <div class="login">
+    <img src="${LOGO}" alt="Orla Club Brazil">
+    <div class="art" aria-hidden="true"><span class="c"></span><span class="s"></span><span class="q"></span><span class="h"></span></div>
+    <div class="seg" role="group" aria-label="Tipo de acesso"><button data-m="aluno" aria-pressed="${al}">Sou aluno</button><button data-m="prof" aria-pressed="${!al}">Sou professor</button></div>
+    <h1 style="margin-top:0">${al ? 'Minha evolução' : 'Chamada'}</h1>
+    <p class="sub">${al ? 'Entre com seu WhatsApp e o PIN que o professor te enviou.' : 'Entre com seu nome e PIN.'}</p>
+    ${al ? `<label class="field"><span>WhatsApp com DDD</span><input id="ln" type="tel" inputmode="tel" autocomplete="tel" placeholder="(27) 99999-9999" value="${esc(localStorage.getItem('orla_tel') || '')}"></label>`
+         : `<label class="field"><span>Nome</span><input id="ln" type="text" autocomplete="username" value="${esc(localStorage.getItem('orla_nome') || '')}"></label>`}
+    <label class="field"><span>PIN</span><input id="lp" type="password" inputmode="numeric" autocomplete="current-password"></label>
+    <div class="msg" id="lm">${esc(msg)}</div>
+    <button class="btn full" id="lb">Entrar</button>
+    <p class="foot">Dados dos alunos são confidenciais e de uso exclusivo da equipe Orla e do próprio aluno.${DEMO ? '<br><b>Demonstração:</b> professor Pedro (direção) ou Douglas, PIN 0000. Aluna: (27) 99900-0000, PIN 0000.' : ''}</p>
+  </div>`;
+  document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { S.modo = b.dataset.m; localStorage.setItem('orla_modo', S.modo); telaLogin(); });
+  const go = async () => {
+    $('#lb').disabled = true; $('#lm').textContent = '';
+    try {
+      if (al) {
+        const r = await api('entrarAluno', $('#ln').value, $('#lp').value);
+        S.tokenAluno = r.token; localStorage.setItem('orla_aluno', r.token); localStorage.setItem('orla_tel', $('#ln').value);
+      } else {
+        const r = await api('entrar', $('#ln').value, $('#lp').value);
+        S.token = r.token; localStorage.setItem('orla_token', r.token); localStorage.setItem('orla_nome', r.nome);
+      }
+      iniciar();
+    } catch (e) { $('#lm').textContent = erroTxt(e); $('#lb').disabled = false; }
+  };
+  $('#lb').onclick = go;
+  $('#lp').onkeydown = e => { if (e.key === 'Enter') go(); };
+}
+function sair() { S.token = ''; S.aba = 'chamada'; S.turma = ''; S.relTurma = ''; localStorage.removeItem('orla_token'); telaLogin(); }
+
+async function iniciar() {
+  if (S.modo === 'aluno') return S.tokenAluno ? telaAluno() : telaLogin();
+  if (!S.token) return telaLogin();
+  $('#app').innerHTML = '<div class="login"><img src="' + LOGO + '" alt="Orla Club Brazil"><p class="sub">Carregando…</p></div>';
+  try {
+    const d = await api('carregar', S.token);
+    Object.assign(S, { eu: d.eu, turmas: d.turmas, alunos: d.alunos, msg: d.msg, alertaFaltas: d.alertaFaltas, equipe: d.equipe || [] });
+    if (!S.turma || !S.turmas.some(t => t.id === S.turma)) S.turma = turmaSugerida();
+    if (S.aba === 'equipe' && !S.eu.direcao) S.aba = 'chamada';
+    moldura(); ir(S.aba);
+  } catch (e) { if (/SESSAO/.test(erroTxt(e))) sair(); else telaLogin(erroTxt(e)); }
+}
+
+function turmaSugerida(data = S.data) {
+  const ativas = S.turmas.filter(t => t.ativa);
+  const d = DIAS[diaSemana(data)];
+  const doDia = ativas.filter(t => !t.dias || t.dias.toLowerCase().replace(/sab/g, 'sáb').includes(d));
+  const agora = new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date());
+  const lista = doDia.length ? doDia : ativas;
+  lista.sort((a, b) => Math.abs(minutos(a.horario) - minutos(agora)) - Math.abs(minutos(b.horario) - minutos(agora)));
+  return (lista[0] || {}).id || '';
+}
+function minutos(h) { const m = String(h || '').match(/(\d{1,2})[:h]?(\d{2})?/); return m ? (+m[1]) * 60 + (+(m[2] || 0)) : 0; }
+
+/* ---------- moldura ---------- */
+function moldura() {
+  const abas = [['chamada', 'Chamada'], ['alunos', 'Alunos'], ['relatorio', 'Relatório']];
+  if (S.eu.direcao) abas.push(['equipe', 'Equipe']);
+  $('#app').innerHTML = `
+  <div class="wrap">
+    <header><img src="${LOGO}" alt="Orla Club Brazil">
+      <div class="who"><b>${esc(S.eu.nome)}</b>${S.eu.direcao ? 'direção · ' : ''}<button class="link" id="out">sair</button></div></header>
+    <main id="main"></main>
+  </div>
+  <nav><div class="in">${abas.map(([k, t]) => `<button data-aba="${k}"><i></i>${t}</button>`).join('')}</div></nav>`;
+  $('#out').onclick = sair;
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => ir(b.dataset.aba));
+}
+function ir(aba) {
+  S.aba = aba;
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.aba === aba ? 'page' : 'false'));
+  window.scrollTo(0, 0);
+  ({ chamada: telaChamada, alunos: telaAlunos, relatorio: telaRelatorio, equipe: telaEquipe })[aba]();
+}
+
+/* ---------- CHAMADA ---------- */
+let salvarT, salvando = false, pendente = false;
+async function telaChamada() {
+  const m = $('#main');
+  if (!S.turmas.length) {
+    m.innerHTML = `<h1>Chamada</h1><p class="empty">${S.eu.direcao ? 'Crie a primeira turma na aba Equipe.' : 'Você ainda não tem turma. Peça à direção para te colocar como professor de uma turma.'}</p>`;
+    return;
+  }
+  m.innerHTML = `
+    <h1>Chamada</h1>
+    <div class="row" style="margin:12px 0 10px"><input type="date" id="dt" value="${S.data}" max="${hojeISO()}" aria-label="Data da aula"></div>
+    <div class="chips" id="tc">${S.turmas.filter(t => t.ativa || t.id === S.turma).map(t => `<button class="chip" data-t="${t.id}" aria-pressed="${t.id === S.turma}">${esc(t.nome)}${t.horario ? ' · ' + esc(t.horario) : ''}</button>`).join('')}</div>
+    <div id="cl"><p class="empty">Carregando…</p></div>`;
+  $('#dt').onchange = e => { if (!e.target.value) return; S.data = e.target.value; S.turma = turmaSugerida(); telaChamada(); };
+  document.querySelectorAll('#tc .chip').forEach(b => b.onclick = () => { S.turma = b.dataset.t; telaChamada(); });
+  try {
+    const r = await api('abrirChamada', S.token, S.data, S.turma);
+    S.salvoHora = ''; S.presentes = new Set(r.presentes); S.emOutra = new Set(r.emOutraTurma); S.feita = r.feita; S.por = r.por;
+    desenharChamada();
+  } catch (e) { tratarErro(e); }
+}
+function desenharChamada() {
+  const al = S.alunos.filter(a => a.turma === S.turma && (a.ativo || S.presentes.has(a.id))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+  const faltantes = al.filter(a => !S.presentes.has(a.id) && !S.emOutra.has(a.id));
+  const n = al.filter(a => S.presentes.has(a.id)).length;
+  $('#cl').innerHTML = !al.length ? `<p class="empty">Nenhum aluno nesta turma. Cadastre na aba Alunos.</p>` : `
+    <div class="count"><b>${n}</b><span>de ${al.length} presentes · ${esc(diaExtenso(S.data))}</span></div>
+    <div class="status" id="st">${S.feita ? 'Chamada salva' + (S.salvoHora ? ' às ' + S.salvoHora : '') + (S.por && S.por !== S.eu.nome ? ' por ' + esc(S.por) : '') + '.' : 'Toque no nome de quem veio. Salva sozinho.'}</div>
+    <ul class="list" id="ls">${al.map(a => `
+      <li><button class="al${S.presentes.has(a.id) ? ' on' : ''}" data-id="${a.id}" aria-pressed="${S.presentes.has(a.id)}">
+        <span class="mk"></span><span class="nm">${esc(a.nome)}${S.emOutra.has(a.id) && !S.presentes.has(a.id) ? '<small>treinou em outra turma neste dia</small>' : ''}</span>
+      </button></li>`).join('')}</ul>
+    ${S.feita || n ? `
+    <h2><span class="ci"></span>Faltaram ${esc(diaExtenso(S.data))} (${faltantes.length})</h2>
+    ${faltantes.length ? faltantes.map(a => `<div class="item"><span class="nm">${esc(a.nome)}</span>${waBtn(a, S.msg.falta, 'de ' + diaExtenso(S.data), 'Mensagem')}</div>`).join('') : '<p class="empty">Turma completa.</p>'}` : ''}`;
+  document.querySelectorAll('#ls .al').forEach(b => b.onclick = () => {
+    const id = b.dataset.id;
+    S.presentes.has(id) ? S.presentes.delete(id) : S.presentes.add(id);
+    b.classList.toggle('on'); b.setAttribute('aria-pressed', S.presentes.has(id));
+    const c = document.querySelector('.count b'); if (c) c.textContent = al.filter(a => S.presentes.has(a.id)).length;
+    agendarSalvar();
+  });
+}
+function agendarSalvar() {
+  const st = $('#st'); if (st) { st.className = 'status'; st.textContent = 'Salvando…'; }
+  clearTimeout(salvarT); salvarT = setTimeout(salvarAgora, 900);
+}
+async function salvarAgora() {
+  if (salvando) { pendente = true; return; }
+  salvando = true;
+  const data = S.data, turma = S.turma, ids = [...S.presentes];
+  try {
+    const r = await api('salvarChamada', S.token, data, turma, ids);
+    S.feita = true; S.por = S.eu.nome; S.salvoHora = r.hora.slice(-5);
+    const st = $('#st'); if (st && S.data === data && S.turma === turma) { st.textContent = `Chamada salva às ${r.hora.slice(-5)} · ${r.total} presentes.`; }
+    if (!document.querySelector('#cl h2') && S.aba === 'chamada') desenharChamada();
+  } catch (e) {
+    if (/SESSAO/.test(erroTxt(e))) return tratarErro(e);
+    const st = $('#st'); if (st) { st.className = 'status err'; st.textContent = 'Sem conexão. Tentando de novo…'; }
+    setTimeout(() => { if (S.data === data && S.turma === turma) salvarAgora(); }, 4000);
+  } finally {
+    salvando = false;
+    if (pendente) { pendente = false; salvarAgora(); }
+  }
+}
+
+/* ---------- ALUNOS ---------- */
+function telaAlunos() {
+  const m = $('#main');
+  m.innerHTML = `
+    <h1>Alunos</h1>
+    <p class="sub">${S.eu.direcao ? 'Todos os alunos do Orla.' : 'Alunos das suas turmas.'}</p>
+    <div class="row" style="margin-bottom:10px"><input type="search" id="bq" placeholder="Buscar nome" aria-label="Buscar aluno"><button class="btn" id="na" style="flex:none">+ Novo</button></div>
+    <div class="chips" id="ft"><button class="chip" data-t="" aria-pressed="true">Todas</button>${S.turmas.map(t => `<button class="chip" data-t="${t.id}" aria-pressed="false">${esc(t.nome)}</button>`).join('')}<button class="chip" data-t="_inativos" aria-pressed="false">Inativos</button></div>
+    <div id="la"></div>`;
+  let filtro = '';
+  const desenhar = () => {
+    const q = $('#bq').value.trim().toLowerCase();
+    let l = S.alunos.filter(a => filtro === '_inativos' ? !a.ativo : a.ativo && (!filtro || a.turma === filtro));
+    if (q) l = l.filter(a => a.nome.toLowerCase().includes(q));
+    l.sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+    $('#la').innerHTML = l.length ? `<p class="sub" style="margin:6px 0">${l.length} aluno${l.length > 1 ? 's' : ''}</p>` + l.map(a => `
+      <div class="item"><button class="al" style="padding:0;min-height:44px" data-id="${a.id}"><span class="nm">${esc(a.nome)}<small>${esc(turmaNome(a.turma))}${a.tel ? ' · ' + esc(telFmt(a.tel)) : ''}</small></span></button>
+      ${a.tel ? `<a class="wa" href="https://wa.me/${telBR(a.tel)}" target="_blank" rel="noopener" aria-label="WhatsApp de ${esc(a.nome)}">${WA_ICON}</a>` : '<span class="tag">sem telefone</span>'}</div>`).join('')
+      : '<p class="empty">Nenhum aluno aqui ainda.</p>';
+    document.querySelectorAll('#la .al').forEach(b => b.onclick = () => formAluno(S.alunos.find(a => a.id === b.dataset.id)));
+  };
+  $('#bq').oninput = desenhar;
+  document.querySelectorAll('#ft .chip').forEach(b => b.onclick = () => { filtro = b.dataset.t; document.querySelectorAll('#ft .chip').forEach(x => x.setAttribute('aria-pressed', x === b)); desenhar(); });
+  $('#na').onclick = () => formAluno(null);
+  desenhar();
+}
+function folha(html, aoMontar) {
+  const d = document.createElement('div'); d.className = 'sheet';
+  d.innerHTML = `<div class="pn" role="dialog" aria-modal="true">${html}</div>`;
+  d.onclick = e => { if (e.target === d) d.remove(); };
+  document.body.appendChild(d); aoMontar(d, () => d.remove());
+}
+function opcoesTurma(sel) { return S.turmas.map(t => `<option value="${t.id}"${t.id === sel ? ' selected' : ''}>${esc(t.nome)}${t.horario ? ' · ' + esc(t.horario) : ''}</option>`).join(''); }
+function formAluno(a) {
+  const novo = !a; a = a || { nome: '', tel: '', turma: S.turma || (S.turmas[0] || {}).id, ativo: true };
+  folha(`<h3>${novo ? 'Novo aluno' : 'Editar aluno'}</h3>
+    <label class="field"><span>Nome completo</span><input id="fn" type="text" value="${esc(a.nome)}" autocomplete="off"></label>
+    <label class="field"><span>WhatsApp com DDD</span><input id="fp" type="tel" inputmode="tel" placeholder="(27) 99999-9999" value="${esc(telFmt(a.tel))}"></label>
+    <label class="field"><span>Turma</span><select id="fs">${opcoesTurma(a.turma)}</select></label>
+    <div class="g2"><label class="field"><span>Sexo</span><select id="fx">${['', 'Feminino', 'Masculino'].map(o => `<option${o === (a.sexo || '') ? ' selected' : ''}>${o}</option>`).join('')}</select></label>
+    <label class="field"><span>Nível</span><select id="fv">${['', 'Iniciante', 'Intermediário', 'Avançado'].map(o => `<option${o === (a.nivel || '') ? ' selected' : ''}>${o}</option>`).join('')}</select></label></div>
+    ${novo ? '' : `<button class="btn out full" id="fe" style="margin:0 0 14px">Evolução, avaliações e acesso do aluno</button>`}
+    ${novo ? '' : `<label class="toggle"><input type="checkbox" id="fa" ${a.ativo ? 'checked' : ''}> Aluno ativo</label>`}
+    <div class="msg" id="fm"></div>
+    <div class="row"><button class="btn out" id="fc">Cancelar</button><button class="btn" id="fo" style="flex:1">Salvar</button></div>
+    <p class="foot">Guarde aqui só nome, telefone e turma. Informações de saúde ficam fora deste app.</p>`, (d, fechar) => {
+    d.querySelector('#fc').onclick = fechar;
+    if (!novo) d.querySelector('#fe').onclick = () => painelAlunoProf(a);
+    d.querySelector('#fo').onclick = async () => {
+      const b = d.querySelector('#fo'); b.disabled = true;
+      const dados = { id: a.id, nome: d.querySelector('#fn').value, tel: d.querySelector('#fp').value, turma: d.querySelector('#fs').value, sexo: d.querySelector('#fx').value, nivel: d.querySelector('#fv').value, ativo: novo ? true : d.querySelector('#fa').checked };
+      try {
+        const id = await api('salvarAluno', S.token, dados);
+        const tel = String(dados.tel).replace(/\D/g, '');
+        if (novo) S.alunos.push({ id, nome: dados.nome.trim(), tel, turma: dados.turma, sexo: dados.sexo, nivel: dados.nivel, ativo: true, desde: hojeISO() });
+        else Object.assign(a, { nome: dados.nome.trim(), tel, turma: dados.turma, sexo: dados.sexo, nivel: dados.nivel, ativo: dados.ativo });
+        fechar(); toast(novo ? 'Aluno cadastrado' : 'Alterações salvas'); ir(S.aba);
+      } catch (e) { d.querySelector('#fm').textContent = erroTxt(e); b.disabled = false; }
+    };
+    setTimeout(() => d.querySelector('#fn').focus(), 50);
+  });
+}
+
+
+/* ---------- EVOLUÇÃO (aluno e professor) ---------- */
+const EXS = [['terra', 'Terra'], ['remada', 'Remada curvada'], ['agachamento', 'Agachamento'], ['supino', 'Supino'], ['hip', 'Hip thrust']];
+const BIO = [['peso', 'Peso', 'kg'], ['gordura', 'Gordura corporal', '%'], ['massaGorda', 'Massa gorda', 'kg'], ['massaMuscular', 'Massa muscular', 'kg'], ['musculoEsq', 'Músculo esquelético', 'kg'], ['agua', 'Água corporal', '%'], ['visceral', 'Gordura visceral', ''], ['tmb', 'Taxa metabólica basal', 'kcal']];
+const BIO_GRAF = ['peso', 'gordura', 'massaMuscular'];
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const mesAno = iso => MESES[+iso.slice(5, 7) - 1] + '/' + iso.slice(2, 4);
+const fmtN = (v, u) => v == null ? '—' : String(Math.round(v * 10) / 10).replace('.', ',') + (u ? (u === '%' ? '%' : ' ' + u) : '');
+
+// Série de um campo ao longo das avaliações (ignora vazios)
+const serie = (lista, k) => lista.filter(x => x[k] != null && !isNaN(x[k])).map(x => ({ d: x.data, v: Number(x[k]) }));
+
+// Variação neutra: subir carga é ganho; queda vira "nova referência", sem vermelho
+function deltaForca(s) {
+  if (s.length < 2) return s.length ? '<span class="dl">primeira avaliação</span>' : '';
+  const a = s[0].v, b = s[s.length - 1].v, dif = b - a;
+  if (dif > 0) return `<span class="dl up">+${fmtN(dif, 'kg')} desde ${mesAno(s[0].d)}${a ? ' · +' + Math.round(dif / a * 100) + '%' : ''}</span>`;
+  if (dif === 0) return `<span class="dl">mesma carga desde ${mesAno(s[0].d)}</span>`;
+  return `<span class="dl">nova referência em ${mesAno(s[s.length - 1].d)}</span>`;
+}
+function deltaBio(s, u) {
+  if (s.length < 2) return s.length ? '<span class="dl">primeira medição</span>' : '';
+  const dif = s[s.length - 1].v - s[s.length - 2].v;
+  return `<span class="dl">${dif === 0 ? 'igual à' : (dif > 0 ? '+' : '−') + fmtN(Math.abs(dif), u) + ' desde a'} medição de ${mesAno(s[s.length - 2].d)}</span>`;
+}
+const fig = (s, u) => `<div class="fig" data-u="${u}" data-pts='${esc(JSON.stringify(s))}'></div>`;
+
+function evolucaoHTML(d, ehAluno) {
+  const av = d.avaliacoes || [], bi = d.bios || [];
+  const forca = EXS.map(([k, n]) => {
+    const s = serie(av, k);
+    return `<div class="cd"><div class="cdh"><span class="cdn">${n}</span><b>${s.length ? fmtN(s[s.length - 1].v, 'kg') : '—'}</b></div>${deltaForca(s)}${s.length ? fig(s, 'kg') : ''}</div>`;
+  }).join('');
+  const ultima = bi[bi.length - 1];
+  const graf = BIO_GRAF.map(k => {
+    const [, n, u] = BIO.find(x => x[0] === k), s = serie(bi, k);
+    return `<div class="cd"><div class="cdh"><span class="cdn">${n}</span><b>${s.length ? fmtN(s[s.length - 1].v, u) : '—'}</b></div>${deltaBio(s, u)}${s.length ? fig(s, u) : ''}</div>`;
+  }).join('');
+  const tabela = ultima ? `<table class="tb"><thead><tr><th>Medida</th>${bi.slice(-3).map(x => `<th>${mesAno(x.data)}</th>`).join('')}</tr></thead><tbody>
+    ${BIO.filter(([k]) => !BIO_GRAF.includes(k)).map(([k, n, u]) => `<tr><td>${n}</td>${bi.slice(-3).map(x => `<td>${fmtN(x[k], u)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
+  return `
+    <h2><span class="sq"></span>Força nos exercícios base</h2>
+    <p class="sub" style="margin-top:-4px">Carga para 4 a 6 repetições, a cada avaliação trimestral.</p>
+    ${av.length ? `<div class="cds">${forca}</div>` : `<p class="empty">${ehAluno ? 'Sua primeira avaliação de força aparece aqui.' : 'Nenhuma avaliação de força ainda.'}</p>`}
+    <h2><span class="sq" style="border-radius:50%"></span>Composição corporal</h2>
+    ${bi.length ? `<div class="cds">${graf}</div>${tabela}
+      ${ultima.arquivo ? `<button class="btn out full" data-arq="${ultima.id}" style="margin-top:12px">Ver relatório completo de ${mesAno(ultima.data)}</button>` : ''}`
+      : `<p class="empty">${ehAluno ? 'Sua bioimpedância aparece aqui depois da primeira medição.' : 'Nenhuma bioimpedância ainda.'}</p>`}`;
+}
+
+function ligarEvolucao(raiz, token) {
+  desenharFigs(raiz);
+  raiz.querySelectorAll('[data-arq]').forEach(b => b.onclick = async () => {
+    b.disabled = true; const t = b.textContent; b.textContent = 'Abrindo…';
+    try {
+      const url = await api('verArquivo', token, b.dataset.arq);
+      if (!url) { toast('Na demonstração não há arquivo.'); return; }
+      folha(url.startsWith('data:application/pdf') ? `<h3>Relatório</h3><a class="btn full" href="${url}" download="relatorio-bio.pdf">Baixar PDF</a>`
+        : `<h3>Relatório</h3><img src="${url}" alt="Relatório de bioimpedância" style="width:100%;border-radius:12px">`, (d, f) => {});
+    } catch (e) { tratarErro(e); } finally { b.disabled = false; b.textContent = t; }
+  });
+}
+
+// Linha única por medida: traço 2px em tinta, pontos 8px, último ponto rotulado, dica ao passar o dedo
+function desenharFigs(raiz) {
+  raiz.querySelectorAll('.fig').forEach(el => {
+    const s = JSON.parse(el.dataset.pts), u = el.dataset.u;
+    const draw = () => {
+      const W = el.clientWidth, H = el.clientHeight; if (!W) return;
+      const pl = 6, pr = 44, pt = 14, pb = 20;
+      const vs = s.map(p => p.v); let lo = Math.min(...vs), hi = Math.max(...vs);
+      if (hi === lo) { lo -= 1; hi += 1; } const pad = (hi - lo) * .15; lo -= pad; hi += pad;
+      const x = i => s.length === 1 ? (W - pr + pl) / 2 : pl + i * (W - pl - pr) / (s.length - 1);
+      const y = v => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb);
+      const path = s.map((p, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p.v).toFixed(1)).join('');
+      const last = s[s.length - 1];
+      el.innerHTML = `<svg width="${W}" height="${H}" aria-label="Evolução: ${s.map(p => mesAno(p.d) + ' ' + fmtN(p.v, u)).join(', ')}" role="img">
+        <line x1="${pl}" x2="${W - pr}" y1="${H - pb}" y2="${H - pb}" stroke="#e2e2e2"/>
+        <path d="${path}" fill="none" stroke="#111" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+        ${s.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.v)}" r="${i === s.length - 1 ? 5 : 4}" fill="${i === s.length - 1 ? '#111' : '#fff'}" stroke="#111" stroke-width="2"/>`).join('')}
+        <text x="${x(s.length - 1) + 9}" y="${y(last.v) + 4}" font-size="13" font-weight="600" fill="#111">${fmtN(last.v, '')}</text>
+        <text x="${pl}" y="${H - 4}" font-size="12" fill="#6e6e6e">${mesAno(s[0].d)}</text>
+        ${s.length > 1 ? `<text x="${W - pr}" y="${H - 4}" font-size="12" fill="#6e6e6e" text-anchor="end">${mesAno(last.d)}</text>` : ''}
+        <line class="xh" x1="0" x2="0" y1="${pt - 6}" y2="${H - pb}" stroke="#9a9a9a" stroke-width="1" visibility="hidden"/>
+      </svg><div class="tip" hidden></div>`;
+      const svg = el.querySelector('svg'), tip = el.querySelector('.tip'), xh = el.querySelector('.xh');
+      const mostra = ev => {
+        const r = svg.getBoundingClientRect(), mx = ev.clientX - r.left;
+        let i = 0; s.forEach((p, j) => { if (Math.abs(x(j) - mx) < Math.abs(x(i) - mx)) i = j; });
+        xh.setAttribute('x1', x(i)); xh.setAttribute('x2', x(i)); xh.setAttribute('visibility', 'visible');
+        tip.hidden = false; tip.textContent = mesAno(s[i].d) + ' · ' + fmtN(s[i].v, u);
+        tip.style.left = Math.min(Math.max(x(i) - 40, 0), W - 100) + 'px'; tip.style.top = '-8px';
+      };
+      svg.onpointermove = mostra; svg.onpointerdown = mostra;
+      svg.onpointerleave = () => { tip.hidden = true; xh.setAttribute('visibility', 'hidden'); };
+    };
+    draw();
+    if (!el._ro) { el._ro = new ResizeObserver(draw); el._ro.observe(el); }
+  });
+}
+
+/* ---------- ÁREA DO ALUNO ---------- */
+async function telaAluno() {
+  $('#app').innerHTML = '<div class="login"><img src="' + LOGO + '" alt="Orla Club Brazil"><p class="sub">Carregando…</p></div>';
+  let d;
+  try { d = await api('meuPainel', S.tokenAluno); } catch (e) { if (/SESSAO/.test(erroTxt(e))) return sairAluno(); return telaLogin(erroTxt(e)); }
+  const h = hojeISO(), mes = h.slice(0, 7), ano = h.slice(0, 4);
+  const tm = d.treinosMes || {};
+  const noAno = Object.keys(tm).filter(m => m.startsWith(ano)).reduce((s, m) => s + tm[m], 0);
+  const ult6 = []; { let [y, m] = h.split('-').map(Number); for (let i = 0; i < 6; i++) { ult6.unshift(`${y}-${String(m).padStart(2, '0')}`); m--; if (!m) { m = 12; y--; } } }
+  const maxM = Math.max(1, ...ult6.map(m => tm[m] || 0));
+  $('#app').innerHTML = `
+  <div class="wrap" style="padding-bottom:40px">
+    <header><img src="${LOGO}" alt="Orla Club Brazil"><div class="who"><b>${esc(primeiroNome(d.nome))}</b><button class="link" id="out">sair</button></div></header>
+    <h1>Olá, ${esc(primeiroNome(d.nome))}</h1>
+    <p class="sub">Sua evolução no Orla${d.turma ? ' · ' + esc(d.turma) : ''}.</p>
+    <div class="tiles">
+      <div class="tile y"><b>${tm[mes] || 0}</b><span>treinos em ${MESES[+mes.slice(5) - 1]}</span></div>
+      <div class="tile"><b>${noAno}</b><span>treinos em ${ano}</span></div>
+      <div class="tile"><b>${(d.avaliacoes || []).length}</b><span>avaliações de força</span></div>
+    </div>
+    <div id="ev">${evolucaoHTML(d, true)}</div>
+    <h2><span class="sq" style="border-radius:0 0 0 100%"></span>Presença por mês</h2>
+    ${ult6.map(m => `<div class="item"><span class="nm" style="flex:none;width:72px">${mesAno(m + '-01')}</span><span class="barw" style="max-width:none"><i style="width:${(tm[m] || 0) / maxM * 100}%"></i></span><span class="num">${tm[m] || 0}</span></div>`).join('')}
+    <p class="foot">Seus dados são confidenciais: só você e a equipe técnica do Orla têm acesso. Dúvidas sobre os números? Fale com seu professor.</p>
+  </div>`;
+  $('#out').onclick = sairAluno;
+  ligarEvolucao($('#ev'), S.tokenAluno);
+}
+function sairAluno() { S.tokenAluno = ''; localStorage.removeItem('orla_aluno'); telaLogin(); }
+
+/* ---------- PROFESSOR: evolução, avaliações e acesso do aluno ---------- */
+async function painelAlunoProf(a) {
+  folha(`<h3>${esc(a.nome)}</h3>
+    <div class="row" style="flex-wrap:wrap;margin-bottom:6px">
+      <button class="btn sm" id="pxf">+ Força</button><button class="btn sm" id="pxb">+ Bioimpedância</button><button class="btn sm out" id="pxa">Acesso do aluno</button>
+    </div><div id="ph"><p class="empty">Carregando…</p></div>`, async (d, fechar) => {
+    let h = { avaliacoes: [], bios: [] };
+    const carregarH = async () => {
+      try { h = await api('historicoAluno', S.token, a.id); d.querySelector('#ph').innerHTML = evolucaoHTML(h, false); ligarEvolucao(d.querySelector('#ph'), S.token); }
+      catch (e) { tratarErro(e); }
+    };
+    d.querySelector('#pxf').onclick = () => formForca(a, h, carregarH);
+    d.querySelector('#pxb').onclick = () => formBio(a, h, carregarH);
+    d.querySelector('#pxa').onclick = () => formAcesso(a);
+    carregarH();
+  });
+}
+const campoNum = (id, rot, ph) => `<label class="field"><span>${rot}</span><input id="${id}" type="text" inputmode="decimal" placeholder="${esc(ph || '')}"></label>`;
+function formForca(a, h, depois) {
+  const ult = h.avaliacoes[h.avaliacoes.length - 1] || {};
+  folha(`<h3>Avaliação de força</h3><p class="sub">${esc(a.nome)} · carga (kg) para 4 a 6 repetições. Deixe vazio o que não foi testado.</p>
+    <label class="field"><span>Data</span><input id="ad" type="date" value="${hojeISO()}" max="${hojeISO()}"></label>
+    <div class="g2">${EXS.map(([k, n]) => campoNum('e_' + k, n, ult[k] != null ? 'última: ' + fmtN(ult[k], 'kg') : 'kg')).join('')}</div>
+    <label class="field"><span>Observação (opcional)</span><input id="ao" type="text" placeholder="Ex.: remada com halteres"></label>
+    <div class="msg" id="am"></div>
+    <div class="row"><button class="btn out" id="ac">Cancelar</button><button class="btn" id="as" style="flex:1">Salvar avaliação</button></div>`, (d, fechar) => {
+    d.querySelector('#ac').onclick = fechar;
+    d.querySelector('#as').onclick = async () => {
+      const b = d.querySelector('#as'); b.disabled = true;
+      const av = { alunoId: a.id, data: d.querySelector('#ad').value, obs: d.querySelector('#ao').value };
+      EXS.forEach(([k]) => av[k] = d.querySelector('#e_' + k).value.trim());
+      try { await api('salvarAvaliacao', S.token, av); fechar(); toast('Avaliação salva'); depois(); }
+      catch (e) { d.querySelector('#am').textContent = erroTxt(e); b.disabled = false; }
+    };
+  });
+}
+// Reduz a foto do relatório antes de enviar (lado maior 1600px, JPEG)
+function lerArquivo(f) {
+  return new Promise((ok, fail) => {
+    if (!f) return ok(null);
+    const rd = new FileReader();
+    rd.onerror = () => fail(new Error('Não consegui ler o arquivo.'));
+    rd.onload = () => {
+      if (f.type === 'application/pdf') {
+        if (f.size > 4e6) return fail(new Error('PDF maior que 4 MB.'));
+        return ok({ mime: f.type, base64: String(rd.result).split(',')[1] });
+      }
+      const im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        ok({ mime: 'image/jpeg', base64: c.toDataURL('image/jpeg', .82).split(',')[1] });
+      };
+      im.onerror = () => fail(new Error('Formato de imagem não suportado.'));
+      im.src = rd.result;
+    };
+    rd.readAsDataURL(f);
+  });
+}
+function formBio(a, h, depois) {
+  const ult = h.bios[h.bios.length - 1] || {};
+  folha(`<h3>Bioimpedância</h3><p class="sub">${esc(a.nome)} · copie os números do relatório do Fitdays.</p>
+    <label class="field"><span>Data da medição</span><input id="bd" type="date" value="${hojeISO()}" max="${hojeISO()}"></label>
+    <div class="g2">${BIO.map(([k, n, u]) => campoNum('b_' + k, n + (u ? ' (' + u + ')' : ''), ult[k] != null ? 'última: ' + fmtN(ult[k], u) : '')).join('')}</div>
+    <label class="field"><span>Imagem ou PDF do relatório (opcional)</span><input id="bf" type="file" accept="image/*,application/pdf"></label>
+    <div class="msg" id="bm"></div>
+    <div class="row"><button class="btn out" id="bc">Cancelar</button><button class="btn" id="bs" style="flex:1">Salvar medição</button></div>`, (d, fechar) => {
+    d.querySelector('#bc').onclick = fechar;
+    d.querySelector('#bs').onclick = async () => {
+      const b = d.querySelector('#bs'); b.disabled = true; b.textContent = 'Salvando…';
+      try {
+        const bio = { alunoId: a.id, data: d.querySelector('#bd').value, arquivo: await lerArquivo(d.querySelector('#bf').files[0]) };
+        BIO.forEach(([k]) => bio[k] = d.querySelector('#b_' + k).value.trim());
+        await api('salvarBio', S.token, bio); fechar(); toast('Medição salva'); depois();
+      } catch (e) { d.querySelector('#bm').textContent = erroTxt(e); b.disabled = false; b.textContent = 'Salvar medição'; }
+    };
+  });
+}
+async function formAcesso(a, novo = false) {
+  try {
+    const r = await api('acessoAluno', S.token, a.id, novo);
+    a.temAcesso = true;
+    const link = APP_LINK ? APP_LINK + '#aluno' : '(link do app)';
+    const txt = `Oi, ${primeiroNome(r.nome)}! Sua área de aluno do Orla já está no ar. Lá você acompanha suas avaliações de força, sua bioimpedância e seus treinos.\n\nLink: ${link}\nEntre com este WhatsApp e o PIN ${r.pin}.\n\nDica: adicione à tela inicial do celular para abrir como app.`;
+    folha(`<h3>Acesso do aluno</h3>
+      <p class="sub">${esc(r.nome)} entra com o WhatsApp ${esc(telFmt(r.tel))} e o PIN abaixo.</p>
+      <div class="box" style="text-align:center"><span class="sub" style="display:block;margin:0">PIN</span><b style="font-size:40px;letter-spacing:.12em">${esc(r.pin)}</b></div>
+      <a class="btn full" href="https://wa.me/${telBR(r.tel)}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${WA_ICON} Enviar acesso pelo WhatsApp</a>
+      <button class="btn out full" id="np" style="margin-top:10px">Gerar novo PIN</button>
+      <p class="foot">Gere um novo PIN se o aluno esquecer ou se o número mudar. O PIN antigo deixa de valer.</p>`, (d, fechar) => {
+      d.querySelector('#np').onclick = () => { fechar(); formAcesso(a, true); };
+    });
+  } catch (e) { tratarErro(e); }
+}
+
+/* ---------- RELATÓRIO ---------- */
+function periodo(p) {
+  const h = hojeISO(), dw = (diaSemana(h) + 6) % 7; // segunda = 0
+  const seg = somaDias(h, -dw);
+  if (p === 'semana') return [seg, somaDias(seg, 6), 'Esta semana'];
+  if (p === 'passada') return [somaDias(seg, -7), somaDias(seg, -1), 'Semana passada'];
+  if (p === 'mes') return [h.slice(0, 8) + '01', h, 'Este mês'];
+  if (p === 'tri') { const [y, m] = h.split('-').map(Number); const mi = Math.floor((m - 1) / 3) * 3 + 1; return [`${y}-${String(mi).padStart(2, '0')}-01`, h, 'Este trimestre']; }
+}
+async function telaRelatorio() {
+  const m = $('#main');
+  const ps = [['semana', 'Esta semana'], ['passada', 'Semana passada'], ['mes', 'Este mês'], ['tri', 'Trimestre']];
+  m.innerHTML = `
+    <h1>Relatório</h1>
+    <div class="chips" id="pc" style="margin-top:12px">${ps.map(([k, t]) => `<button class="chip" data-p="${k}" aria-pressed="${k === S.periodo}">${t}</button>`).join('')}</div>
+    ${S.turmas.length > 1 ? `<select id="rt" style="margin:6px 0 2px" aria-label="Turma"><option value="">Todas as turmas</option>${opcoesTurma(S.relTurma)}</select>` : ''}
+    <div id="rc"><p class="empty">Calculando…</p></div>`;
+  document.querySelectorAll('#pc .chip').forEach(b => b.onclick = () => { S.periodo = b.dataset.p; telaRelatorio(); });
+  if ($('#rt')) $('#rt').onchange = e => { S.relTurma = e.target.value; desenharRel(); };
+  const [ini, fim] = periodo(S.periodo);
+  try { S.rel = await api('relatorio', S.token, ini, fim); desenharRel(); } catch (e) { tratarErro(e); }
+}
+function desenharRel() {
+  const r = S.rel; if (!r) return;
+  const [, , rot] = periodo(S.periodo);
+  const L = r.linhas.filter(x => !S.relTurma || x.turma === S.relTurma);
+  const aulas = L.reduce((s, x) => s + x.aulas, 0), pres = L.reduce((s, x) => s + (x.aulas - x.faltas), 0);
+  const taxa = aulas ? Math.round(pres / aulas * 100) : 0;
+  const alerta = L.filter(x => x.seguidas >= S.alertaFaltas).sort((a, b) => b.seguidas - a.seguidas);
+  const falt = L.filter(x => x.faltas > 0).sort((a, b) => b.faltas - a.faltas || a.nome.localeCompare(b.nome, 'pt'));
+  const trein = [...L].sort((a, b) => b.treinos - a.treinos || a.nome.localeCompare(b.nome, 'pt'));
+  const max = Math.max(1, ...trein.map(x => x.treinos));
+  $('#rc').innerHTML = `
+    <p class="sub" style="margin:8px 0 0">${rot}: ${br(r.ini)} a ${br(r.fim)}</p>
+    <div class="tiles">
+      <div class="tile"><b>${taxa}%</b><span>presença média</span></div>
+      <div class="tile"><b>${falt.length}</b><span>alunos com falta</span></div>
+      <div class="tile${alerta.length ? ' y' : ''}"><b>${alerta.length}</b><span>${S.alertaFaltas}+ faltas seguidas</span></div>
+    </div>
+    ${!aulas ? '<p class="empty">Nenhuma chamada feita neste período.</p>' : ''}
+    ${alerta.length ? `<h2><span class="ci"></span>Atenção: ${S.alertaFaltas} ou mais faltas seguidas</h2>
+      <p class="sub" style="margin-top:-4px">Vale um contato pessoal antes que a pessoa se afaste.</p>
+      ${alerta.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${x.seguidas} seguidas · último treino ${br(x.ultima)}</small></span>${waBtn(x, S.msg.alerta, '', 'Mensagem', true)}</div>`).join('')}` : ''}
+    ${aulas ? `<h2><span class="sq"></span>Quem faltou</h2>
+      ${falt.length ? falt.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${esc(turmaNome(x.turma))}</small></span><span class="num">${x.faltas}</span><span class="tag">falta${x.faltas > 1 ? 's' : ''}</span>${waBtn(x, S.msg.falta, S.periodo === 'semana' ? 'desta semana' : 'dos últimos dias', '')}</div>`).join('') : '<p class="empty">Ninguém faltou. Ótima semana.</p>'}
+    <h2><span class="sq" style="border-radius:50%"></span>Treinos por aluno</h2>
+      ${trein.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${x.treinos} de ${x.aulas} aulas da turma</small></span><span class="barw"><i style="width:${x.treinos / max * 100}%"></i></span><span class="num">${x.treinos}</span></div>`).join('')}
+    <div style="margin-top:22px" class="row"><button class="btn out full" id="sh">Compartilhar resumo</button></div>` : ''}`;
+  const sh = $('#sh');
+  if (sh) sh.onclick = () => {
+    const txt = `Chamada Orla · ${rot} (${br(r.ini)} a ${br(r.fim)})${S.relTurma ? ' · ' + turmaNome(S.relTurma) : ''}\nPresença média: ${taxa}%\n\n` +
+      (alerta.length ? `Atenção (${S.alertaFaltas}+ faltas seguidas):\n${alerta.map(x => `- ${x.nome}: ${x.seguidas}`).join('\n')}\n\n` : '') +
+      `Faltas:\n${falt.map(x => `- ${x.nome}: ${x.faltas}`).join('\n') || '- ninguém'}\n\nTreinos:\n${trein.map(x => `- ${x.nome}: ${x.treinos}`).join('\n')}`;
+    const abrir = () => window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+    if (navigator.share) navigator.share({ text: txt }).catch(e => { if (!e || e.name !== 'AbortError') abrir(); });
+    else window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+  };
+}
+
+/* ---------- EQUIPE (direção) ---------- */
+function telaEquipe() {
+  const m = $('#main');
+  const nomesProf = S.equipe.filter(p => p.ativo).map(p => p.nome);
+  m.innerHTML = `
+    <h1>Equipe</h1>
+    <p class="sub">Só a direção vê esta aba.</p>
+    <h2><span class="sq"></span>Turmas e professores</h2>
+    <p class="sub" style="margin-top:-4px">Na troca de turmas (a cada 2 meses), mude só o professor. Os alunos e o histórico continuam.</p>
+    ${S.turmas.map(t => `<div class="item"><button class="al" style="padding:0;min-height:44px" data-t="${t.id}"><span class="nm">${esc(t.nome)}${t.ativa ? '' : ' <span class="tag">inativa</span>'}<small>${esc(t.prof || 'sem professor')} · ${esc(t.dias || 'todos os dias')}${t.horario ? ' · ' + esc(t.horario) : ''} · ${S.alunos.filter(a => a.turma === t.id && a.ativo).length} alunos</small></span></button></div>`).join('') || '<p class="empty">Nenhuma turma ainda.</p>'}
+    <button class="btn out" id="nt" style="margin-top:12px">+ Nova turma</button>
+    <h2><span class="sq" style="border-radius:50%"></span>Professores</h2>
+    ${S.equipe.map(p => `<div class="item"><button class="al" style="padding:0;min-height:44px" data-p="${esc(p.nome)}"><span class="nm">${esc(p.nome)}<small>${p.direcao ? 'direção (vê tudo)' : 'professor'}${p.ativo ? '' : ' · inativo'}</small></span></button></div>`).join('')}
+    <button class="btn out" id="np" style="margin-top:12px">+ Novo professor</button>`;
+  document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => formTurma(S.turmas.find(t => t.id === b.dataset.t), nomesProf));
+  document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => formProf(S.equipe.find(p => p.nome === b.dataset.p)));
+  $('#nt').onclick = () => formTurma(null, nomesProf);
+  $('#np').onclick = () => formProf(null);
+}
+function formTurma(t, profs) {
+  const novo = !t; t = t || { nome: '', prof: '', dias: 'seg,qua,sex', horario: '06:00', ativa: true };
+  folha(`<h3>${novo ? 'Nova turma' : 'Editar turma'}</h3>
+    <label class="field"><span>Nome da turma</span><input id="tn" type="text" placeholder="Ex.: Manhã 6h" value="${esc(t.nome)}"></label>
+    <label class="field"><span>Professor responsável</span><select id="tp"><option value="">Sem professor</option>${profs.map(p => `<option${p === t.prof ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></label>
+    <label class="field"><span>Dias (ex.: seg,qua,sex)</span><input id="td" type="text" value="${esc(t.dias)}"></label>
+    <label class="field"><span>Horário</span><input id="th" type="text" placeholder="06:00" value="${esc(t.horario)}"></label>
+    ${novo ? '' : `<label class="toggle"><input type="checkbox" id="ta" ${t.ativa ? 'checked' : ''}> Turma ativa</label>`}
+    <div class="msg" id="tm"></div>
+    <div class="row"><button class="btn out" id="tc">Cancelar</button><button class="btn" id="to" style="flex:1">Salvar</button></div>`, (d, fechar) => {
+    d.querySelector('#tc').onclick = fechar;
+    d.querySelector('#to').onclick = async () => {
+      const dados = { id: t.id, nome: d.querySelector('#tn').value.trim(), prof: d.querySelector('#tp').value, dias: d.querySelector('#td').value.trim(), horario: d.querySelector('#th').value.trim(), ativa: novo ? true : d.querySelector('#ta').checked };
+      try {
+        const id = await api('salvarTurma', S.token, dados);
+        if (novo) S.turmas.push(Object.assign(dados, { id })); else Object.assign(t, dados);
+        fechar(); toast('Turma salva'); ir('equipe');
+      } catch (e) { d.querySelector('#tm').textContent = erroTxt(e); }
+    };
+  });
+}
+function formProf(p) {
+  const novo = !p; p = p || { nome: '', direcao: false, ativo: true };
+  folha(`<h3>${novo ? 'Novo professor' : esc(p.nome)}</h3>
+    ${novo ? `<label class="field"><span>Nome (é o que ele digita para entrar)</span><input id="pn" type="text"></label>` : ''}
+    <label class="field"><span>${novo ? 'PIN (4 a 8 números)' : 'Novo PIN (deixe vazio para manter)'}</span><input id="pp" type="text" inputmode="numeric" autocomplete="off"></label>
+    <label class="toggle"><input type="checkbox" id="pd" ${p.direcao ? 'checked' : ''}> Direção (vê e marca todas as turmas)</label>
+    ${novo ? '' : `<label class="toggle"><input type="checkbox" id="pa" ${p.ativo ? 'checked' : ''}> Ativo (desmarque para bloquear o acesso)</label>`}
+    <div class="msg" id="pm"></div>
+    <div class="row"><button class="btn out" id="pc">Cancelar</button><button class="btn" id="po" style="flex:1">Salvar</button></div>`, (d, fechar) => {
+    d.querySelector('#pc').onclick = fechar;
+    d.querySelector('#po').onclick = async () => {
+      const dados = { nome: novo ? d.querySelector('#pn').value.trim() : p.nome, pin: d.querySelector('#pp').value.trim(), direcao: d.querySelector('#pd').checked, ativo: novo ? true : d.querySelector('#pa').checked };
+      try {
+        await api('salvarProfessor', S.token, dados);
+        if (novo) S.equipe.push({ nome: dados.nome, direcao: dados.direcao, ativo: true }); else Object.assign(p, { direcao: dados.direcao, ativo: dados.ativo });
+        fechar(); toast('Professor salvo'); ir('equipe');
+      } catch (e) { d.querySelector('#pm').textContent = erroTxt(e); }
+    };
+  });
+}
+
+/* ---------- MODO DEMONSTRAÇÃO (só fora do Google; nomes fictícios) ---------- */
+const Demo = (() => {
+  const h = hojeISO();
+  let db = JSON.parse(localStorage.getItem('orla_demo4') || 'null');
+  if (!db) {
+    const turmas = [
+      { id: 'T1', nome: 'Manhã 6h', prof: 'Douglas', dias: 'seg,ter,qua,qui,sex', horario: '06:00', ativa: true },
+      { id: 'T2', nome: 'Manhã 7h', prof: 'Estagiário', dias: 'seg,ter,qua,qui,sex', horario: '07:00', ativa: true },
+      { id: 'T3', nome: 'Noite 19h', prof: 'Douglas', dias: 'seg,qua,sex', horario: '19:00', ativa: true }];
+    const nomes = ['Carla Mendes', 'Rafael Souza', 'Juliana Prado', 'Marcos Lima', 'Patrícia Alves', 'Eduardo Reis', 'Fernanda Costa', 'Gustavo Rocha', 'Helena Duarte', 'Igor Martins', 'Larissa Pinto', 'Otávio Neves', 'Renata Faria', 'Sérgio Campos', 'Tatiana Moura', 'Vinícius Lopes', 'Beatriz Saraiva', 'Daniel Couto'];
+    const alunos = nomes.map((n, i) => ({ id: 'A' + i, nome: n, tel: '2799' + String(9000000 + i * 137).slice(0, 7), turma: turmas[i % 3].id, ativo: true, desde: '2026-01-01' }));
+    const chamadas = [];
+    for (let k = 1; k <= 120; k++) {
+      const d = somaDias(h, -k), w = diaSemana(d);
+      turmas.forEach(t => {
+        if (!t.dias.includes(DIAS[w])) return;
+        const ids = alunos.filter(a => a.turma === t.id && ((a.id.length + k + Number(a.id.slice(1))) % 4 !== 0) && !(a.id === 'A4' && k < 9)).map(a => a.id);
+        chamadas.push({ data: d, turma: t.id, ids, prof: t.prof });
+      });
+    }
+    alunos[0].pin = '0000'; alunos[0].sexo = 'Feminino';
+    const avaliacoes = [], bios = [];
+    alunos.forEach((a, i) => {
+      [['2026-03-10', 0], ['2026-06-09', 1], ['2026-09-15', 2]].forEach(([d, k]) => {
+        const f = 1 + k * (.06 + (i % 4) * .02);
+        avaliacoes.push({ id: 'V' + i + k, aluno: a.id, data: d, terra: Math.round((30 + i * 2) * f), remada: k === 1 && i % 3 === 0 ? null : Math.round((20 + i) * f), agachamento: Math.round((28 + i * 2) * (k === 2 && i % 5 === 0 ? .9 : f)), supino: Math.round((12 + i) * f), hip: Math.round((50 + i * 3) * f) });
+        bios.push({ id: 'B' + i + k, aluno: a.id, data: d, arquivo: false, peso: +(66 + i - k * .8).toFixed(1), gordura: +(27 - k * 1.1 - (i % 3) * .5).toFixed(1), massaGorda: +(18 - k * .9).toFixed(1), massaMuscular: +(46 + k * .6).toFixed(1), musculoEsq: +(28 + k * .4).toFixed(1), agua: +(53 + k * .5).toFixed(1), visceral: 7 - (k > 1 ? 1 : 0), tmb: 1450 + k * 12 });
+      });
+    });
+    db = { avaliacoes, bios, turmas, alunos, chamadas, equipe: [{ nome: 'Pedro', pin: '0000', direcao: true, ativo: true }, { nome: 'Nicolas', pin: '0000', direcao: true, ativo: true }, { nome: 'Douglas', pin: '0000', direcao: false, ativo: true }, { nome: 'Estagiário', pin: '0000', direcao: false, ativo: true }] };
+  }
+  const grava = () => localStorage.setItem('orla_demo4', JSON.stringify(db));
+  const eu = tk => { const p = db.equipe.find(x => x.nome === tk); if (!p) throw new Error('SESSAO'); return p; };
+  const vis = p => p.direcao ? db.turmas : db.turmas.filter(t => t.prof === p.nome);
+  const F = {
+    entrar(n, pin) { const p = db.equipe.find(x => x.nome.toLowerCase() === String(n).trim().toLowerCase() && x.ativo); if (!p || p.pin !== String(pin).trim()) throw new Error('Nome ou PIN não conferem.'); return { token: p.nome, nome: p.nome, direcao: p.direcao }; },
+    carregar(tk) { const p = eu(tk), t = vis(p), ids = t.map(x => x.id); return { eu: { nome: p.nome, direcao: p.direcao }, turmas: t, alunos: db.alunos.filter(a => ids.includes(a.turma)).map(a => Object.assign({}, a, { temAcesso: !!a.pin })), msg: { falta: 'Oi, {nome}! Aqui é {prof}, do Orla. Sentimos sua falta no treino {dia}. Está tudo bem por aí? Quando quiser, te esperamos na praia.', alerta: 'Oi, {nome}! Aqui é {prof}, do Orla. Faz alguns treinos que a gente não se vê e queria saber como você está. Se a rotina apertou, me conta que a gente ajusta horário ou treino com você.' }, alertaFaltas: 3, equipe: p.direcao ? db.equipe.map(x => ({ nome: x.nome, direcao: x.direcao, ativo: x.ativo })) : [] }; },
+    abrirChamada(tk, d, t) { eu(tk); const c = db.chamadas.find(x => x.data === d && x.turma === t); const o = new Set(); db.chamadas.filter(x => x.data === d && x.turma !== t).forEach(x => x.ids.forEach(i => o.add(i))); return { presentes: c ? c.ids : [], feita: !!c, por: c ? c.prof : '', emOutraTurma: [...o] }; },
+    salvarChamada(tk, d, t, ids) { const p = eu(tk); let c = db.chamadas.find(x => x.data === d && x.turma === t); if (!c) db.chamadas.push(c = { data: d, turma: t }); Object.assign(c, { ids, prof: p.nome }); grava(); const hr = new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date()); return { ok: true, total: ids.length, hora: hr }; },
+    salvarAluno(tk, a) { eu(tk); if (!a.nome.trim()) throw new Error('Informe o nome.'); const tel = String(a.tel).replace(/\D/g, ''); if (a.id) { Object.assign(db.alunos.find(x => x.id === a.id), { nome: a.nome.trim(), tel, turma: a.turma, ativo: a.ativo }); grava(); return a.id; } const id = 'A' + Date.now(); db.alunos.push({ id, nome: a.nome.trim(), tel, turma: a.turma, ativo: true, desde: h }); grava(); return id; },
+    salvarTurma(tk, t) { if (!eu(tk).direcao) throw new Error('Só a direção.'); if (t.id) Object.assign(db.turmas.find(x => x.id === t.id), t); else { t.id = 'T' + Date.now(); db.turmas.push(t); } grava(); return t.id; },
+    salvarProfessor(tk, x) { if (!eu(tk).direcao) throw new Error('Só a direção.'); const p = db.equipe.find(e => e.nome === x.nome); if (p) { if (x.pin) p.pin = x.pin; p.direcao = x.direcao; p.ativo = x.ativo; } else { if (!x.pin) throw new Error('Defina um PIN.'); db.equipe.push({ nome: x.nome, pin: x.pin, direcao: x.direcao, ativo: true }); } grava(); return true; },
+    historicoAluno(tk, id) { eu(tk); return { avaliacoes: db.avaliacoes.filter(x => x.aluno === id), bios: db.bios.filter(x => x.aluno === id) }; },
+    salvarAvaliacao(tk, av) { const p = eu(tk); const o = { id: 'V' + Date.now(), aluno: av.alunoId, data: av.data }; EXS.forEach(([k]) => o[k] = av[k] === '' ? null : Number(String(av[k]).replace(',', '.'))); db.avaliacoes.push(o); db.avaliacoes.sort((a, b) => a.data < b.data ? -1 : 1); grava(); return o.id; },
+    salvarBio(tk, b) { eu(tk); const o = { id: 'B' + Date.now(), aluno: b.alunoId, data: b.data, arquivo: false }; BIO.forEach(([k]) => o[k] = b[k] === '' ? null : Number(String(b[k]).replace(',', '.'))); db.bios.push(o); db.bios.sort((a, b) => a.data < b.data ? -1 : 1); grava(); return o.id; },
+    acessoAluno(tk, id, novo) { eu(tk); const a = db.alunos.find(x => x.id === id); if (!a.pin || novo) a.pin = String(1000 + Math.floor(Math.random() * 9000)); grava(); return { pin: a.pin, tel: a.tel, nome: a.nome }; },
+    entrarAluno(tel, pin) { const t = String(tel).replace(/\D/g, ''); const a = db.alunos.find(x => x.pin && x.tel === t); if (!a || a.pin !== String(pin).trim()) throw new Error('WhatsApp ou PIN não conferem. Peça seu PIN ao professor.'); return { token: 'AL:' + a.id, nome: a.nome }; },
+    meuPainel(tk) { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); const tm = {}; const dias = {}; db.chamadas.forEach(c => { if (c.ids.includes(a.id)) dias[c.data] = 1; }); Object.keys(dias).forEach(d => tm[d.slice(0, 7)] = (tm[d.slice(0, 7)] || 0) + 1); const t = db.turmas.find(x => x.id === a.turma); return { nome: a.nome, turma: t ? t.nome : '', treinosMes: tm, avaliacoes: db.avaliacoes.filter(x => x.aluno === a.id), bios: db.bios.filter(x => x.aluno === a.id) }; },
+    verArquivo() { return null; },
+    relatorio(tk, ini, fim) {
+      const p = eu(tk), ids = vis(p).map(t => t.id), pd = {}, dt = {};
+      db.chamadas.forEach(c => { c.ids.forEach(i => pd[i + '|' + c.data] = 1); (dt[c.turma] = dt[c.turma] || []).push(c.data); });
+      const linhas = db.alunos.filter(a => a.ativo && ids.includes(a.turma)).map(a => {
+        const dias = [...new Set(dt[a.turma] || [])].filter(d => d >= (a.desde || '')).sort();
+        let faltas = 0, aulas = 0, seg = 0; dias.forEach(d => { if (d < ini || d > fim) return; aulas++; if (!pd[a.id + '|' + d]) faltas++; });
+        for (let i = dias.length - 1; i >= 0 && dias[i] <= h; i--) { if (pd[a.id + '|' + dias[i]]) break; seg++; }
+        const meus = new Set(); let ult = ''; db.chamadas.forEach(c => { if (!c.ids.includes(a.id)) return; if (c.data >= ini && c.data <= fim) meus.add(c.data); if (c.data > ult) ult = c.data; });
+        return { id: a.id, nome: a.nome, tel: a.tel, turma: a.turma, treinos: meus.size, aulas, faltas, seguidas: seg, ultima: ult };
+      });
+      return { ini, fim, linhas, chamadas: 0 };
+    }
+  };
+  return { call: (fn, args) => new Promise((ok, fail) => setTimeout(() => { try { ok(JSON.parse(JSON.stringify(F[fn](...args)))); } catch (e) { fail(e); } }, 250)) };
+})();
+
+iniciar();
+</script>
+</body>
+</html>

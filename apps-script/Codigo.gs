@@ -1,0 +1,482 @@
+/**
+ * CHAMADA ORLA · Orla Club Brazil
+ * App de chamada dos professores: alunos, turmas, presença,
+ * WhatsApp para faltantes e relatórios por período.
+ * Os dados ficam nesta planilha, na conta orla.funcional.
+ *
+ * Só altere o bloco CONFIG abaixo.
+ */
+const CONFIG = {
+  FUSO: 'America/Sao_Paulo',
+  FALTAS_ALERTA: 3,          // faltas seguidas que acendem o alerta
+  HORAS_SESSAO: 24 * 30,     // professor fica logado por 30 dias no celular
+  // Mensagem para quem faltou. {nome} = primeiro nome do aluno, {prof} = professor, {dia} = 'de hoje', 'de ontem', 'de segunda (07/12)'...
+  MSG_FALTA: 'Oi, {nome}! Aqui é {prof}, do Orla. Sentimos sua falta no treino {dia}. Está tudo bem por aí? Quando quiser, te esperamos na praia.',
+  // Mensagem para quem está com várias faltas seguidas
+  MSG_ALERTA: 'Oi, {nome}! Aqui é {prof}, do Orla. Faz alguns treinos que a gente não se vê e queria saber como você está. Se a rotina apertou, me conta que a gente ajusta horário ou treino com você.'
+};
+
+const ABAS = {
+  Professores: ['Nome', 'PIN', 'Perfil', 'Ativo'],
+  Turmas: ['ID', 'Turma', 'Professor', 'Dias', 'Horário', 'Ativa'],
+  Alunos: ['ID', 'Nome', 'Telefone', 'Turma', 'Ativo', 'Desde', 'Cadastrado por', 'PIN aluno', 'Sexo', 'Nível'],
+  Chamadas: ['Data', 'Turma', 'IDs presentes', 'Presentes', 'Professor', 'Atualizado em'],
+  // Carga (kg) para 4 a 6 repetições nos 5 exercícios base
+  Avaliacoes: ['ID', 'Data', 'Aluno', 'Terra', 'Remada curvada', 'Agachamento', 'Supino', 'Hip thrust', 'Observação', 'Professor'],
+  Bio: ['ID', 'Data', 'Aluno', 'Peso (kg)', 'Gordura (%)', 'Massa gorda (kg)', 'Massa muscular (kg)', 'Músculo esquelético (kg)', 'Água (%)', 'Gordura visceral', 'Taxa metabólica (kcal)', 'Arquivo', 'Professor']
+};
+const EXERCICIOS = [['terra', 'Terra'], ['remada', 'Remada curvada'], ['agachamento', 'Agachamento'], ['supino', 'Supino'], ['hip', 'Hip thrust']];
+const MEDIDAS_BIO = [['peso', 'Peso', 'kg'], ['gordura', 'Gordura', '%'], ['massaGorda', 'Massa gorda', 'kg'], ['massaMuscular', 'Massa muscular', 'kg'], ['musculoEsq', 'Músculo esquelético', 'kg'], ['agua', 'Água', '%'], ['visceral', 'Gordura visceral', ''], ['tmb', 'Taxa metabólica', 'kcal']];
+const PASTA_BIO = 'Chamada Orla · Relatórios de bioimpedância (confidencial)';
+
+/* ---------- entrada ---------- */
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('App')
+    .setTitle('Chamada Orla')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
+    .addMetaTag('mobile-web-app-capable', 'yes')
+    .addMetaTag('apple-mobile-web-app-capable', 'yes')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+}
+
+/* API para a tela hospedada fora do Google (fetch POST com texto JSON) */
+const API = ['entrar', 'carregar', 'abrirChamada', 'salvarChamada', 'salvarAluno', 'salvarTurma', 'salvarProfessor', 'relatorio',
+  'historicoAluno', 'salvarAvaliacao', 'salvarBio', 'acessoAluno', 'entrarAluno', 'meuPainel', 'verArquivo'];
+function doPost(e) {
+  let out;
+  try {
+    const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (API.indexOf(req.fn) < 0) throw new Error('Função inválida.');
+    out = { ok: true, r: globalThis[req.fn].apply(null, req.args || []) };
+  } catch (err) {
+    out = { ok: false, erro: String(err && err.message || err) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/** Rode UMA vez (e de novo depois de cada atualização): cria ou completa as abas. */
+function instalar() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  Object.keys(ABAS).forEach(nome => {
+    let aba = ss.getSheetByName(nome);
+    if (!aba) aba = ss.insertSheet(nome);
+    aba.getRange(1, 1, 1, ABAS[nome].length).setValues([ABAS[nome]])
+      .setFontWeight('bold').setBackground('#111111').setFontColor('#ffffff');
+    aba.setFrozenRows(1);
+    aba.getRange('A:Z').setNumberFormat('@'); // tudo como texto: datas e telefones não se deformam
+  });
+  const prof = ss.getSheetByName('Professores');
+  if (prof.getLastRow() < 2) {
+    // PINs provisórios aleatórios: veja na aba Professores e troque no primeiro acesso (aba Equipe do app)
+    [['Pedro', 'direção'], ['Nicolas', 'direção'], ['Douglas', 'professor'], ['Estagiário', 'professor']]
+      .forEach(r => prof.appendRow([r[0], String(Math.floor(1000 + Math.random() * 9000)), r[1], 'Sim']));
+  }
+  const tur = ss.getSheetByName('Turmas');
+  if (tur.getLastRow() < 2) {
+    // Turmas iniciais de exemplo: ajuste nomes, dias e professores na aba Equipe
+    [['T6', 'Manhã 6h', 'Douglas', 'seg,ter,qua,qui,sex', '06:00'], ['T7', 'Manhã 7h', 'Estagiário', 'seg,ter,qua,qui,sex', '07:00'], ['T19', 'Noite 19h', 'Douglas', 'seg,ter,qua,qui,sex', '19:00']]
+      .forEach(r => tur.appendRow(r.concat('Sim')));
+  }
+  const padrao = ss.getSheetByName('Sheet1') || ss.getSheetByName('Página1') || ss.getSheetByName('Folha1');
+  if (padrao && ss.getSheets().length > 1 && padrao.getLastRow() === 0) ss.deleteSheet(padrao);
+  segredo_();
+  return 'Pronto. Os PINs provisórios estão na aba Professores: troque todos no primeiro acesso (aba Equipe do app).';
+}
+
+/* ---------- acesso ---------- */
+
+function entrar(nome, pin) {
+  nome = String(nome || '').trim();
+  const cache = CacheService.getScriptCache();
+  const chave = 'tent_' + nome.toLowerCase();
+  const tent = Number(cache.get(chave) || 0);
+  if (tent >= 5) throw new Error('Muitas tentativas. Espere 10 minutos.');
+  const p = professores_().find(x => x.nome.toLowerCase() === nome.toLowerCase() && x.ativo);
+  if (!p || String(p.pin) !== String(pin || '').trim()) {
+    cache.put(chave, String(tent + 1), 600);
+    throw new Error('Nome ou PIN não conferem.');
+  }
+  cache.remove(chave);
+  const exp = Date.now() + CONFIG.HORAS_SESSAO * 3600e3;
+  const base = p.nome + '|' + exp;
+  return { token: Utilities.base64EncodeWebSafe(base) + '.' + assinar_(base), nome: p.nome, direcao: p.direcao };
+}
+
+function sessao_(token) {
+  const [b, sig] = String(token || '').split('.');
+  if (!b || !sig) throw new Error('SESSAO');
+  const base = Utilities.newBlob(Utilities.base64DecodeWebSafe(b)).getDataAsString();
+  if (assinar_(base) !== sig) throw new Error('SESSAO');
+  if (base.indexOf('ALUNO:') === 0) throw new Error('SESSAO');
+  const [nome, exp] = base.split('|');
+  if (Date.now() > Number(exp)) throw new Error('SESSAO');
+  const p = professores_().find(x => x.nome === nome && x.ativo);
+  if (!p) throw new Error('SESSAO');
+  return p;
+}
+
+function assinar_(s) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(s, segredo_()));
+}
+
+function segredo_() {
+  const pr = PropertiesService.getScriptProperties();
+  let s = pr.getProperty('SEGREDO');
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); pr.setProperty('SEGREDO', s); }
+  return s;
+}
+
+/* ---------- leitura ---------- */
+
+function aba_(n) { return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(n); }
+function linhas_(n) {
+  const a = aba_(n);
+  if (!a || a.getLastRow() < 2) return [];
+  return a.getRange(2, 1, a.getLastRow() - 1, ABAS[n].length).getDisplayValues();
+}
+const sim_ = v => !/^(n|não|nao|0|false)$/i.test(String(v).trim());
+
+function professores_() {
+  return linhas_('Professores').filter(r => r[0]).map(r => ({
+    nome: String(r[0]).trim(), pin: String(r[1]).trim(),
+    direcao: /dire/i.test(r[2]), ativo: sim_(r[3])
+  }));
+}
+function turmas_() {
+  return linhas_('Turmas').filter(r => r[0]).map(r => ({ id: r[0], nome: r[1], prof: String(r[2]).trim(), dias: r[3], horario: r[4], ativa: sim_(r[5]) }));
+}
+function alunos_() {
+  return linhas_('Alunos').filter(r => r[0]).map(r => ({ id: r[0], nome: r[1], tel: r[2], turma: r[3], ativo: sim_(r[4]), desde: r[5], pin: String(r[7] || '').trim(), sexo: r[8], nivel: r[9] }));
+}
+function chamadas_() {
+  return linhas_('Chamadas').filter(r => r[0]).map(r => ({ data: r[0], turma: r[1], ids: String(r[2]).split(',').filter(Boolean), prof: r[4] }));
+}
+
+// Direção vê todas as turmas; professor vê as turmas em que é o responsável
+function turmasVisiveis_(p) {
+  const t = turmas_();
+  if (p.direcao) return t;
+  return t.filter(x => x.prof.toLowerCase() === p.nome.toLowerCase());
+}
+
+/** Tudo o que o app precisa ao abrir. */
+function carregar(token) {
+  const p = sessao_(token);
+  const turmas = turmasVisiveis_(p);
+  const ids = new Set(turmas.map(t => t.id));
+  const alunos = alunos_().filter(a => ids.has(a.turma) || (!a.turma && p.direcao)).map(a => Object.assign({}, a, { pin: undefined, temAcesso: !!a.pin }));
+  const out = { eu: { nome: p.nome, direcao: p.direcao }, turmas, alunos, msg: { falta: CONFIG.MSG_FALTA, alerta: CONFIG.MSG_ALERTA }, alertaFaltas: CONFIG.FALTAS_ALERTA };
+  if (p.direcao) out.equipe = professores_().map(x => ({ nome: x.nome, direcao: x.direcao, ativo: x.ativo }));
+  return out;
+}
+
+/** Presentes já marcados numa data/turma. */
+function abrirChamada(token, data, turmaId) {
+  sessao_(token);
+  const c = chamadas_().filter(x => x.data === data);
+  const daTurma = c.find(x => x.turma === turmaId);
+  const outras = new Set();
+  c.filter(x => x.turma !== turmaId).forEach(x => x.ids.forEach(i => outras.add(i)));
+  return { presentes: daTurma ? daTurma.ids : [], feita: !!daTurma, por: daTurma ? daTurma.prof : '', emOutraTurma: [...outras] };
+}
+
+/* ---------- escrita ---------- */
+
+function comTrava_(fn) {
+  const l = LockService.getScriptLock();
+  l.waitLock(20000);
+  try { return fn(); } finally { l.releaseLock(); }
+}
+function limpo_(v) {
+  let s = String(v == null ? '' : v).trim().slice(0, 120);
+  if (/^[=+\-@]/.test(s)) s = "'" + s;
+  return s;
+}
+
+function salvarChamada(token, data, turmaId, ids) {
+  const p = sessao_(token);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) throw new Error('Data inválida.');
+  if (!turmasVisiveis_(p).some(t => t.id === turmaId)) throw new Error('Turma sem acesso.');
+  const nomes = {};
+  alunos_().forEach(a => nomes[a.id] = a.nome);
+  ids = [...new Set((ids || []).map(String).filter(i => nomes[i]))];
+  const agora = Utilities.formatDate(new Date(), CONFIG.FUSO, 'dd/MM/yyyy HH:mm');
+  const linha = [data, turmaId, ids.join(','), ids.map(i => nomes[i]).join(', '), p.nome, agora];
+  return comTrava_(() => {
+    const a = aba_('Chamadas');
+    const n = a.getLastRow() - 1;
+    if (n > 0) {
+      const chaves = a.getRange(2, 1, n, 2).getDisplayValues();
+      for (let i = chaves.length - 1; i >= 0; i--) {
+        if (chaves[i][0] === data && chaves[i][1] === turmaId) {
+          a.getRange(i + 2, 1, 1, linha.length).setValues([linha]);
+          return { ok: true, total: ids.length, hora: agora };
+        }
+      }
+    }
+    a.appendRow(linha);
+    return { ok: true, total: ids.length, hora: agora };
+  });
+}
+
+function salvarAluno(token, al) {
+  const p = sessao_(token);
+  const nome = limpo_(al.nome);
+  if (!nome) throw new Error('Informe o nome.');
+  const tel = String(al.tel || '').replace(/\D/g, '');
+  if (tel && (tel.length < 10 || tel.length > 13)) throw new Error('Telefone com DDD, ex.: 27 99999-9999.');
+  if (al.turma && !turmasVisiveis_(p).some(t => t.id === al.turma)) throw new Error('Turma sem acesso.');
+  return comTrava_(() => {
+    const a = aba_('Alunos');
+    if (al.id) {
+      const ids = a.getLastRow() > 1 ? a.getRange(2, 1, a.getLastRow() - 1, 1).getDisplayValues().map(r => r[0]) : [];
+      const i = ids.indexOf(al.id);
+      if (i < 0) throw new Error('Aluno não encontrado.');
+      a.getRange(i + 2, 2, 1, 4).setValues([[nome, tel, al.turma || '', al.ativo === false ? 'Não' : 'Sim']]);
+      a.getRange(i + 2, 9, 1, 2).setValues([[limpo_(al.sexo), limpo_(al.nivel)]]);
+      return al.id;
+    }
+    const id = 'A' + Utilities.getUuid().slice(0, 6).toUpperCase();
+    a.appendRow([id, nome, tel, al.turma || '', 'Sim', Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd'), p.nome, '', limpo_(al.sexo), limpo_(al.nivel)]);
+    return id;
+  });
+}
+
+function salvarTurma(token, t) {
+  const p = sessao_(token);
+  if (!p.direcao) throw new Error('Só a direção cria turmas.');
+  const nome = limpo_(t.nome);
+  if (!nome) throw new Error('Informe o nome da turma.');
+  return comTrava_(() => {
+    const a = aba_('Turmas');
+    const vals = [nome, limpo_(t.prof), limpo_(t.dias), limpo_(t.horario), t.ativa === false ? 'Não' : 'Sim'];
+    if (t.id) {
+      const ids = a.getRange(2, 1, Math.max(a.getLastRow() - 1, 1), 1).getDisplayValues().map(r => r[0]);
+      const i = ids.indexOf(t.id);
+      if (i < 0) throw new Error('Turma não encontrada.');
+      a.getRange(i + 2, 2, 1, 5).setValues([vals]);
+      return t.id;
+    }
+    const id = 'T' + Utilities.getUuid().slice(0, 4).toUpperCase();
+    a.appendRow([id].concat(vals));
+    return id;
+  });
+}
+
+function salvarProfessor(token, x) {
+  const p = sessao_(token);
+  if (!p.direcao) throw new Error('Só a direção gerencia a equipe.');
+  const nome = limpo_(x.nome);
+  if (!nome) throw new Error('Informe o nome.');
+  if (x.pin && !/^\d{4,8}$/.test(String(x.pin))) throw new Error('PIN de 4 a 8 números.');
+  return comTrava_(() => {
+    const a = aba_('Professores');
+    const nomes = a.getRange(2, 1, Math.max(a.getLastRow() - 1, 1), 1).getDisplayValues().map(r => String(r[0]).toLowerCase());
+    const i = nomes.indexOf(nome.toLowerCase());
+    if (i >= 0) {
+      const r = i + 2;
+      if (x.pin) a.getRange(r, 2).setValue(String(x.pin));
+      a.getRange(r, 3, 1, 2).setValues([[x.direcao ? 'direção' : 'professor', x.ativo === false ? 'Não' : 'Sim']]);
+    } else {
+      if (!x.pin) throw new Error('Defina um PIN para o novo professor.');
+      a.appendRow([nome, String(x.pin), x.direcao ? 'direção' : 'professor', 'Sim']);
+    }
+    return true;
+  });
+}
+
+/* ---------- relatório ---------- */
+
+/**
+ * Para cada aluno visível: treinos no período, faltas no período,
+ * faltas seguidas (até hoje) e última presença.
+ * Falta = a turma do aluno teve chamada no dia e ele não treinou em nenhuma turma nesse dia.
+ */
+function relatorio(token, ini, fim) {
+  const p = sessao_(token);
+  const turmas = turmasVisiveis_(p);
+  const tIds = new Set(turmas.map(t => t.id));
+  const alunos = alunos_().filter(a => a.ativo && tIds.has(a.turma));
+  const ch = chamadas_();
+  const presencaDia = {};               // 'id|data' -> true
+  const diasTurma = {};                 // turma -> [datas com chamada]
+  ch.forEach(c => {
+    c.ids.forEach(i => presencaDia[i + '|' + c.data] = true);
+    (diasTurma[c.turma] = diasTurma[c.turma] || []).push(c.data);
+  });
+  const hoje = Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd');
+  const linhas = alunos.map(a => {
+    const dias = [...new Set(diasTurma[a.turma] || [])].filter(d => !a.desde || d >= a.desde).sort();
+    let faltas = 0, aulas = 0, seguidas = 0;
+    dias.forEach(d => {
+      if (d < ini || d > fim) return;
+      aulas++;
+      if (!presencaDia[a.id + '|' + d]) faltas++;
+    });
+    for (let i = dias.length - 1; i >= 0 && dias[i] <= hoje; i--) {
+      if (presencaDia[a.id + '|' + dias[i]]) break;
+      seguidas++;
+    }
+    const meus = new Set();
+    let ultima = '';
+    ch.forEach(c => {
+      if (!c.ids.includes(a.id)) return;
+      if (c.data >= ini && c.data <= fim) meus.add(c.data);
+      if (c.data > ultima) ultima = c.data;
+    });
+    return { id: a.id, nome: a.nome, tel: a.tel, turma: a.turma, treinos: meus.size, aulas, faltas, seguidas, ultima };
+  });
+  const chamadasNoPeriodo = ch.filter(c => tIds.has(c.turma) && c.data >= ini && c.data <= fim).length;
+  return { ini, fim, linhas, chamadas: chamadasNoPeriodo };
+}
+
+/* ---------- avaliações e bioimpedância (professor) ---------- */
+
+function alunoVisivel_(p, alunoId) {
+  const a = alunos_().find(x => x.id === alunoId);
+  if (!a) throw new Error('Aluno não encontrado.');
+  if (!p.direcao && !turmasVisiveis_(p).some(t => t.id === a.turma)) throw new Error('Aluno sem acesso.');
+  return a;
+}
+function num_(v) {
+  if (v === '' || v == null) return '';
+  const n = Number(String(v).replace(',', '.'));
+  if (!isFinite(n) || n < 0 || n > 5000) throw new Error('Número inválido: ' + v);
+  return String(Math.round(n * 10) / 10);
+}
+function dataOk_(d) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d))) throw new Error('Data inválida.');
+  return String(d);
+}
+function avaliacoes_(alunoId) {
+  return linhas_('Avaliacoes').filter(r => r[0] && r[2] === alunoId).map(r => {
+    const o = { id: r[0], data: r[1], obs: r[8], prof: r[9] };
+    EXERCICIOS.forEach(([k], i) => o[k] = r[3 + i] === '' ? null : Number(r[3 + i]));
+    return o;
+  }).sort((a, b) => a.data < b.data ? -1 : 1);
+}
+function bios_(alunoId) {
+  return linhas_('Bio').filter(r => r[0] && r[2] === alunoId).map(r => {
+    const o = { id: r[0], data: r[1], arquivo: !!r[11], prof: r[12] };
+    MEDIDAS_BIO.forEach(([k], i) => o[k] = r[3 + i] === '' ? null : Number(r[3 + i]));
+    return o;
+  }).sort((a, b) => a.data < b.data ? -1 : 1);
+}
+
+function historicoAluno(token, alunoId) {
+  const p = sessao_(token);
+  alunoVisivel_(p, alunoId);
+  return { avaliacoes: avaliacoes_(alunoId), bios: bios_(alunoId) };
+}
+
+function salvarAvaliacao(token, av) {
+  const p = sessao_(token);
+  alunoVisivel_(p, av.alunoId);
+  const vals = EXERCICIOS.map(([k]) => num_(av[k]));
+  if (vals.every(v => v === '')) throw new Error('Preencha ao menos um exercício.');
+  return comTrava_(() => {
+    const id = 'V' + Utilities.getUuid().slice(0, 6).toUpperCase();
+    aba_('Avaliacoes').appendRow([id, dataOk_(av.data), av.alunoId].concat(vals, [limpo_(av.obs), p.nome]));
+    return id;
+  });
+}
+
+function pastaBio_() {
+  const it = DriveApp.getFoldersByName(PASTA_BIO);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(PASTA_BIO);
+}
+
+function salvarBio(token, b) {
+  const p = sessao_(token);
+  const al = alunoVisivel_(p, b.alunoId);
+  const vals = MEDIDAS_BIO.map(([k]) => num_(b[k]));
+  if (vals.every(v => v === '')) throw new Error('Preencha ao menos uma medida.');
+  let arquivo = '';
+  if (b.arquivo && b.arquivo.base64) {
+    if (b.arquivo.base64.length > 6e6) throw new Error('Arquivo muito grande (máx. 4 MB).');
+    const mime = /^(image\/(jpeg|png|webp)|application\/pdf)$/.test(b.arquivo.mime) ? b.arquivo.mime : 'image/jpeg';
+    const blob = Utilities.newBlob(Utilities.base64Decode(b.arquivo.base64), mime, 'bio_' + al.id + '_' + b.data);
+    arquivo = pastaBio_().createFile(blob).getId();   // arquivo privado, só a conta orla.funcional vê
+  }
+  return comTrava_(() => {
+    const id = 'B' + Utilities.getUuid().slice(0, 6).toUpperCase();
+    aba_('Bio').appendRow([id, dataOk_(b.data), b.alunoId].concat(vals, [arquivo, p.nome]));
+    return id;
+  });
+}
+
+/** Gera (ou recria) o PIN de acesso do aluno. */
+function acessoAluno(token, alunoId, novo) {
+  const p = sessao_(token);
+  const al = alunoVisivel_(p, alunoId);
+  if (!al.tel) throw new Error('Cadastre o WhatsApp do aluno antes.');
+  let pin = al.pin;
+  if (!pin || novo) {
+    pin = String(Math.floor(1000 + Math.random() * 9000));
+    comTrava_(() => {
+      const a = aba_('Alunos');
+      const ids = a.getRange(2, 1, a.getLastRow() - 1, 1).getDisplayValues().map(r => r[0]);
+      a.getRange(ids.indexOf(alunoId) + 2, 8).setValue(pin);
+    });
+  }
+  return { pin: pin, tel: al.tel, nome: al.nome };
+}
+
+/* ---------- área do aluno ---------- */
+
+function soDigitos_(t) { return String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''); }
+
+function entrarAluno(tel, pin) {
+  const t = soDigitos_(tel);
+  const cache = CacheService.getScriptCache();
+  const chave = 'tentA_' + t;
+  const tent = Number(cache.get(chave) || 0);
+  if (tent >= 5) throw new Error('Muitas tentativas. Espere 10 minutos.');
+  const a = alunos_().find(x => x.ativo && x.pin && soDigitos_(x.tel) === t);
+  if (!t || !a || a.pin !== String(pin || '').trim()) {
+    cache.put(chave, String(tent + 1), 600);
+    throw new Error('WhatsApp ou PIN não conferem. Peça seu PIN ao professor.');
+  }
+  cache.remove(chave);
+  const base = 'ALUNO:' + a.id + '|' + (Date.now() + 24 * 90 * 3600e3);
+  return { token: Utilities.base64EncodeWebSafe(base) + '.' + assinar_(base), nome: a.nome };
+}
+
+function sessaoAluno_(token) {
+  const [b, sig] = String(token || '').split('.');
+  if (!b || !sig) throw new Error('SESSAO');
+  const base = Utilities.newBlob(Utilities.base64DecodeWebSafe(b)).getDataAsString();
+  if (assinar_(base) !== sig || base.indexOf('ALUNO:') !== 0) throw new Error('SESSAO');
+  const [id, exp] = base.slice(6).split('|');
+  if (Date.now() > Number(exp)) throw new Error('SESSAO');
+  const a = alunos_().find(x => x.id === id && x.ativo && x.pin);
+  if (!a) throw new Error('SESSAO');
+  return a;
+}
+
+function meuPainel(token) {
+  const a = sessaoAluno_(token);
+  const dias = {};                       // datas em que treinou (qualquer turma)
+  chamadas_().forEach(c => { if (c.ids.indexOf(a.id) >= 0) dias[c.data] = 1; });
+  const treinosMes = {};                 // 'yyyy-MM' -> nº de treinos
+  Object.keys(dias).forEach(d => { const m = d.slice(0, 7); treinosMes[m] = (treinosMes[m] || 0) + 1; });
+  const t = turmas_().find(x => x.id === a.turma);
+  return {
+    nome: a.nome, turma: t ? t.nome : '', desde: a.desde,
+    treinosMes: treinosMes,
+    avaliacoes: avaliacoes_(a.id).map(x => { delete x.prof; return x; }),
+    bios: bios_(a.id).map(x => { delete x.prof; return x; })
+  };
+}
+
+/** Imagem/PDF do relatório: professor da turma ou o próprio aluno. */
+function verArquivo(token, bioId) {
+  const r = linhas_('Bio').find(x => x[0] === bioId);
+  if (!r || !r[11]) throw new Error('Arquivo não encontrado.');
+  let ok = false;
+  try { ok = sessaoAluno_(token).id === r[2]; } catch (e) { }
+  if (!ok) alunoVisivel_(sessao_(token), r[2]);
+  const blob = DriveApp.getFileById(r[11]).getBlob();
+  return 'data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(blob.getBytes());
+}
