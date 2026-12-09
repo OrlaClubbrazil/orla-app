@@ -781,7 +781,7 @@ async function telaRanking() {
   document.querySelectorAll('#rs button').forEach(b => b.onclick = () => { S.rkSexo = b.dataset.s; document.querySelectorAll('#rs button').forEach(x => x.setAttribute('aria-pressed', x === b)); desenharRanking(); });
   document.querySelectorAll('#rn .chip').forEach(b => b.onclick = () => { S.rkNivel = b.dataset.n; document.querySelectorAll('#rn .chip').forEach(x => x.setAttribute('aria-pressed', x === b)); desenharRanking(); });
   document.querySelectorAll('#ra .chip').forEach(b => b.onclick = () => { S.rkAno = b.dataset.a; telaRanking(); });
-  try { S.rk = await api('ranking', S.token, S.rkAno); desenharRanking(); } catch (e) { tratarErro(e); }
+  try { S.rk = await api('ranking', S.token, S.rkAno); desenharRanking(); } catch (e) { if (/Função inválida/.test(erroTxt(e))) $('#rkc').innerHTML = '<p class="empty">O ranking entra no ar em breve.</p>'; else tratarErro(e); }
 }
 function desenharRanking() {
   const r = S.rk; if (!r || !$('#rkc')) return;
