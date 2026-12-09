@@ -13,6 +13,16 @@ const CONFIG = {
   // Mensagem para quem faltou. {nome} = primeiro nome do aluno, {prof} = professor, {dia} = 'de hoje', 'de ontem', 'de segunda (07/12)'...
   MSG_FALTA: 'Oi, {nome}! Aqui é {prof}, do Orla. Sentimos sua falta no treino {dia}. Está tudo bem por aí? Quando quiser, te esperamos na praia.',
   // Mensagem para quem está com várias faltas seguidas
+  // Pontuação anual (ranking feminino e masculino). Bioimpedância conta só a participação, nunca os valores.
+  PONTOS: {
+    TREINO: 10,            // cada treino com presença marcada
+    META_MES: 8,           // treinos no mês para ganhar o bônus de constância
+    BONUS_MES: 30,
+    AVALIACAO: 20,         // cada avaliação de força feita
+    BIO: 10,               // cada bioimpedância feita
+    RECORDE_POR_PCT: 2,    // por exercício: 2 pontos por 1% acima do melhor resultado anterior
+    RECORDE_MAX: 20        // teto por exercício em cada avaliação
+  },
   MSG_ALERTA: 'Oi, {nome}! Aqui é {prof}, do Orla. Faz alguns treinos que a gente não se vê e queria saber como você está. Se a rotina apertou, me conta que a gente ajusta horário ou treino com você.'
 };
 
@@ -42,7 +52,7 @@ function doGet() {
 
 /* API para a tela hospedada fora do Google (fetch POST com texto JSON) */
 const API = ['entrar', 'carregar', 'abrirChamada', 'salvarChamada', 'salvarAluno', 'salvarTurma', 'salvarProfessor', 'relatorio',
-  'historicoAluno', 'salvarAvaliacao', 'salvarBio', 'acessoAluno', 'entrarAluno', 'meuPainel', 'verArquivo'];
+  'historicoAluno', 'salvarAvaliacao', 'salvarBio', 'acessoAluno', 'entrarAluno', 'meuPainel', 'verArquivo', 'ranking'];
 function doPost(e) {
   let out;
   try {
@@ -471,8 +481,93 @@ function meuPainel(token) {
     nome: a.nome, turma: t ? t.nome : '', desde: a.desde,
     treinosMes: treinosMes,
     avaliacoes: avaliacoes_(a.id).map(x => { delete x.prof; return x; }),
-    bios: bios_(a.id).map(x => { delete x.prof; return x; })
+    bios: bios_(a.id).map(x => { delete x.prof; return x; }),
+    pontos: pontosAluno_(a)
   };
+}
+
+/* ---------- pontuação e ranking ---------- */
+
+// Mesma conta usada na demonstração do App.html (função pontuar).
+function pontuar_(alunos, chamadas, avaliacoes, bios, ano, P) {
+  const R = {};
+  alunos.forEach(a => R[a.id] = { id: a.id, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, total: 0 });
+  const dias = {};                                   // id -> {data:1} (um treino por dia)
+  chamadas.forEach(c => { if (String(c.data).slice(0, 4) !== ano) return; c.ids.forEach(i => { if (R[i]) (dias[i] = dias[i] || {})[c.data] = 1; }); });
+  Object.keys(dias).forEach(i => {
+    const r = R[i], porMes = {};
+    Object.keys(dias[i]).forEach(d => { r.treinos++; porMes[d.slice(0, 7)] = (porMes[d.slice(0, 7)] || 0) + 1; });
+    r.mesesMeta = Object.keys(porMes).filter(m => porMes[m] >= P.META_MES).length;
+  });
+  const porAluno = {};
+  avaliacoes.forEach(v => { if (R[v.aluno]) (porAluno[v.aluno] = porAluno[v.aluno] || []).push(v); });
+  Object.keys(porAluno).forEach(i => {
+    const r = R[i], melhor = {};
+    porAluno[i].sort((a, b) => a.data < b.data ? -1 : 1).forEach(v => {
+      const noAno = String(v.data).slice(0, 4) === ano;
+      if (noAno) r.avaliacoes++;
+      ['terra', 'remada', 'agachamento', 'supino', 'hip'].forEach(k => {
+        const x = v[k];
+        if (x == null || !(x > 0)) return;
+        if (melhor[k] && x > melhor[k] && noAno) {
+          const pct = (x - melhor[k]) / melhor[k] * 100;
+          r.recordes++;
+          r.pRec += Math.max(1, Math.min(P.RECORDE_MAX, Math.round(pct * P.RECORDE_POR_PCT)));
+        }
+        if (!melhor[k] || x > melhor[k]) melhor[k] = x;
+      });
+    });
+  });
+  bios.forEach(b => { if (R[b.aluno] && String(b.data).slice(0, 4) === ano) R[b.aluno].bios++; });
+  Object.keys(R).forEach(i => {
+    const r = R[i];
+    r.pTreinos = r.treinos * P.TREINO; r.pConst = r.mesesMeta * P.BONUS_MES;
+    r.pAval = r.avaliacoes * P.AVALIACAO; r.pBio = r.bios * P.BIO;
+    r.total = r.pTreinos + r.pConst + r.pAval + r.pBio + r.pRec;
+  });
+  return R;
+}
+function sexo_(s) { return /^f/i.test(String(s).trim()) ? 'F' : /^m/i.test(String(s).trim()) ? 'M' : ''; }
+function nomeCurto_(n) { const p = String(n).trim().split(/\s+/); return p[0] + (p.length > 1 ? ' ' + p[p.length - 1][0] + '.' : ''); }
+function lerBiosTodas_() { return linhas_('Bio').filter(r => r[0]).map(r => ({ aluno: r[2], data: r[1] })); }
+function lerAvalTodas_() {
+  return linhas_('Avaliacoes').filter(r => r[0]).map(r => {
+    const o = { aluno: r[2], data: r[1] };
+    EXERCICIOS.forEach(([k], i) => o[k] = lerNum_(r[3 + i]));
+    return o;
+  });
+}
+function tabela_(ano) {
+  ano = /^\d{4}$/.test(String(ano)) ? String(ano) : Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy');
+  const alunos = alunos_().filter(a => a.ativo);
+  const R = pontuar_(alunos, chamadas_(), lerAvalTodas_(), lerBiosTodas_(), ano, CONFIG.PONTOS);
+  const ts = {}; turmas_().forEach(t => ts[t.id] = t.nome);
+  const lista = alunos.map(a => Object.assign(R[a.id], { nome: a.nome, sexo: sexo_(a.sexo), nivel: a.nivel || '', turma: ts[a.turma] || '' }));
+  ['F', 'M'].forEach(sx => {
+    let pos = 0, ant = null;
+    lista.filter(x => x.sexo === sx).sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome))
+      .forEach((x, i) => { if (x.total !== ant) { pos = i + 1; ant = x.total; } x.pos = pos; });
+  });
+  return { ano, lista };
+}
+
+// Para o aluno: os pontos dele e o ranking do mesmo sexo com nome curto (sem turma, nível ou detalhes dos outros).
+function pontosAluno_(a) {
+  const t = tabela_();
+  const eu = t.lista.find(x => x.id === a.id);
+  const sx = sexo_(a.sexo);
+  const grupo = sx ? t.lista.filter(x => x.sexo === sx).sort((x, y) => x.pos - y.pos || x.nome.localeCompare(y.nome)) : [];
+  return {
+    ano: t.ano, regras: CONFIG.PONTOS, sexo: sx, eu: eu, de: grupo.length,
+    lista: grupo.map(x => ({ pos: x.pos, nome: nomeCurto_(x.nome), total: x.total, eu: x.id === a.id }))
+  };
+}
+
+/** Ranking completo para a equipe (todos os professores veem, só nomes e pontos). */
+function ranking(token, ano) {
+  sessao_(token);
+  const t = tabela_(ano);
+  return { ano: t.ano, regras: CONFIG.PONTOS, lista: t.lista };
 }
 
 /** Imagem/PDF do relatório: professor da turma ou o próprio aluno. */

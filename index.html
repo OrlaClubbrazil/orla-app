@@ -2,14 +2,14 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<title>Chamada Orla</title>
+<meta name="claude:search" content="App de chamada para professores de um clube de treino na praia. O professor entra com nome e PIN, marca quem veio em cada turma, manda mensagem pronta no WhatsApp para quem faltou e vê o relatório semanal de faltas e treinos por aluno. Também tem a área do aluno, com gráficos da evolução de força nos exercícios base e da bioimpedância. Visual preto, branco e cinza com formas geométricas e amarelo pontual. Modo demonstração com nomes fictícios.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone-192.png">
 <link rel="apple-touch-icon" href="icone-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Orla">
 <meta name="theme-color" content="#ffffff">
-<title>Chamada Orla</title>
-<meta name="claude:search" content="App de chamada para professores de um clube de treino na praia. O professor entra com nome e PIN, marca quem veio em cada turma, manda mensagem pronta no WhatsApp para quem faltou e vê o relatório semanal de faltas e treinos por aluno. Também tem a área do aluno, com gráficos da evolução de força nos exercícios base e da bioimpedância. Visual preto, branco e cinza com formas geométricas e amarelo pontual. Modo demonstração com nomes fictícios.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -131,6 +131,21 @@ nav button[aria-current=page] i{background:var(--ink)}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--soft);border-radius:999px;padding:4px;margin-bottom:18px}
 .seg button{border:0;background:none;border-radius:999px;min-height:42px;cursor:pointer;font-weight:600;color:var(--g)}
 .seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+nav button:nth-child(5) i{transform:rotate(45deg) scale(.8)}
+/* ranking */
+.rk{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left;font-size:16px;cursor:pointer}
+.rk.eu{background:var(--y);border-radius:12px;border-bottom-color:transparent;padding:11px 10px}
+.rk .ps{width:34px;height:34px;flex:none;border:2px solid var(--ink);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
+.rk .ps.p1{background:var(--ink);color:#fff;border-radius:50%}
+.rk .ps.p2{border-radius:50%}
+.rk .ps.p3{border-radius:0 0 0 100%}
+.rk .pt{font-weight:700;font-variant-numeric:tabular-nums;font-size:18px}
+.rk .pt small{font-weight:400;color:var(--g);font-size:12px;margin-left:2px}
+.gap{color:var(--g);text-align:center;padding:4px 0;letter-spacing:4px}
+.rg{font-size:14px;color:#333;margin:0;padding:0;list-style:none}
+.rg li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #e6e6e3}
+.rg li:last-child{border-bottom:0}
+.rg b{white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -273,6 +288,7 @@ function minutos(h) { const m = String(h || '').match(/(\d{1,2})[:h]?(\d{2})?/);
 /* ---------- moldura ---------- */
 function moldura() {
   const abas = [['chamada', 'Chamada'], ['alunos', 'Alunos'], ['relatorio', 'Relatório']];
+  abas.push(['ranking', 'Ranking']);
   if (S.eu.direcao) abas.push(['equipe', 'Equipe']);
   $('#app').innerHTML = `
   <div class="wrap">
@@ -288,7 +304,7 @@ function ir(aba) {
   S.aba = aba;
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.aba === aba ? 'page' : 'false'));
   window.scrollTo(0, 0);
-  ({ chamada: telaChamada, alunos: telaAlunos, relatorio: telaRelatorio, equipe: telaEquipe })[aba]();
+  ({ chamada: telaChamada, alunos: telaAlunos, relatorio: telaRelatorio, ranking: telaRanking, equipe: telaEquipe })[aba]();
 }
 
 /* ---------- CHAMADA ---------- */
@@ -541,12 +557,14 @@ async function telaAluno() {
       <div class="tile"><b>${noAno}</b><span>treinos em ${ano}</span></div>
       <div class="tile"><b>${(d.avaliacoes || []).length}</b><span>avaliações de força</span></div>
     </div>
+    ${pontosAlunoHTML(d.pontos)}
     <div id="ev">${evolucaoHTML(d, true)}</div>
     <h2><span class="sq" style="border-radius:0 0 0 100%"></span>Presença por mês</h2>
     ${ult6.map(m => `<div class="item"><span class="nm" style="flex:none;width:72px">${mesAno(m + '-01')}</span><span class="barw" style="max-width:none"><i style="width:${(tm[m] || 0) / maxM * 100}%"></i></span><span class="num">${tm[m] || 0}</span></div>`).join('')}
     <p class="foot">Seus dados são confidenciais: só você e a equipe técnica do Orla têm acesso. Dúvidas sobre os números? Fale com seu professor.</p>
   </div>`;
   $('#out').onclick = sairAluno;
+  const vr = $('#vr'); if (vr) vr.onclick = () => { $('#rkl').innerHTML = rkLinhasAluno(d.pontos, true); vr.remove(); };
   ligarEvolucao($('#ev'), S.tokenAluno);
 }
 function sairAluno() { S.tokenAluno = ''; localStorage.removeItem('orla_aluno'); telaLogin(); }
@@ -706,6 +724,95 @@ function desenharRel() {
   };
 }
 
+/* ---------- PONTUAÇÃO E RANKING ---------- */
+const SEXO_NOME = { F: 'feminino', M: 'masculino' };
+function pts(n) { return Number(n || 0).toLocaleString('pt-BR'); }
+function regrasHTML(P) {
+  return `<ul class="rg">
+    <li><span>Cada treino com presença</span><b>${P.TREINO} pts</b></li>
+    <li><span>Mês com ${P.META_MES} treinos ou mais</span><b>+${P.BONUS_MES} pts</b></li>
+    <li><span>Avaliação de força feita</span><b>${P.AVALIACAO} pts</b></li>
+    <li><span>Bioimpedância feita</span><b>${P.BIO} pts</b></li>
+    <li><span>Recorde pessoal em um exercício base</span><b>${P.RECORDE_POR_PCT} pts por 1%, até ${P.RECORDE_MAX}</b></li>
+  </ul>
+  <p class="sub" style="margin:10px 0 0;font-size:13px">Recorde = carga para 4 a 6 repetições acima do seu melhor resultado anterior. Cada pessoa compete com a própria evolução. Os valores da bioimpedância nunca entram na conta.</p>`;
+}
+function rkLinha(x, extra = '', btn = false) {
+  const tag = btn ? 'button' : 'div';
+  return `<${tag} class="rk${x.eu ? ' eu' : ''}"${btn ? ` data-rk="${esc(x.id)}"` : ''}><span class="ps${x.pos <= 3 ? ' p' + x.pos : ''}">${x.pos}</span><span class="nm">${esc(x.nome)}${extra}</span><span class="pt">${pts(x.total)}<small>pts</small></span></${tag}>`;
+}
+function rkLinhasAluno(P, tudo = false) {
+  const L = P.lista;
+  if (tudo || L.length <= 12) return L.map(x => rkLinha(x)).join('');
+  const i = L.findIndex(x => x.eu);
+  const top = L.slice(0, 10).map(x => rkLinha(x)).join('');
+  if (i < 10) return top;
+  return top + '<div class="gap">· · ·</div>' + L.slice(Math.max(10, i - 1), i + 2).map(x => rkLinha(x)).join('');
+}
+function pontosAlunoHTML(P) {
+  if (!P) return '';
+  const e = P.eu || { total: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0 };
+  const meu = P.lista.find(x => x.eu);
+  return `
+    <h2><span class="ci"></span>Pontuação ${P.ano}</h2>
+    <div class="tiles" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+      <div class="tile y"><b>${pts(e.total)}</b><span>seus pontos em ${P.ano}</span></div>
+      <div class="tile"><b>${meu ? meu.pos + 'º' : '—'}</b><span>${meu ? `de ${P.de} no ranking ${SEXO_NOME[P.sexo]}` : 'fora do ranking por enquanto'}</span></div>
+    </div>
+    <div class="box"><ul class="rg">
+      <li><span>${e.treinos} treinos</span><b>${pts(e.pTreinos)}</b></li>
+      <li><span>${e.mesesMeta} ${e.mesesMeta === 1 ? 'mês' : 'meses'} com ${P.regras.META_MES}+ treinos</span><b>${pts(e.pConst)}</b></li>
+      <li><span>${e.avaliacoes} ${e.avaliacoes === 1 ? 'avaliação' : 'avaliações'} de força</span><b>${pts(e.pAval)}</b></li>
+      <li><span>${e.recordes} ${e.recordes === 1 ? 'recorde pessoal' : 'recordes pessoais'}</span><b>${pts(e.pRec)}</b></li>
+      <li><span>${e.bios} ${e.bios === 1 ? 'bioimpedância' : 'bioimpedâncias'}</span><b>${pts(e.pBio)}</b></li>
+    </ul></div>
+    ${P.sexo ? `<h2><span class="sq"></span>Ranking ${SEXO_NOME[P.sexo]} ${P.ano}</h2>
+      <div id="rkl">${rkLinhasAluno(P)}</div>
+      ${P.lista.length > 12 ? '<button class="link" id="vr" style="margin-top:10px">Ver ranking completo</button>' : ''}`
+      : '<p class="sub">Peça ao seu professor para completar seu cadastro e entrar no ranking.</p>'}
+    <details style="margin-top:14px"><summary style="cursor:pointer;color:var(--g);font-size:14px">Como somar pontos</summary><div class="box">${regrasHTML(P.regras)}</div></details>`;
+}
+
+async function telaRanking() {
+  const m = $('#main');
+  const anoAtual = hojeISO().slice(0, 4);
+  S.rkAno = S.rkAno || anoAtual; S.rkSexo = S.rkSexo || 'F'; S.rkNivel = S.rkNivel || '';
+  m.innerHTML = `
+    <h1>Ranking</h1>
+    <p class="sub">Pontuação anual do clube. Prêmio separado para feminino e masculino.</p>
+    <div class="seg" id="rs"><button data-s="F" aria-pressed="${S.rkSexo === 'F'}">Feminino</button><button data-s="M" aria-pressed="${S.rkSexo === 'M'}">Masculino</button></div>
+    <div class="chips" id="rn">${[['', 'Todos os níveis'], ['Iniciante', 'Iniciante'], ['Intermediário', 'Intermediário'], ['Avançado', 'Avançado']].map(([k, t]) => `<button class="chip" data-n="${k}" aria-pressed="${k === S.rkNivel}">${t}</button>`).join('')}</div>
+    <div class="chips" id="ra">${[anoAtual, String(anoAtual - 1)].map(a => `<button class="chip" data-a="${a}" aria-pressed="${a === S.rkAno}">${a}</button>`).join('')}</div>
+    <div id="rkc"><p class="empty">Calculando…</p></div>`;
+  document.querySelectorAll('#rs button').forEach(b => b.onclick = () => { S.rkSexo = b.dataset.s; document.querySelectorAll('#rs button').forEach(x => x.setAttribute('aria-pressed', x === b)); desenharRanking(); });
+  document.querySelectorAll('#rn .chip').forEach(b => b.onclick = () => { S.rkNivel = b.dataset.n; document.querySelectorAll('#rn .chip').forEach(x => x.setAttribute('aria-pressed', x === b)); desenharRanking(); });
+  document.querySelectorAll('#ra .chip').forEach(b => b.onclick = () => { S.rkAno = b.dataset.a; telaRanking(); });
+  try { S.rk = await api('ranking', S.token, S.rkAno); desenharRanking(); } catch (e) { tratarErro(e); }
+}
+function desenharRanking() {
+  const r = S.rk; if (!r || !$('#rkc')) return;
+  const L = r.lista.filter(x => x.sexo === S.rkSexo && (!S.rkNivel || x.nivel === S.rkNivel)).sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome, 'pt'));
+  // posição dentro do filtro (empates dividem a posição)
+  let pos = 0, ant = null; const V = L.map((x, i) => { if (x.total !== ant) { pos = i + 1; ant = x.total; } return Object.assign({}, x, { pos }); });
+  const semSexo = r.lista.filter(x => !x.sexo);
+  $('#rkc').innerHTML = `
+    ${V.length ? V.map(x => rkLinha(x, `<small>${esc([x.nivel, x.turma].filter(Boolean).join(' · ') || '—')} · ${x.treinos} treinos${x.recordes ? ' · ' + x.recordes + ' recordes' : ''}</small>`, true)).join('') : '<p class="empty">Ninguém neste filtro ainda.</p>'}
+    ${semSexo.length ? `<div class="box"><b>${semSexo.length} aluno${semSexo.length > 1 ? 's' : ''} fora do ranking</b><p class="sub" style="margin:4px 0 0;font-size:14px">Falta marcar o sexo no cadastro (Alunos &gt; nome do aluno): ${semSexo.slice(0, 8).map(x => esc(x.nome)).join(', ')}${semSexo.length > 8 ? '…' : ''}</p></div>` : ''}
+    <h2><span class="ci"></span>Como funcionam os pontos</h2>
+    <div class="box">${regrasHTML(r.regras)}</div>`;
+  document.querySelectorAll('[data-rk]').forEach(b => b.onclick = () => {
+    const x = r.lista.find(y => y.id === b.dataset.rk);
+    folha(`<h3>${esc(x.nome)}</h3><p class="sub">${r.ano} · ${pts(x.total)} pontos</p>
+      <ul class="rg">
+        <li><span>${x.treinos} treinos</span><b>${pts(x.pTreinos)}</b></li>
+        <li><span>${x.mesesMeta} meses com ${r.regras.META_MES}+ treinos</span><b>${pts(x.pConst)}</b></li>
+        <li><span>${x.avaliacoes} avaliações de força</span><b>${pts(x.pAval)}</b></li>
+        <li><span>${x.recordes} recordes pessoais</span><b>${pts(x.pRec)}</b></li>
+        <li><span>${x.bios} bioimpedâncias</span><b>${pts(x.pBio)}</b></li>
+      </ul><button class="btn full" style="margin-top:18px" id="fx1">Fechar</button>`, (d, fechar) => d.querySelector('#fx1').onclick = fechar);
+  });
+}
+
 /* ---------- EQUIPE (direção) ---------- */
 function telaEquipe() {
   const m = $('#main');
@@ -768,9 +875,49 @@ function formProf(p) {
 }
 
 /* ---------- MODO DEMONSTRAÇÃO (só fora do Google; nomes fictícios) ---------- */
+// Cópia da conta de pontos do Codigo.gs (pontuar_)
+function pontuar(alunos, chamadas, avaliacoes, bios, ano, P) {
+  const R = {};
+  alunos.forEach(a => R[a.id] = { id: a.id, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, total: 0 });
+  const dias = {};                                   // id -> {data:1} (um treino por dia)
+  chamadas.forEach(c => { if (String(c.data).slice(0, 4) !== ano) return; c.ids.forEach(i => { if (R[i]) (dias[i] = dias[i] || {})[c.data] = 1; }); });
+  Object.keys(dias).forEach(i => {
+    const r = R[i], porMes = {};
+    Object.keys(dias[i]).forEach(d => { r.treinos++; porMes[d.slice(0, 7)] = (porMes[d.slice(0, 7)] || 0) + 1; });
+    r.mesesMeta = Object.keys(porMes).filter(m => porMes[m] >= P.META_MES).length;
+  });
+  const porAluno = {};
+  avaliacoes.forEach(v => { if (R[v.aluno]) (porAluno[v.aluno] = porAluno[v.aluno] || []).push(v); });
+  Object.keys(porAluno).forEach(i => {
+    const r = R[i], melhor = {};
+    porAluno[i].sort((a, b) => a.data < b.data ? -1 : 1).forEach(v => {
+      const noAno = String(v.data).slice(0, 4) === ano;
+      if (noAno) r.avaliacoes++;
+      ['terra', 'remada', 'agachamento', 'supino', 'hip'].forEach(k => {
+        const x = v[k];
+        if (x == null || !(x > 0)) return;
+        if (melhor[k] && x > melhor[k] && noAno) {
+          const pct = (x - melhor[k]) / melhor[k] * 100;
+          r.recordes++;
+          r.pRec += Math.max(1, Math.min(P.RECORDE_MAX, Math.round(pct * P.RECORDE_POR_PCT)));
+        }
+        if (!melhor[k] || x > melhor[k]) melhor[k] = x;
+      });
+    });
+  });
+  bios.forEach(b => { if (R[b.aluno] && String(b.data).slice(0, 4) === ano) R[b.aluno].bios++; });
+  Object.keys(R).forEach(i => {
+    const r = R[i];
+    r.pTreinos = r.treinos * P.TREINO; r.pConst = r.mesesMeta * P.BONUS_MES;
+    r.pAval = r.avaliacoes * P.AVALIACAO; r.pBio = r.bios * P.BIO;
+    r.total = r.pTreinos + r.pConst + r.pAval + r.pBio + r.pRec;
+  });
+  return R;
+}
+
 const Demo = (() => {
   const h = hojeISO();
-  let db = JSON.parse(localStorage.getItem('orla_demo4') || 'null');
+  let db = JSON.parse(localStorage.getItem('orla_demo5') || 'null');
   if (!db) {
     const turmas = [
       { id: 'T1', nome: 'Manhã 6h', prof: 'Douglas', dias: 'seg,ter,qua,qui,sex', horario: '06:00', ativa: true },
@@ -787,7 +934,9 @@ const Demo = (() => {
         chamadas.push({ data: d, turma: t.id, ids, prof: t.prof });
       });
     }
-    alunos[0].pin = '0000'; alunos[0].sexo = 'Feminino';
+    const fem = ['Carla', 'Juliana', 'Patrícia', 'Fernanda', 'Helena', 'Larissa', 'Renata', 'Tatiana', 'Beatriz'];
+    alunos.forEach((a, i) => { a.sexo = fem.includes(a.nome.split(' ')[0]) ? 'Feminino' : 'Masculino'; a.nivel = ['Iniciante', 'Intermediário', 'Avançado'][i % 3]; });
+    alunos[0].pin = '0000';
     const avaliacoes = [], bios = [];
     alunos.forEach((a, i) => {
       [['2026-03-10', 0], ['2026-06-09', 1], ['2026-09-15', 2]].forEach(([d, k]) => {
@@ -798,7 +947,7 @@ const Demo = (() => {
     });
     db = { avaliacoes, bios, turmas, alunos, chamadas, equipe: [{ nome: 'Pedro', pin: '0000', direcao: true, ativo: true }, { nome: 'Nicolas', pin: '0000', direcao: true, ativo: true }, { nome: 'Douglas', pin: '0000', direcao: false, ativo: true }, { nome: 'Estagiário', pin: '0000', direcao: false, ativo: true }] };
   }
-  const grava = () => localStorage.setItem('orla_demo4', JSON.stringify(db));
+  const grava = () => localStorage.setItem('orla_demo5', JSON.stringify(db));
   const eu = tk => { const p = db.equipe.find(x => x.nome === tk); if (!p) throw new Error('SESSAO'); return p; };
   const vis = p => p.direcao ? db.turmas : db.turmas.filter(t => t.prof === p.nome);
   const F = {
@@ -806,7 +955,7 @@ const Demo = (() => {
     carregar(tk) { const p = eu(tk), t = vis(p), ids = t.map(x => x.id); return { eu: { nome: p.nome, direcao: p.direcao }, turmas: t, alunos: db.alunos.filter(a => ids.includes(a.turma)).map(a => Object.assign({}, a, { temAcesso: !!a.pin })), msg: { falta: 'Oi, {nome}! Aqui é {prof}, do Orla. Sentimos sua falta no treino {dia}. Está tudo bem por aí? Quando quiser, te esperamos na praia.', alerta: 'Oi, {nome}! Aqui é {prof}, do Orla. Faz alguns treinos que a gente não se vê e queria saber como você está. Se a rotina apertou, me conta que a gente ajusta horário ou treino com você.' }, alertaFaltas: 3, equipe: p.direcao ? db.equipe.map(x => ({ nome: x.nome, direcao: x.direcao, ativo: x.ativo })) : [] }; },
     abrirChamada(tk, d, t) { eu(tk); const c = db.chamadas.find(x => x.data === d && x.turma === t); const o = new Set(); db.chamadas.filter(x => x.data === d && x.turma !== t).forEach(x => x.ids.forEach(i => o.add(i))); return { presentes: c ? c.ids : [], feita: !!c, por: c ? c.prof : '', emOutraTurma: [...o] }; },
     salvarChamada(tk, d, t, ids) { const p = eu(tk); let c = db.chamadas.find(x => x.data === d && x.turma === t); if (!c) db.chamadas.push(c = { data: d, turma: t }); Object.assign(c, { ids, prof: p.nome }); grava(); const hr = new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date()); return { ok: true, total: ids.length, hora: hr }; },
-    salvarAluno(tk, a) { eu(tk); if (!a.nome.trim()) throw new Error('Informe o nome.'); const tel = String(a.tel).replace(/\D/g, ''); if (a.id) { Object.assign(db.alunos.find(x => x.id === a.id), { nome: a.nome.trim(), tel, turma: a.turma, ativo: a.ativo }); grava(); return a.id; } const id = 'A' + Date.now(); db.alunos.push({ id, nome: a.nome.trim(), tel, turma: a.turma, ativo: true, desde: h }); grava(); return id; },
+    salvarAluno(tk, a) { eu(tk); if (!a.nome.trim()) throw new Error('Informe o nome.'); const tel = String(a.tel).replace(/\D/g, ''); if (a.id) { Object.assign(db.alunos.find(x => x.id === a.id), { nome: a.nome.trim(), tel, turma: a.turma, ativo: a.ativo, sexo: a.sexo, nivel: a.nivel }); grava(); return a.id; } const id = 'A' + Date.now(); db.alunos.push({ id, nome: a.nome.trim(), tel, turma: a.turma, ativo: true, desde: h, sexo: a.sexo, nivel: a.nivel }); grava(); return id; },
     salvarTurma(tk, t) { if (!eu(tk).direcao) throw new Error('Só a direção.'); if (t.id) Object.assign(db.turmas.find(x => x.id === t.id), t); else { t.id = 'T' + Date.now(); db.turmas.push(t); } grava(); return t.id; },
     salvarProfessor(tk, x) { if (!eu(tk).direcao) throw new Error('Só a direção.'); const p = db.equipe.find(e => e.nome === x.nome); if (p) { if (x.pin) p.pin = x.pin; p.direcao = x.direcao; p.ativo = x.ativo; } else { if (!x.pin) throw new Error('Defina um PIN.'); db.equipe.push({ nome: x.nome, pin: x.pin, direcao: x.direcao, ativo: true }); } grava(); return true; },
     historicoAluno(tk, id) { eu(tk); return { avaliacoes: db.avaliacoes.filter(x => x.aluno === id), bios: db.bios.filter(x => x.aluno === id) }; },
@@ -814,7 +963,15 @@ const Demo = (() => {
     salvarBio(tk, b) { eu(tk); const o = { id: 'B' + Date.now(), aluno: b.alunoId, data: b.data, arquivo: false }; BIO.forEach(([k]) => o[k] = b[k] === '' ? null : Number(String(b[k]).replace(',', '.'))); db.bios.push(o); db.bios.sort((a, b) => a.data < b.data ? -1 : 1); grava(); return o.id; },
     acessoAluno(tk, id, novo) { eu(tk); const a = db.alunos.find(x => x.id === id); if (!a.pin || novo) a.pin = String(1000 + Math.floor(Math.random() * 9000)); grava(); return { pin: a.pin, tel: a.tel, nome: a.nome }; },
     entrarAluno(tel, pin) { const t = String(tel).replace(/\D/g, ''); const a = db.alunos.find(x => x.pin && x.tel === t); if (!a || a.pin !== String(pin).trim()) throw new Error('WhatsApp ou PIN não conferem. Peça seu PIN ao professor.'); return { token: 'AL:' + a.id, nome: a.nome }; },
-    meuPainel(tk) { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); const tm = {}; const dias = {}; db.chamadas.forEach(c => { if (c.ids.includes(a.id)) dias[c.data] = 1; }); Object.keys(dias).forEach(d => tm[d.slice(0, 7)] = (tm[d.slice(0, 7)] || 0) + 1); const t = db.turmas.find(x => x.id === a.turma); return { nome: a.nome, turma: t ? t.nome : '', treinosMes: tm, avaliacoes: db.avaliacoes.filter(x => x.aluno === a.id), bios: db.bios.filter(x => x.aluno === a.id) }; },
+    meuPainel(tk) { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); const tm = {}; const dias = {}; db.chamadas.forEach(c => { if (c.ids.includes(a.id)) dias[c.data] = 1; }); Object.keys(dias).forEach(d => tm[d.slice(0, 7)] = (tm[d.slice(0, 7)] || 0) + 1); const t = db.turmas.find(x => x.id === a.turma); const rk = F.ranking('Pedro'), sx = a.sexo ? a.sexo[0] : '', g = rk.lista.filter(x => x.sexo === sx).sort((x, y) => x.pos - y.pos); return { nome: a.nome, turma: t ? t.nome : '', treinosMes: tm, avaliacoes: db.avaliacoes.filter(x => x.aluno === a.id), bios: db.bios.filter(x => x.aluno === a.id), pontos: { ano: rk.ano, regras: rk.regras, sexo: sx, eu: rk.lista.find(x => x.id === a.id), de: g.length, lista: g.map(x => ({ pos: x.pos, nome: x.nome.split(' ')[0] + ' ' + x.nome.split(' ').pop()[0] + '.', total: x.total, eu: x.id === a.id })) } }; },
+    ranking(tk, ano) {
+      eu(tk); ano = ano || h.slice(0, 4);
+      const regras = { TREINO: 10, META_MES: 8, BONUS_MES: 30, AVALIACAO: 20, BIO: 10, RECORDE_POR_PCT: 2, RECORDE_MAX: 20 };
+      const at = db.alunos.filter(a => a.ativo), R = pontuar(at, db.chamadas, db.avaliacoes, db.bios, ano, regras);
+      const lista = at.map(a => Object.assign(R[a.id], { nome: a.nome, sexo: a.sexo ? a.sexo[0] : '', nivel: a.nivel || '', turma: (db.turmas.find(t => t.id === a.turma) || {}).nome || '' }));
+      ['F', 'M'].forEach(sx => { let pos = 0, ant = null; lista.filter(x => x.sexo === sx).sort((a, b) => b.total - a.total).forEach((x, i) => { if (x.total !== ant) { pos = i + 1; ant = x.total; } x.pos = pos; }); });
+      return { ano, regras, lista };
+    },
     verArquivo() { return null; },
     relatorio(tk, ini, fim) {
       const p = eu(tk), ids = vis(p).map(t => t.id), pd = {}, dt = {};
