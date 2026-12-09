@@ -759,7 +759,8 @@ function pontosAlunoHTML(P) {
       <div class="tile y"><b>${pts(e.total)}</b><span>seus pontos em ${P.ano}</span></div>
       <div class="tile"><b>${meu ? meu.pos + 'º' : '—'}</b><span>${meu ? `de ${P.de} no ranking ${SEXO_NOME[P.sexo]}` : 'fora do ranking por enquanto'}</span></div>
     </div>
-    <div class="box"><ul class="rg">
+    <p class="sub" style="margin:14px 0 0">De onde vieram seus pontos:</p>
+    <div class="box" style="margin-top:6px"><ul class="rg">
       <li><span>${e.treinos} treinos</span><b>${pts(e.pTreinos)}</b></li>
       <li><span>${e.mesesMeta} ${e.mesesMeta === 1 ? 'mês' : 'meses'} com ${P.regras.META_MES}+ treinos</span><b>${pts(e.pConst)}</b></li>
       <li><span>${e.avaliacoes} ${e.avaliacoes === 1 ? 'avaliação' : 'avaliações'} de força</span><b>${pts(e.pAval)}</b></li>
@@ -770,7 +771,7 @@ function pontosAlunoHTML(P) {
       <div id="rkl">${rkLinhasAluno(P)}</div>
       ${P.lista.length > 12 ? '<button class="link" id="vr" style="margin-top:10px">Ver ranking completo</button>' : ''}`
       : '<p class="sub">Peça ao seu professor para completar seu cadastro e entrar no ranking.</p>'}
-    <details style="margin-top:14px"><summary style="cursor:pointer;color:var(--g);font-size:14px">Como somar pontos</summary><div class="box">${regrasHTML(P.regras)}</div></details>`;
+    <h2><span class="sq" style="border-radius:50%"></span>Como ganhar pontos</h2><div class="box">${regrasHTML(P.regras)}</div>`;
 }
 
 async function telaRanking() {
