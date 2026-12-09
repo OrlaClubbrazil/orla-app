@@ -488,12 +488,30 @@ function meuPainel(token) {
 
 /* ---------- pontuação e ranking ---------- */
 
-// Mesma conta usada na demonstração do App.html (função pontuar).
-function pontuar_(alunos, chamadas, avaliacoes, bios, ano, P) {
-  const R = {};
+/* === PONTOS E RANKING: bloco idêntico no Codigo.gs e no App.html (demonstração) === */
+function periodoPts(cod, hoje) {          // 'AAAA' = ano, 'AAAA-T1'..'T4' = trimestre
+  const p2 = n => String(n).padStart(2, '0');
+  cod = String(cod || hoje.slice(0, 4));
+  const m = cod.match(/^(\d{4})-T([1-4])$/);
+  if (m) {
+    const mi = (m[2] - 1) * 3 + 1, mf = mi + 2, df = new Date(Date.UTC(+m[1], mf, 0)).getUTCDate();
+    return { cod, tipo: 'tri', ini: `${m[1]}-${p2(mi)}-01`, fim: `${m[1]}-${p2(mf)}-${p2(df)}`, rotulo: `${m[2]}º trimestre de ${m[1]}` };
+  }
+  if (!/^\d{4}$/.test(cod)) cod = hoje.slice(0, 4);
+  return { cod, tipo: 'ano', ini: cod + '-01-01', fim: cod + '-12-31', rotulo: 'Ano ' + cod };
+}
+function triAtualPts(hoje) { return hoje.slice(0, 4) + '-T' + (Math.floor((+hoje.slice(5, 7) - 1) / 3) + 1); }
+function triAnteriorPts(hoje) { let y = +hoje.slice(0, 4), t = Math.floor((+hoje.slice(5, 7) - 1) / 3); if (!t) { t = 4; y--; } return y + '-T' + t; }
+function mesAnteriorPts(m) { let [y, n] = m.split('-').map(Number); n--; if (!n) { n = 12; y--; } return y + '-' + String(n).padStart(2, '0'); }
+function sexoPts(s) { s = String(s || '').trim(); return /^f/i.test(s) ? 'F' : /^m/i.test(s) ? 'M' : ''; }
+function nomeCurtoPts(n) { const p = String(n).trim().split(/\s+/); return p[0] + (p.length > 1 ? ' ' + p[p.length - 1][0] + '.' : ''); }
+
+// Pontos de cada aluno entre ini e fim (datas 'AAAA-MM-DD'). Bioimpedância conta só a participação.
+function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P) {
+  const R = {}, dentro = d => d >= ini && d <= fim;
   alunos.forEach(a => R[a.id] = { id: a.id, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, total: 0 });
-  const dias = {};                                   // id -> {data:1} (um treino por dia)
-  chamadas.forEach(c => { if (String(c.data).slice(0, 4) !== ano) return; c.ids.forEach(i => { if (R[i]) (dias[i] = dias[i] || {})[c.data] = 1; }); });
+  const dias = {};
+  chamadas.forEach(c => { if (!dentro(c.data)) return; c.ids.forEach(i => { if (R[i]) (dias[i] = dias[i] || {})[c.data] = 1; }); });
   Object.keys(dias).forEach(i => {
     const r = R[i], porMes = {};
     Object.keys(dias[i]).forEach(d => { r.treinos++; porMes[d.slice(0, 7)] = (porMes[d.slice(0, 7)] || 0) + 1; });
@@ -504,70 +522,81 @@ function pontuar_(alunos, chamadas, avaliacoes, bios, ano, P) {
   Object.keys(porAluno).forEach(i => {
     const r = R[i], melhor = {};
     porAluno[i].sort((a, b) => a.data < b.data ? -1 : 1).forEach(v => {
-      const noAno = String(v.data).slice(0, 4) === ano;
-      if (noAno) r.avaliacoes++;
+      const conta = dentro(v.data);
+      if (conta) r.avaliacoes++;
       ['terra', 'remada', 'agachamento', 'supino', 'hip'].forEach(k => {
         const x = v[k];
         if (x == null || !(x > 0)) return;
-        if (melhor[k] && x > melhor[k] && noAno) {
-          const pct = (x - melhor[k]) / melhor[k] * 100;
+        if (melhor[k] && x > melhor[k] && conta) {
           r.recordes++;
-          r.pRec += Math.max(1, Math.min(P.RECORDE_MAX, Math.round(pct * P.RECORDE_POR_PCT)));
+          r.pRec += Math.max(1, Math.min(P.RECORDE_MAX, Math.round((x - melhor[k]) / melhor[k] * 100 * P.RECORDE_POR_PCT)));
         }
         if (!melhor[k] || x > melhor[k]) melhor[k] = x;
       });
     });
   });
-  bios.forEach(b => { if (R[b.aluno] && String(b.data).slice(0, 4) === ano) R[b.aluno].bios++; });
+  bios.forEach(b => { if (R[b.aluno] && dentro(b.data)) R[b.aluno].bios++; });
   Object.keys(R).forEach(i => {
     const r = R[i];
-    r.pTreinos = r.treinos * P.TREINO; r.pConst = r.mesesMeta * P.BONUS_MES;
-    r.pAval = r.avaliacoes * P.AVALIACAO; r.pBio = r.bios * P.BIO;
+    r.pTreinos = r.treinos * P.TREINO; r.pConst = r.mesesMeta * P.BONUS_MES; r.pAval = r.avaliacoes * P.AVALIACAO; r.pBio = r.bios * P.BIO;
     r.total = r.pTreinos + r.pConst + r.pAval + r.pBio + r.pRec;
   });
   return R;
 }
-function sexo_(s) { return /^f/i.test(String(s).trim()) ? 'F' : /^m/i.test(String(s).trim()) ? 'M' : ''; }
-function nomeCurto_(n) { const p = String(n).trim().split(/\s+/); return p[0] + (p.length > 1 ? ' ' + p[p.length - 1][0] + '.' : ''); }
-function lerBiosTodas_() { return linhas_('Bio').filter(r => r[0]).map(r => ({ aluno: r[2], data: r[1] })); }
-function lerAvalTodas_() {
-  return linhas_('Avaliacoes').filter(r => r[0]).map(r => {
-    const o = { aluno: r[2], data: r[1] };
-    EXERCICIOS.forEach(([k], i) => o[k] = lerNum_(r[3 + i]));
-    return o;
-  });
-}
-function tabela_(ano) {
-  ano = /^\d{4}$/.test(String(ano)) ? String(ano) : Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy');
-  const alunos = alunos_().filter(a => a.ativo);
-  const R = pontuar_(alunos, chamadas_(), lerAvalTodas_(), lerBiosTodas_(), ano, CONFIG.PONTOS);
-  const ts = {}; turmas_().forEach(t => ts[t.id] = t.nome);
-  const lista = alunos.map(a => Object.assign(R[a.id], { nome: a.nome, sexo: sexo_(a.sexo), nivel: a.nivel || '', turma: ts[a.turma] || '' }));
+// Lista com posição separada por sexo (empate divide a posição). dados = { alunos (ativos), turmas, chamadas, avaliacoes, bios }
+function rankear(dados, per, P) {
+  const R = pontuar(dados.alunos, dados.chamadas, dados.avaliacoes, dados.bios, per.ini, per.fim, P);
+  const ts = {}; dados.turmas.forEach(t => ts[t.id] = t.nome);
+  const lista = dados.alunos.map(a => Object.assign(R[a.id], { nome: a.nome, sexo: sexoPts(a.sexo), nivel: a.nivel || '', turma: ts[a.turma] || '' }));
   ['F', 'M'].forEach(sx => {
     let pos = 0, ant = null;
     lista.filter(x => x.sexo === sx).sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome))
       .forEach((x, i) => { if (x.total !== ant) { pos = i + 1; ant = x.total; } x.pos = pos; });
   });
-  return { ano, lista };
+  return lista;
 }
-
-// Para o aluno: os pontos dele e o ranking do mesmo sexo com nome curto (sem turma, nível ou detalhes dos outros).
-function pontosAluno_(a) {
-  const t = tabela_();
-  const eu = t.lista.find(x => x.id === a.id);
-  const sx = sexo_(a.sexo);
-  const grupo = sx ? t.lista.filter(x => x.sexo === sx).sort((x, y) => x.pos - y.pos || x.nome.localeCompare(y.nome)) : [];
+// Sorteio do mês: quem fez a meta de treinos no mês ('AAAA-MM')
+function sorteioMes(dados, mes, P) {
+  const n = {};
+  dados.chamadas.forEach(c => { if (c.data.slice(0, 7) !== mes) return; c.ids.forEach(i => (n[i] = n[i] || {})[c.data] = 1); });
+  return dados.alunos.map(a => ({ id: a.id, nome: a.nome, treinos: Object.keys(n[a.id] || {}).length }))
+    .filter(x => x.treinos >= P.META_MES).sort((a, b) => b.treinos - a.treinos || a.nome.localeCompare(b.nome));
+}
+// O que o aluno vê: os pontos dele (ano e trimestre), o ranking do mesmo sexo com nome curto e o sorteio do mês.
+function visaoAluno(a, dados, hoje, P) {
+  const sx = sexoPts(a.sexo);
+  const bloco = per => {
+    const L = rankear(dados, per, P);
+    const g = sx ? L.filter(x => x.sexo === sx).sort((x, y) => x.pos - y.pos || x.nome.localeCompare(y.nome)) : [];
+    return { per, eu: L.find(x => x.id === a.id), de: g.length, lista: g.map(x => ({ pos: x.pos, nome: nomeCurtoPts(x.nome), total: x.total, eu: x.id === a.id })) };
+  };
+  const mes = hoje.slice(0, 7), s = sorteioMes(dados, mes, P);
+  const meus = {}; dados.chamadas.forEach(c => { if (c.data.slice(0, 7) === mes && c.ids.indexOf(a.id) >= 0) meus[c.data] = 1; });
+  const t = Object.keys(meus).length;
   return {
-    ano: t.ano, regras: CONFIG.PONTOS, sexo: sx, eu: eu, de: grupo.length,
-    lista: grupo.map(x => ({ pos: x.pos, nome: nomeCurto_(x.nome), total: x.total, eu: x.id === a.id }))
+    regras: P, sexo: sx,
+    ano: bloco(periodoPts(hoje.slice(0, 4), hoje)),
+    tri: bloco(periodoPts(triAtualPts(hoje), hoje)),
+    mes: { mes, treinos: t, meta: P.META_MES, falta: Math.max(0, P.META_MES - t), participantes: s.length }
   };
 }
+/* === fim do bloco de pontos === */
 
-/** Ranking completo para a equipe (todos os professores veem, só nomes e pontos). */
-function ranking(token, ano) {
+function dadosPts_() {
+  const avs = linhas_('Avaliacoes').filter(r => r[0]).map(r => { const o = { aluno: r[2], data: r[1] }; EXERCICIOS.forEach(([k], i) => o[k] = lerNum_(r[3 + i])); return o; });
+  return { alunos: alunos_().filter(a => a.ativo), turmas: turmas_(), chamadas: chamadas_(), avaliacoes: avs, bios: linhas_('Bio').filter(r => r[0]).map(r => ({ aluno: r[2], data: r[1] })) };
+}
+function hojePts_() { return Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd'); }
+function pontosAluno_(a) { return visaoAluno(a, dadosPts_(), hojePts_(), CONFIG.PONTOS); }
+
+/** Ranking para a equipe (todos os professores veem; só nomes e pontos). cod = 'AAAA' ou 'AAAA-T1'..'T4'. */
+function ranking(token, cod) {
   sessao_(token);
-  const t = tabela_(ano);
-  return { ano: t.ano, regras: CONFIG.PONTOS, lista: t.lista };
+  const d = dadosPts_(), hoje = hojePts_(), per = periodoPts(cod, hoje), mes = hoje.slice(0, 7), ant = mesAnteriorPts(mes);
+  return {
+    per, regras: CONFIG.PONTOS, lista: rankear(d, per, CONFIG.PONTOS),
+    sorteio: { atual: { mes, lista: sorteioMes(d, mes, CONFIG.PONTOS) }, anterior: { mes: ant, lista: sorteioMes(d, ant, CONFIG.PONTOS) } }
+  };
 }
 
 /** Imagem/PDF do relatório: professor da turma ou o próprio aluno. */

@@ -564,7 +564,7 @@ async function telaAluno() {
     <p class="foot">Seus dados são confidenciais: só você e a equipe técnica do Orla têm acesso. Dúvidas sobre os números? Fale com seu professor.</p>
   </div>`;
   $('#out').onclick = sairAluno;
-  const vr = $('#vr'); if (vr) vr.onclick = () => { $('#rkl').innerHTML = rkLinhasAluno(d.pontos, true); vr.remove(); };
+  desenharPontosAluno();
   ligarEvolucao($('#ev'), S.tokenAluno);
 }
 function sairAluno() { S.tokenAluno = ''; localStorage.removeItem('orla_aluno'); telaLogin(); }
@@ -727,6 +727,7 @@ function desenharRel() {
 /* ---------- PONTUAÇÃO E RANKING ---------- */
 const SEXO_NOME = { F: 'feminino', M: 'masculino' };
 function pts(n) { return Number(n || 0).toLocaleString('pt-BR'); }
+function nomeMes(m) { return ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][+m.slice(5, 7) - 1]; }
 function regrasHTML(P) {
   return `<ul class="rg">
     <li><span>Cada treino com presença</span><b>${P.TREINO} pts</b></li>
@@ -735,14 +736,27 @@ function regrasHTML(P) {
     <li><span>Bioimpedância feita</span><b>${P.BIO} pts</b></li>
     <li><span>Recorde pessoal em um exercício base</span><b>${P.RECORDE_POR_PCT} pts por 1%, até ${P.RECORDE_MAX}</b></li>
   </ul>
-  <p class="sub" style="margin:10px 0 0;font-size:13px">Recorde = carga para 4 a 6 repetições acima do seu melhor resultado anterior. Cada pessoa compete com a própria evolução. Os valores da bioimpedância nunca entram na conta.</p>`;
+  <p class="sub" style="margin:10px 0 0;font-size:13px">Recorde = carga para 4 a 6 repetições acima do seu melhor resultado anterior. Cada pessoa compete com a própria evolução. Os valores da bioimpedância nunca entram na conta.</p>
+  <p class="sub" style="margin:10px 0 0;font-size:13px"><b>Três prêmios:</b> o ranking do ano (prêmio principal), o top 3 de cada trimestre e, todo mês, um sorteio entre quem fizer ${P.META_MES} treinos ou mais. Feminino e masculino têm rankings separados.</p>`;
+}
+function extratoHTML(e, P) {
+  e = e || { total: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0 };
+  return `<ul class="rg">
+      <li><span>${e.treinos} treinos</span><b>${pts(e.pTreinos)}</b></li>
+      <li><span>${e.mesesMeta} ${e.mesesMeta === 1 ? 'mês' : 'meses'} com ${P.META_MES}+ treinos</span><b>${pts(e.pConst)}</b></li>
+      <li><span>${e.avaliacoes} ${e.avaliacoes === 1 ? 'avaliação' : 'avaliações'} de força</span><b>${pts(e.pAval)}</b></li>
+      <li><span>${e.recordes} ${e.recordes === 1 ? 'recorde pessoal' : 'recordes pessoais'}</span><b>${pts(e.pRec)}</b></li>
+      <li><span>${e.bios} ${e.bios === 1 ? 'bioimpedância' : 'bioimpedâncias'}</span><b>${pts(e.pBio)}</b></li>
+      <li><span><b>Total</b></span><b>${pts(e.total)}</b></li>
+    </ul>`;
 }
 function rkLinha(x, extra = '', btn = false) {
   const tag = btn ? 'button' : 'div';
   return `<${tag} class="rk${x.eu ? ' eu' : ''}"${btn ? ` data-rk="${esc(x.id)}"` : ''}><span class="ps${x.pos <= 3 ? ' p' + x.pos : ''}">${x.pos}</span><span class="nm">${esc(x.nome)}${extra}</span><span class="pt">${pts(x.total)}<small>pts</small></span></${tag}>`;
 }
-function rkLinhasAluno(P, tudo = false) {
-  const L = P.lista;
+function rkLinhasAluno(B, tudo = false) {
+  const L = B.lista;
+  if (!L.length) return '<p class="empty">Ninguém pontuou ainda.</p>';
   if (tudo || L.length <= 12) return L.map(x => rkLinha(x)).join('');
   const i = L.findIndex(x => x.eu);
   const top = L.slice(0, 10).map(x => rkLinha(x)).join('');
@@ -750,67 +764,76 @@ function rkLinhasAluno(P, tudo = false) {
   return top + '<div class="gap">· · ·</div>' + L.slice(Math.max(10, i - 1), i + 2).map(x => rkLinha(x)).join('');
 }
 function pontosAlunoHTML(P) {
-  if (!P) return '';
-  const e = P.eu || { total: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0 };
-  const meu = P.lista.find(x => x.eu);
+  if (!P || !P.ano) return '';
+  S.pAluno = P; S.pVista = S.pVista || 'ano';
+  const ms = P.mes, ok = ms.falta === 0;
   return `
-    <h2><span class="ci"></span>Pontuação ${P.ano}</h2>
-    <div class="tiles" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-      <div class="tile y"><b>${pts(e.total)}</b><span>seus pontos em ${P.ano}</span></div>
-      <div class="tile"><b>${meu ? meu.pos + 'º' : '—'}</b><span>${meu ? `de ${P.de} no ranking ${SEXO_NOME[P.sexo]}` : 'fora do ranking por enquanto'}</span></div>
+    <h2><span class="ci"></span>Sorteio de ${nomeMes(ms.mes)}</h2>
+    <div class="box" style="${ok ? 'background:var(--y)' : ''}">
+      <b style="font-size:18px">${ok ? 'Você já está no sorteio deste mês.' : `Faltam ${ms.falta} ${ms.falta === 1 ? 'treino' : 'treinos'} para entrar no sorteio.`}</b>
+      <div class="barw" style="max-width:none;margin:10px 0 8px;height:10px;background:${ok ? 'rgba(0,0,0,.12)' : '#e4e4e1'}"><i style="width:${Math.min(100, ms.treinos / ms.meta * 100)}%"></i></div>
+      <span class="sub" style="margin:0;font-size:14px;color:#333">${ms.treinos} de ${ms.meta} treinos em ${nomeMes(ms.mes)} · ${ms.participantes} ${ms.participantes === 1 ? 'pessoa já participa' : 'pessoas já participam'}</span>
     </div>
-    <p class="sub" style="margin:14px 0 0">De onde vieram seus pontos:</p>
-    <div class="box" style="margin-top:6px"><ul class="rg">
-      <li><span>${e.treinos} treinos</span><b>${pts(e.pTreinos)}</b></li>
-      <li><span>${e.mesesMeta} ${e.mesesMeta === 1 ? 'mês' : 'meses'} com ${P.regras.META_MES}+ treinos</span><b>${pts(e.pConst)}</b></li>
-      <li><span>${e.avaliacoes} ${e.avaliacoes === 1 ? 'avaliação' : 'avaliações'} de força</span><b>${pts(e.pAval)}</b></li>
-      <li><span>${e.recordes} ${e.recordes === 1 ? 'recorde pessoal' : 'recordes pessoais'}</span><b>${pts(e.pRec)}</b></li>
-      <li><span>${e.bios} ${e.bios === 1 ? 'bioimpedância' : 'bioimpedâncias'}</span><b>${pts(e.pBio)}</b></li>
-    </ul></div>
-    ${P.sexo ? `<h2><span class="sq"></span>Ranking ${SEXO_NOME[P.sexo]} ${P.ano}</h2>
-      <div id="rkl">${rkLinhasAluno(P)}</div>
-      ${P.lista.length > 12 ? '<button class="link" id="vr" style="margin-top:10px">Ver ranking completo</button>' : ''}`
-      : '<p class="sub">Peça ao seu professor para completar seu cadastro e entrar no ranking.</p>'}
+    <h2><span class="sq"></span>Sua pontuação</h2>
+    <div class="seg" id="pv"><button data-v="ano" aria-pressed="${S.pVista === 'ano'}">${P.ano.per.rotulo}</button><button data-v="tri" aria-pressed="${S.pVista === 'tri'}">${P.tri.per.rotulo.replace(' de ', ' ')}</button></div>
+    <div id="pbl"></div>
     <h2><span class="sq" style="border-radius:50%"></span>Como ganhar pontos</h2><div class="box">${regrasHTML(P.regras)}</div>`;
+}
+function desenharPontosAluno() {
+  const P = S.pAluno, el = $('#pbl'); if (!P || !el) return;
+  const B = P[S.pVista], meu = B.lista.find(x => x.eu);
+  el.innerHTML = `
+    <div class="tiles" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0">
+      <div class="tile y"><b>${pts(B.eu ? B.eu.total : 0)}</b><span>seus pontos${S.pVista === 'tri' ? ' no trimestre' : ' no ano'}</span></div>
+      <div class="tile"><b>${meu ? meu.pos + 'º' : '—'}</b><span>${meu ? `de ${B.de} no ranking ${SEXO_NOME[P.sexo]}` : 'fora do ranking por enquanto'}</span></div>
+    </div>
+    ${S.pVista === 'tri' ? `<p class="sub" style="margin:8px 0 0;font-size:14px">O top 3 feminino e o top 3 masculino do trimestre ganham prêmio. ${br(B.per.ini)} a ${br(B.per.fim)}.</p>` : ''}
+    <p class="sub" style="margin:14px 0 0">De onde vieram seus pontos:</p>
+    <div class="box" style="margin-top:6px">${extratoHTML(B.eu, P.regras)}</div>
+    ${P.sexo ? `<h2><span class="sq" style="border-radius:0 0 0 100%"></span>Ranking ${SEXO_NOME[P.sexo]} · ${S.pVista === 'tri' ? 'trimestre' : 'ano'}</h2>
+      <div id="rkl">${rkLinhasAluno(B)}</div>
+      ${B.lista.length > 12 ? '<button class="link" id="vr" style="margin-top:10px">Ver ranking completo</button>' : ''}`
+      : '<p class="sub">Peça ao seu professor para completar seu cadastro e entrar no ranking.</p>'}`;
+  const vr = $('#vr'); if (vr) vr.onclick = () => { $('#rkl').innerHTML = rkLinhasAluno(B, true); vr.remove(); };
+  document.querySelectorAll('#pv button').forEach(b => b.onclick = () => { S.pVista = b.dataset.v; document.querySelectorAll('#pv button').forEach(x => x.setAttribute('aria-pressed', x === b)); desenharPontosAluno(); });
 }
 
 async function telaRanking() {
-  const m = $('#main');
-  const anoAtual = hojeISO().slice(0, 4);
-  S.rkAno = S.rkAno || anoAtual; S.rkSexo = S.rkSexo || 'F'; S.rkNivel = S.rkNivel || '';
+  const m = $('#main'), h = hojeISO();
+  const ops = [[triAtualPts(h), 'Este trimestre'], [triAnteriorPts(h), 'Trimestre passado'], [h.slice(0, 4), 'Ano ' + h.slice(0, 4)], [String(h.slice(0, 4) - 1), 'Ano ' + (h.slice(0, 4) - 1)]];
+  S.rkPer = S.rkPer || h.slice(0, 4); S.rkSexo = S.rkSexo || 'F'; S.rkNivel = S.rkNivel || '';
   m.innerHTML = `
     <h1>Ranking</h1>
-    <p class="sub">Pontuação anual do clube. Prêmio separado para feminino e masculino.</p>
-    <div class="seg" id="rs"><button data-s="F" aria-pressed="${S.rkSexo === 'F'}">Feminino</button><button data-s="M" aria-pressed="${S.rkSexo === 'M'}">Masculino</button></div>
+    <p class="sub">Prêmio do ano, top 3 de cada trimestre e sorteio mensal para quem faz 8 treinos ou mais no mês.</p>
+    <div class="chips" id="ra">${ops.map(([k, t]) => `<button class="chip" data-a="${k}" aria-pressed="${k === S.rkPer}">${t}</button>`).join('')}</div>
+    <div class="seg" id="rs" style="margin-top:8px"><button data-s="F" aria-pressed="${S.rkSexo === 'F'}">Feminino</button><button data-s="M" aria-pressed="${S.rkSexo === 'M'}">Masculino</button></div>
     <div class="chips" id="rn">${[['', 'Todos os níveis'], ['Iniciante', 'Iniciante'], ['Intermediário', 'Intermediário'], ['Avançado', 'Avançado']].map(([k, t]) => `<button class="chip" data-n="${k}" aria-pressed="${k === S.rkNivel}">${t}</button>`).join('')}</div>
-    <div class="chips" id="ra">${[anoAtual, String(anoAtual - 1)].map(a => `<button class="chip" data-a="${a}" aria-pressed="${a === S.rkAno}">${a}</button>`).join('')}</div>
     <div id="rkc"><p class="empty">Calculando…</p></div>`;
   document.querySelectorAll('#rs button').forEach(b => b.onclick = () => { S.rkSexo = b.dataset.s; document.querySelectorAll('#rs button').forEach(x => x.setAttribute('aria-pressed', x === b)); desenharRanking(); });
   document.querySelectorAll('#rn .chip').forEach(b => b.onclick = () => { S.rkNivel = b.dataset.n; document.querySelectorAll('#rn .chip').forEach(x => x.setAttribute('aria-pressed', x === b)); desenharRanking(); });
-  document.querySelectorAll('#ra .chip').forEach(b => b.onclick = () => { S.rkAno = b.dataset.a; telaRanking(); });
-  try { S.rk = await api('ranking', S.token, S.rkAno); desenharRanking(); } catch (e) { if (/Função inválida/.test(erroTxt(e))) $('#rkc').innerHTML = '<p class="empty">O ranking entra no ar em breve.</p>'; else tratarErro(e); }
+  document.querySelectorAll('#ra .chip').forEach(b => b.onclick = () => { S.rkPer = b.dataset.a; telaRanking(); });
+  try { S.rk = await api('ranking', S.token, S.rkPer); desenharRanking(); } catch (e) { if (/Função inválida/.test(erroTxt(e))) $('#rkc').innerHTML = '<p class="empty">O ranking entra no ar em breve.</p>'; else tratarErro(e); }
+}
+function sorteioHTML(s, titulo, P) {
+  return `<h2><span class="ci"></span>${titulo}: ${s.lista.length} ${s.lista.length === 1 ? 'participante' : 'participantes'}</h2>
+    ${s.lista.length ? `<p class="sub" style="margin-top:-4px">${P.META_MES}+ treinos em ${nomeMes(s.mes)}.</p>` + s.lista.map(x => `<div class="item"><span class="nm">${esc(x.nome)}</span><span class="num">${x.treinos}</span><span class="tag">treinos</span></div>`).join('') : `<p class="empty">Ninguém chegou a ${P.META_MES} treinos em ${nomeMes(s.mes)} ainda.</p>`}`;
 }
 function desenharRanking() {
   const r = S.rk; if (!r || !$('#rkc')) return;
   const L = r.lista.filter(x => x.sexo === S.rkSexo && (!S.rkNivel || x.nivel === S.rkNivel)).sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome, 'pt'));
-  // posição dentro do filtro (empates dividem a posição)
   let pos = 0, ant = null; const V = L.map((x, i) => { if (x.total !== ant) { pos = i + 1; ant = x.total; } return Object.assign({}, x, { pos }); });
   const semSexo = r.lista.filter(x => !x.sexo);
   $('#rkc').innerHTML = `
+    <p class="sub" style="margin:4px 0 6px">${r.per.rotulo} · ${br(r.per.ini)} a ${br(r.per.fim)}${r.per.tipo === 'tri' ? ' · top 3 de cada lado premiado' : ''}</p>
     ${V.length ? V.map(x => rkLinha(x, `<small>${esc([x.nivel, x.turma].filter(Boolean).join(' · ') || '—')} · ${x.treinos} treinos${x.recordes ? ' · ' + x.recordes + ' recordes' : ''}</small>`, true)).join('') : '<p class="empty">Ninguém neste filtro ainda.</p>'}
     ${semSexo.length ? `<div class="box"><b>${semSexo.length} aluno${semSexo.length > 1 ? 's' : ''} fora do ranking</b><p class="sub" style="margin:4px 0 0;font-size:14px">Falta marcar o sexo no cadastro (Alunos &gt; nome do aluno): ${semSexo.slice(0, 8).map(x => esc(x.nome)).join(', ')}${semSexo.length > 8 ? '…' : ''}</p></div>` : ''}
-    <h2><span class="ci"></span>Como funcionam os pontos</h2>
+    ${sorteioHTML(r.sorteio.atual, 'Sorteio de ' + nomeMes(r.sorteio.atual.mes), r.regras)}
+    ${sorteioHTML(r.sorteio.anterior, 'Sorteio de ' + nomeMes(r.sorteio.anterior.mes), r.regras)}
+    <h2><span class="sq" style="border-radius:50%"></span>Como funcionam os pontos</h2>
     <div class="box">${regrasHTML(r.regras)}</div>`;
   document.querySelectorAll('[data-rk]').forEach(b => b.onclick = () => {
     const x = r.lista.find(y => y.id === b.dataset.rk);
-    folha(`<h3>${esc(x.nome)}</h3><p class="sub">${r.ano} · ${pts(x.total)} pontos</p>
-      <ul class="rg">
-        <li><span>${x.treinos} treinos</span><b>${pts(x.pTreinos)}</b></li>
-        <li><span>${x.mesesMeta} meses com ${r.regras.META_MES}+ treinos</span><b>${pts(x.pConst)}</b></li>
-        <li><span>${x.avaliacoes} avaliações de força</span><b>${pts(x.pAval)}</b></li>
-        <li><span>${x.recordes} recordes pessoais</span><b>${pts(x.pRec)}</b></li>
-        <li><span>${x.bios} bioimpedâncias</span><b>${pts(x.pBio)}</b></li>
-      </ul><button class="btn full" style="margin-top:18px" id="fx1">Fechar</button>`, (d, fechar) => d.querySelector('#fx1').onclick = fechar);
+    folha(`<h3>${esc(x.nome)}</h3><p class="sub">${r.per.rotulo} · ${pts(x.total)} pontos</p>${extratoHTML(x, r.regras)}<button class="btn full" style="margin-top:18px" id="fx1">Fechar</button>`, (d, fechar) => d.querySelector('#fx1').onclick = fechar);
   });
 }
 
@@ -876,12 +899,30 @@ function formProf(p) {
 }
 
 /* ---------- MODO DEMONSTRAÇÃO (só fora do Google; nomes fictícios) ---------- */
-// Cópia da conta de pontos do Codigo.gs (pontuar_)
-function pontuar(alunos, chamadas, avaliacoes, bios, ano, P) {
-  const R = {};
+/* === PONTOS E RANKING: bloco idêntico no Codigo.gs e no App.html (demonstração) === */
+function periodoPts(cod, hoje) {          // 'AAAA' = ano, 'AAAA-T1'..'T4' = trimestre
+  const p2 = n => String(n).padStart(2, '0');
+  cod = String(cod || hoje.slice(0, 4));
+  const m = cod.match(/^(\d{4})-T([1-4])$/);
+  if (m) {
+    const mi = (m[2] - 1) * 3 + 1, mf = mi + 2, df = new Date(Date.UTC(+m[1], mf, 0)).getUTCDate();
+    return { cod, tipo: 'tri', ini: `${m[1]}-${p2(mi)}-01`, fim: `${m[1]}-${p2(mf)}-${p2(df)}`, rotulo: `${m[2]}º trimestre de ${m[1]}` };
+  }
+  if (!/^\d{4}$/.test(cod)) cod = hoje.slice(0, 4);
+  return { cod, tipo: 'ano', ini: cod + '-01-01', fim: cod + '-12-31', rotulo: 'Ano ' + cod };
+}
+function triAtualPts(hoje) { return hoje.slice(0, 4) + '-T' + (Math.floor((+hoje.slice(5, 7) - 1) / 3) + 1); }
+function triAnteriorPts(hoje) { let y = +hoje.slice(0, 4), t = Math.floor((+hoje.slice(5, 7) - 1) / 3); if (!t) { t = 4; y--; } return y + '-T' + t; }
+function mesAnteriorPts(m) { let [y, n] = m.split('-').map(Number); n--; if (!n) { n = 12; y--; } return y + '-' + String(n).padStart(2, '0'); }
+function sexoPts(s) { s = String(s || '').trim(); return /^f/i.test(s) ? 'F' : /^m/i.test(s) ? 'M' : ''; }
+function nomeCurtoPts(n) { const p = String(n).trim().split(/\s+/); return p[0] + (p.length > 1 ? ' ' + p[p.length - 1][0] + '.' : ''); }
+
+// Pontos de cada aluno entre ini e fim (datas 'AAAA-MM-DD'). Bioimpedância conta só a participação.
+function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P) {
+  const R = {}, dentro = d => d >= ini && d <= fim;
   alunos.forEach(a => R[a.id] = { id: a.id, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, total: 0 });
-  const dias = {};                                   // id -> {data:1} (um treino por dia)
-  chamadas.forEach(c => { if (String(c.data).slice(0, 4) !== ano) return; c.ids.forEach(i => { if (R[i]) (dias[i] = dias[i] || {})[c.data] = 1; }); });
+  const dias = {};
+  chamadas.forEach(c => { if (!dentro(c.data)) return; c.ids.forEach(i => { if (R[i]) (dias[i] = dias[i] || {})[c.data] = 1; }); });
   Object.keys(dias).forEach(i => {
     const r = R[i], porMes = {};
     Object.keys(dias[i]).forEach(d => { r.treinos++; porMes[d.slice(0, 7)] = (porMes[d.slice(0, 7)] || 0) + 1; });
@@ -892,29 +933,65 @@ function pontuar(alunos, chamadas, avaliacoes, bios, ano, P) {
   Object.keys(porAluno).forEach(i => {
     const r = R[i], melhor = {};
     porAluno[i].sort((a, b) => a.data < b.data ? -1 : 1).forEach(v => {
-      const noAno = String(v.data).slice(0, 4) === ano;
-      if (noAno) r.avaliacoes++;
+      const conta = dentro(v.data);
+      if (conta) r.avaliacoes++;
       ['terra', 'remada', 'agachamento', 'supino', 'hip'].forEach(k => {
         const x = v[k];
         if (x == null || !(x > 0)) return;
-        if (melhor[k] && x > melhor[k] && noAno) {
-          const pct = (x - melhor[k]) / melhor[k] * 100;
+        if (melhor[k] && x > melhor[k] && conta) {
           r.recordes++;
-          r.pRec += Math.max(1, Math.min(P.RECORDE_MAX, Math.round(pct * P.RECORDE_POR_PCT)));
+          r.pRec += Math.max(1, Math.min(P.RECORDE_MAX, Math.round((x - melhor[k]) / melhor[k] * 100 * P.RECORDE_POR_PCT)));
         }
         if (!melhor[k] || x > melhor[k]) melhor[k] = x;
       });
     });
   });
-  bios.forEach(b => { if (R[b.aluno] && String(b.data).slice(0, 4) === ano) R[b.aluno].bios++; });
+  bios.forEach(b => { if (R[b.aluno] && dentro(b.data)) R[b.aluno].bios++; });
   Object.keys(R).forEach(i => {
     const r = R[i];
-    r.pTreinos = r.treinos * P.TREINO; r.pConst = r.mesesMeta * P.BONUS_MES;
-    r.pAval = r.avaliacoes * P.AVALIACAO; r.pBio = r.bios * P.BIO;
+    r.pTreinos = r.treinos * P.TREINO; r.pConst = r.mesesMeta * P.BONUS_MES; r.pAval = r.avaliacoes * P.AVALIACAO; r.pBio = r.bios * P.BIO;
     r.total = r.pTreinos + r.pConst + r.pAval + r.pBio + r.pRec;
   });
   return R;
 }
+// Lista com posição separada por sexo (empate divide a posição). dados = { alunos (ativos), turmas, chamadas, avaliacoes, bios }
+function rankear(dados, per, P) {
+  const R = pontuar(dados.alunos, dados.chamadas, dados.avaliacoes, dados.bios, per.ini, per.fim, P);
+  const ts = {}; dados.turmas.forEach(t => ts[t.id] = t.nome);
+  const lista = dados.alunos.map(a => Object.assign(R[a.id], { nome: a.nome, sexo: sexoPts(a.sexo), nivel: a.nivel || '', turma: ts[a.turma] || '' }));
+  ['F', 'M'].forEach(sx => {
+    let pos = 0, ant = null;
+    lista.filter(x => x.sexo === sx).sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome))
+      .forEach((x, i) => { if (x.total !== ant) { pos = i + 1; ant = x.total; } x.pos = pos; });
+  });
+  return lista;
+}
+// Sorteio do mês: quem fez a meta de treinos no mês ('AAAA-MM')
+function sorteioMes(dados, mes, P) {
+  const n = {};
+  dados.chamadas.forEach(c => { if (c.data.slice(0, 7) !== mes) return; c.ids.forEach(i => (n[i] = n[i] || {})[c.data] = 1); });
+  return dados.alunos.map(a => ({ id: a.id, nome: a.nome, treinos: Object.keys(n[a.id] || {}).length }))
+    .filter(x => x.treinos >= P.META_MES).sort((a, b) => b.treinos - a.treinos || a.nome.localeCompare(b.nome));
+}
+// O que o aluno vê: os pontos dele (ano e trimestre), o ranking do mesmo sexo com nome curto e o sorteio do mês.
+function visaoAluno(a, dados, hoje, P) {
+  const sx = sexoPts(a.sexo);
+  const bloco = per => {
+    const L = rankear(dados, per, P);
+    const g = sx ? L.filter(x => x.sexo === sx).sort((x, y) => x.pos - y.pos || x.nome.localeCompare(y.nome)) : [];
+    return { per, eu: L.find(x => x.id === a.id), de: g.length, lista: g.map(x => ({ pos: x.pos, nome: nomeCurtoPts(x.nome), total: x.total, eu: x.id === a.id })) };
+  };
+  const mes = hoje.slice(0, 7), s = sorteioMes(dados, mes, P);
+  const meus = {}; dados.chamadas.forEach(c => { if (c.data.slice(0, 7) === mes && c.ids.indexOf(a.id) >= 0) meus[c.data] = 1; });
+  const t = Object.keys(meus).length;
+  return {
+    regras: P, sexo: sx,
+    ano: bloco(periodoPts(hoje.slice(0, 4), hoje)),
+    tri: bloco(periodoPts(triAtualPts(hoje), hoje)),
+    mes: { mes, treinos: t, meta: P.META_MES, falta: Math.max(0, P.META_MES - t), participantes: s.length }
+  };
+}
+/* === fim do bloco de pontos === */
 
 const Demo = (() => {
   const h = hojeISO();
@@ -948,6 +1025,8 @@ const Demo = (() => {
     });
     db = { avaliacoes, bios, turmas, alunos, chamadas, equipe: [{ nome: 'Pedro', pin: '0000', direcao: true, ativo: true }, { nome: 'Nicolas', pin: '0000', direcao: true, ativo: true }, { nome: 'Douglas', pin: '0000', direcao: false, ativo: true }, { nome: 'Estagiário', pin: '0000', direcao: false, ativo: true }] };
   }
+  const REGRAS_DEMO = { TREINO: 10, META_MES: 8, BONUS_MES: 30, AVALIACAO: 20, BIO: 10, RECORDE_POR_PCT: 2, RECORDE_MAX: 20 };
+  const dadosDemo = () => ({ alunos: db.alunos.filter(a => a.ativo), turmas: db.turmas, chamadas: db.chamadas, avaliacoes: db.avaliacoes, bios: db.bios });
   const grava = () => localStorage.setItem('orla_demo5', JSON.stringify(db));
   const eu = tk => { const p = db.equipe.find(x => x.nome === tk); if (!p) throw new Error('SESSAO'); return p; };
   const vis = p => p.direcao ? db.turmas : db.turmas.filter(t => t.prof === p.nome);
@@ -964,14 +1043,10 @@ const Demo = (() => {
     salvarBio(tk, b) { eu(tk); const o = { id: 'B' + Date.now(), aluno: b.alunoId, data: b.data, arquivo: false }; BIO.forEach(([k]) => o[k] = b[k] === '' ? null : Number(String(b[k]).replace(',', '.'))); db.bios.push(o); db.bios.sort((a, b) => a.data < b.data ? -1 : 1); grava(); return o.id; },
     acessoAluno(tk, id, novo) { eu(tk); const a = db.alunos.find(x => x.id === id); if (!a.pin || novo) a.pin = String(1000 + Math.floor(Math.random() * 9000)); grava(); return { pin: a.pin, tel: a.tel, nome: a.nome }; },
     entrarAluno(tel, pin) { const t = String(tel).replace(/\D/g, ''); const a = db.alunos.find(x => x.pin && x.tel === t); if (!a || a.pin !== String(pin).trim()) throw new Error('WhatsApp ou PIN não conferem. Peça seu PIN ao professor.'); return { token: 'AL:' + a.id, nome: a.nome }; },
-    meuPainel(tk) { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); const tm = {}; const dias = {}; db.chamadas.forEach(c => { if (c.ids.includes(a.id)) dias[c.data] = 1; }); Object.keys(dias).forEach(d => tm[d.slice(0, 7)] = (tm[d.slice(0, 7)] || 0) + 1); const t = db.turmas.find(x => x.id === a.turma); const rk = F.ranking('Pedro'), sx = a.sexo ? a.sexo[0] : '', g = rk.lista.filter(x => x.sexo === sx).sort((x, y) => x.pos - y.pos); return { nome: a.nome, turma: t ? t.nome : '', treinosMes: tm, avaliacoes: db.avaliacoes.filter(x => x.aluno === a.id), bios: db.bios.filter(x => x.aluno === a.id), pontos: { ano: rk.ano, regras: rk.regras, sexo: sx, eu: rk.lista.find(x => x.id === a.id), de: g.length, lista: g.map(x => ({ pos: x.pos, nome: x.nome.split(' ')[0] + ' ' + x.nome.split(' ').pop()[0] + '.', total: x.total, eu: x.id === a.id })) } }; },
-    ranking(tk, ano) {
-      eu(tk); ano = ano || h.slice(0, 4);
-      const regras = { TREINO: 10, META_MES: 8, BONUS_MES: 30, AVALIACAO: 20, BIO: 10, RECORDE_POR_PCT: 2, RECORDE_MAX: 20 };
-      const at = db.alunos.filter(a => a.ativo), R = pontuar(at, db.chamadas, db.avaliacoes, db.bios, ano, regras);
-      const lista = at.map(a => Object.assign(R[a.id], { nome: a.nome, sexo: a.sexo ? a.sexo[0] : '', nivel: a.nivel || '', turma: (db.turmas.find(t => t.id === a.turma) || {}).nome || '' }));
-      ['F', 'M'].forEach(sx => { let pos = 0, ant = null; lista.filter(x => x.sexo === sx).sort((a, b) => b.total - a.total).forEach((x, i) => { if (x.total !== ant) { pos = i + 1; ant = x.total; } x.pos = pos; }); });
-      return { ano, regras, lista };
+    meuPainel(tk) { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); const tm = {}; const dias = {}; db.chamadas.forEach(c => { if (c.ids.includes(a.id)) dias[c.data] = 1; }); Object.keys(dias).forEach(d => tm[d.slice(0, 7)] = (tm[d.slice(0, 7)] || 0) + 1); const t = db.turmas.find(x => x.id === a.turma); return { nome: a.nome, turma: t ? t.nome : '', treinosMes: tm, avaliacoes: db.avaliacoes.filter(x => x.aluno === a.id), bios: db.bios.filter(x => x.aluno === a.id), pontos: visaoAluno(a, dadosDemo(), h, REGRAS_DEMO) }; },
+    ranking(tk, cod) {
+      eu(tk); const d = dadosDemo(), per = periodoPts(cod, h), mes = h.slice(0, 7), ant = mesAnteriorPts(mes);
+      return { per, regras: REGRAS_DEMO, lista: rankear(d, per, REGRAS_DEMO), sorteio: { atual: { mes, lista: sorteioMes(d, mes, REGRAS_DEMO) }, anterior: { mes: ant, lista: sorteioMes(d, ant, REGRAS_DEMO) } } };
     },
     verArquivo() { return null; },
     relatorio(tk, ini, fim) {
