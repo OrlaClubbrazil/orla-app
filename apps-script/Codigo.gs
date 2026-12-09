@@ -349,17 +349,22 @@ function dataOk_(d) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d))) throw new Error('Data inválida.');
   return String(d);
 }
+function lerNum_(v) {
+  if (v === '' || v == null) return null;
+  const n = Number(String(v).replace(',', '.'));
+  return isFinite(n) ? n : null;
+}
 function avaliacoes_(alunoId) {
   return linhas_('Avaliacoes').filter(r => r[0] && r[2] === alunoId).map(r => {
     const o = { id: r[0], data: r[1], obs: r[8], prof: r[9] };
-    EXERCICIOS.forEach(([k], i) => o[k] = r[3 + i] === '' ? null : Number(r[3 + i]));
+    EXERCICIOS.forEach(([k], i) => o[k] = lerNum_(r[3 + i]));
     return o;
   }).sort((a, b) => a.data < b.data ? -1 : 1);
 }
 function bios_(alunoId) {
   return linhas_('Bio').filter(r => r[0] && r[2] === alunoId).map(r => {
     const o = { id: r[0], data: r[1], arquivo: !!r[11], prof: r[12] };
-    MEDIDAS_BIO.forEach(([k], i) => o[k] = r[3 + i] === '' ? null : Number(r[3 + i]));
+    MEDIDAS_BIO.forEach(([k], i) => o[k] = lerNum_(r[3 + i]));
     return o;
   }).sort((a, b) => a.data < b.data ? -1 : 1);
 }
