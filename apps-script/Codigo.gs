@@ -327,8 +327,12 @@ function relatorio(token, ini, fim) {
   const p = sessao_(token);
   const turmas = turmasVisiveis_(p);
   const tIds = new Set(turmas.map(t => t.id));
-  const alunos = alunos_().filter(a => a.ativo && tIds.has(a.turma));
+  const alunos = alunos_().filter(a => a.ativo && (tIds.has(a.turma) || (!a.turma && p.direcao)));
   const ch = chamadas_();
+  // Atividades extras (corrida lançada ou foto no mural) ficam separadas das aulas: contam só dias sem presença em aula
+  const extra = {};
+  atividadesPts(corridas_(), postsVisiveis_().filter(r => r[3].indexOf('A:') === 0).map(r => ({ aluno: r[3].slice(2), data: r[1] })))
+    .forEach(x => { if (x.data >= ini && x.data <= fim) (extra[x.ids[0]] = extra[x.ids[0]] || []).push(x.data); });
   const presencaDia = {};               // 'id|data' -> true
   const diasTurma = {};                 // turma -> [datas com chamada]
   ch.forEach(c => {
@@ -355,7 +359,8 @@ function relatorio(token, ini, fim) {
       if (c.data >= ini && c.data <= fim) meus.add(c.data);
       if (c.data > ultima) ultima = c.data;
     });
-    return { id: a.id, nome: a.nome, tel: a.tel, turma: a.turma, treinos: meus.size, aulas, faltas, seguidas, ultima };
+    const extras = (extra[a.id] || []).filter(d => !meus.has(d)).length;
+    return { id: a.id, nome: a.nome, tel: a.tel, turma: a.turma, treinos: meus.size, extras, aulas, faltas, seguidas, ultima };
   });
   const chamadasNoPeriodo = ch.filter(c => tIds.has(c.turma) && c.data >= ini && c.data <= fim).length;
   return { ini, fim, linhas, chamadas: chamadasNoPeriodo };

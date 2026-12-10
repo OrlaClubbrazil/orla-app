@@ -941,13 +941,14 @@ function desenharRel() {
     ${aulas ? `<h2><span class="sq"></span>Quem faltou</h2>
       ${falt.length ? falt.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${esc(turmaNome(x.turma))}</small></span><span class="num">${x.faltas}</span><span class="tag">falta${x.faltas > 1 ? 's' : ''}</span>${waBtn(x, S.msg.falta, S.periodo === 'semana' ? 'desta semana' : 'dos últimos dias', '')}</div>`).join('') : '<p class="empty">Ninguém faltou. Ótima semana.</p>'}
     <h2><span class="sq" style="border-radius:50%"></span>Treinos por aluno</h2>
-      ${trein.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${x.treinos} de ${x.aulas} aulas da turma</small></span><span class="barw"><i style="width:${x.treinos / max * 100}%"></i></span><span class="num">${x.treinos}</span></div>`).join('')}
+      <p class="sub" style="margin-top:-4px">Aulas com presença. Atividades extras (corrida lançada ou foto no mural em dia sem aula) aparecem à parte.</p>
+      ${trein.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${x.treinos} de ${x.aulas} aulas da turma${x.extras ? ' · +' + x.extras + ' ' + (x.extras === 1 ? 'atividade extra' : 'atividades extras') : ''}</small></span><span class="barw"><i style="width:${x.treinos / max * 100}%"></i></span><span class="num">${x.treinos}</span></div>`).join('')}
     <div style="margin-top:22px" class="row"><button class="btn out full" id="sh">Compartilhar resumo</button></div>` : ''}`;
   const sh = $('#sh');
   if (sh) sh.onclick = () => {
     const txt = `Chamada Orla · ${rot} (${br(r.ini)} a ${br(r.fim)})${S.relTurma ? ' · ' + turmaNome(S.relTurma) : ''}\nPresença média: ${taxa}%\n\n` +
       (alerta.length ? `Atenção (${S.alertaFaltas}+ faltas seguidas):\n${alerta.map(x => `- ${x.nome}: ${x.seguidas}`).join('\n')}\n\n` : '') +
-      `Faltas:\n${falt.map(x => `- ${x.nome}: ${x.faltas}`).join('\n') || '- ninguém'}\n\nTreinos:\n${trein.map(x => `- ${x.nome}: ${x.treinos}`).join('\n')}`;
+      `Faltas:\n${falt.map(x => `- ${x.nome}: ${x.faltas}`).join('\n') || '- ninguém'}\n\nAulas (+ atividades extras):\n${trein.map(x => `- ${x.nome}: ${x.treinos}${x.extras ? ' (+' + x.extras + ')' : ''}`).join('\n')}`;
     const abrir = () => window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
     if (navigator.share) navigator.share({ text: txt }).catch(e => { if (!e || e.name !== 'AbortError') abrir(); });
     else window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
@@ -1565,12 +1566,13 @@ const Demo = (() => {
     relatorio(tk, ini, fim) {
       const p = eu(tk), ids = vis(p).map(t => t.id), pd = {}, dt = {};
       db.chamadas.forEach(c => { c.ids.forEach(i => pd[i + '|' + c.data] = 1); (dt[c.turma] = dt[c.turma] || []).push(c.data); });
-      const linhas = db.alunos.filter(a => a.ativo && ids.includes(a.turma)).map(a => {
+      const linhas = db.alunos.filter(a => a.ativo && (ids.includes(a.turma) || (!a.turma && p.direcao))).map(a => {
         const dias = [...new Set(dt[a.turma] || [])].filter(d => d >= (a.desde || '')).sort();
         let faltas = 0, aulas = 0, seg = 0; dias.forEach(d => { if (d < ini || d > fim) return; aulas++; if (!pd[a.id + '|' + d]) faltas++; });
         for (let i = dias.length - 1; i >= 0 && dias[i] <= h; i--) { if (pd[a.id + '|' + dias[i]]) break; seg++; }
         const meus = new Set(); let ult = ''; db.chamadas.forEach(c => { if (!c.ids.includes(a.id)) return; if (c.data >= ini && c.data <= fim) meus.add(c.data); if (c.data > ult) ult = c.data; });
-        return { id: a.id, nome: a.nome, tel: a.tel, turma: a.turma, treinos: meus.size, aulas, faltas, seguidas: seg, ultima: ult };
+        const ex = atividadesPts((db.corridas || []).filter(x => !x.apagada && x.aluno === a.id), (db.posts || []).filter(x => !x.oculto && x.autor === 'A:' + a.id).map(x => ({ aluno: a.id, data: x.data }))).filter(x => x.data >= ini && x.data <= fim && !meus.has(x.data)).length;
+        return { id: a.id, nome: a.nome, tel: a.tel, turma: a.turma, treinos: meus.size, extras: ex, aulas, faltas, seguidas: seg, ultima: ult };
       });
       return { ini, fim, linhas, chamadas: 0 };
     }
