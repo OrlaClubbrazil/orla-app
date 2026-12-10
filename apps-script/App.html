@@ -310,7 +310,8 @@ async function telaCadastro() {
     <p class="foot">Seus dados ficam só com a equipe Orla. Guarde seu PIN: se esquecer, o professor gera um novo.</p>`;
   const turmasDe = () => {
     const m = $('#cm').value, corr = T.filter(t => t.tipo === 'Corrida'), func = T.filter(t => t.tipo !== 'Corrida');
-    const L = m === 'Corrida' ? (corr.length ? corr : T) : (func.length ? func : T);
+    const L = m === 'Corrida' ? corr : (func.length ? func : T);
+    $('#cu').closest('.field').classList.toggle('hidden', !L.length);
     $('#ctl').textContent = m === 'Ambos' ? 'Sua turma do treino integrado (a corrida entra junto)' : 'Sua turma';
     $('#cu').innerHTML = `<option value="">Escolha</option>` + L.map(t => `<option value="${esc(t.id)}">${esc(t.nome)}${t.horario ? ' · ' + esc(t.horario) : ''}${t.dias ? ' · ' + esc(t.dias) : ''}</option>`).join('');
     if (L.length === 1) $('#cu').value = L[0].id;
@@ -731,7 +732,7 @@ async function telaCorrida() {
     ${kmMesesHTML(c.porMes)}
     <h2><span class="sq"></span>Suas últimas corridas</h2>
     ${c.corridas.length ? c.corridas.slice(0, 10).map(r => `<div class="rn"><span class="nm">${br(r.data)}${r.origem === 'grupo' ? ' <span class="tag">grupo</span>' : ''}<small>${tempoPts(r.seg)} · pace ${tempoPts(r.seg / r.km)}</small></span><span class="num">${kmTxt(r.km)} km</span><button class="link" data-del="${esc(r.id)}">apagar</button></div>`).join('') : '<p class="empty">Nenhuma corrida lançada ainda. Leva 10 segundos: km e tempo, direto da tela do relógio.</p>'}
-    <p class="foot">Km lançados não valem pontos: na corrida, o ranking valoriza a presença nos treinos do grupo e a evolução no teste de 3 km. Corra no seu ritmo.</p>`;
+    <p class="foot">${S.modAluno === 'Corrida' ? 'Cada dia com corrida lançada conta como 1 treino (até 3 por semana) para os pontos e o sorteio. ' : ''}Km não vale pontos: o que conta é a constância e a evolução no teste de 3 km. Corra no ritmo que o seu treino prescreve.</p>`;
   desenharFigs($('#ev'));
   $('#nc').onclick = () => formCorrida();
   document.querySelectorAll('[data-gok]').forEach(b => b.onclick = async () => {
@@ -1118,10 +1119,11 @@ function regrasHTML(P) {
     <li><span>Bioimpedância feita</span><b>${P.BIO} pts</b></li>
     <li><span>Recorde pessoal em um exercício base</span><b>${P.RECORDE_POR_PCT} pts por 1%, até ${P.RECORDE_MAX}</b></li>
     ${P.POST ? `<li><span>Foto no mural (1 por dia, vale treino fora da aula)</span><b>${P.POST} pts</b></li>` : ''}
+    ${P.CORRIDAS_SEMANA ? `<li><span>Quem só corre: cada dia com corrida lançada conta como treino</span><b>até ${P.CORRIDAS_SEMANA} por semana</b></li>` : ''}
     <li><span>Corrida: recorde pessoal no teste de 3 km</span><b>${P.RECORDE_POR_PCT} pts por 1% mais rápido, até ${P.RECORDE_MAX}</b></li>
     ${P.TESTE_3K ? `<li><span>Teste de 3 km feito</span><b>${P.TESTE_3K} pts</b></li>` : ''}
   </ul>
-  <p class="sub" style="margin:10px 0 0;font-size:13px">Na corrida, os treinos do grupo contam como presença. Km lançados no app não valem pontos: valorizamos constância e evolução, não volume.</p>
+  <p class="sub" style="margin:10px 0 0;font-size:13px">Na corrida, contam os dias em que você correu, não a distância. Km lançados não valem pontos: valorizamos constância e evolução, não volume.</p>
   <p class="sub" style="margin:10px 0 0;font-size:13px">Recorde = carga para 4 a 6 repetições acima do seu melhor resultado anterior. Cada pessoa compete com a própria evolução. Os valores da bioimpedância nunca entram na conta.</p>
   <p class="sub" style="margin:10px 0 0;font-size:13px"><b>Três prêmios:</b> o ranking do ano (prêmio principal), o top 3 de cada trimestre e, todo mês, um sorteio entre quem fizer ${P.META_MES} treinos ou mais (2 por semana). Feminino e masculino têm rankings separados.</p>`;
 }
@@ -1446,17 +1448,31 @@ function resumoCorrida(id, dados, hoje) {
     testes: dados.testes.filter(t => t.aluno === id).sort((a, b) => a.data < b.data ? -1 : 1).map(t => ({ data: t.data, seg: t.seg, obs: t.obs || '' }))
   };
 }
+// Quem só corre (sem chamada de corrida): cada dia com corrida lançada vira 1 treino, até P.CORRIDAS_SEMANA por semana (seg a dom)
+function treinosCorrida(alunos, corridas, P) {
+  const so = {}; alunos.forEach(a => { if (a.modalidade === 'Corrida') so[a.id] = 1; });
+  const dias = {}, sem = {}, out = [], lim = P.CORRIDAS_SEMANA || 3;
+  corridas.filter(c => so[c.aluno]).map(c => c.aluno + '|' + c.data).sort().forEach(k => {
+    if (dias[k]) return; dias[k] = 1;
+    const [id, d] = k.split('|'), dt = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)));
+    dt.setUTCDate(dt.getUTCDate() - (dt.getUTCDay() + 6) % 7);
+    const w = id + '|' + dt.toISOString().slice(0, 10);
+    if ((sem[w] = (sem[w] || 0) + 1) > lim) return;
+    out.push({ data: d, turma: '_corrida', ids: [id] });
+  });
+  return out;
+}
 /* === fim do bloco de pontos === */
 
 const Demo = (() => {
   const h = hojeISO();
-  let db = JSON.parse(localStorage.getItem('orla_demo9') || 'null');
+  let db = JSON.parse(localStorage.getItem('orla_demo11') || 'null');
   if (!db) {
     const turmas = [
       { id: 'T1', nome: 'Manhã 6h', prof: 'Douglas', dias: 'seg,ter,qua,qui,sex', horario: '06:00', ativa: true },
       { id: 'T2', nome: 'Manhã 7h', prof: 'Estagiário', dias: 'seg,ter,qua,qui,sex', horario: '07:00', ativa: true },
       { id: 'T3', nome: 'Noite 19h', prof: 'Douglas', dias: 'seg,qua,sex', horario: '19:00', ativa: true },
-      { id: 'T4', nome: 'Running Club', prof: 'Douglas', dias: 'qui,sáb', horario: '06:00', ativa: true, tipo: 'Corrida' }];
+      { id: 'T4', nome: 'Running Club', prof: 'Douglas', dias: 'qui,sáb', horario: '06:00', ativa: false, tipo: 'Corrida' }];
     const nomes = ['Carla Mendes', 'Rafael Souza', 'Juliana Prado', 'Marcos Lima', 'Patrícia Alves', 'Eduardo Reis', 'Fernanda Costa', 'Gustavo Rocha', 'Helena Duarte', 'Igor Martins', 'Larissa Pinto', 'Otávio Neves', 'Renata Faria', 'Sérgio Campos', 'Tatiana Moura', 'Vinícius Lopes', 'Beatriz Saraiva', 'Daniel Couto'];
     const alunos = nomes.map((n, i) => ({ id: 'A' + i, nome: n, tel: '2799' + String(9000000 + i * 137).slice(0, 7), turma: turmas[i % 3].id, ativo: true, desde: '2026-01-01', modalidade: i === 0 || i % 5 === 1 ? 'Ambos' : 'Funcional' }));
     ['Paula Teixeira', 'Ricardo Viana', 'Simone Araújo', 'André Bastos'].forEach((n, i) => alunos.push({ id: 'C' + i, nome: n, tel: '2798' + String(8000000 + i * 211).slice(0, 7), turma: 'T4', ativo: true, desde: '2026-01-01', modalidade: 'Corrida' }));
@@ -1464,7 +1480,7 @@ const Demo = (() => {
     for (let k = 1; k <= 120; k++) {
       const d = somaDias(h, -k), w = diaSemana(d);
       turmas.forEach(t => {
-        if (!t.dias.includes(DIAS[w])) return;
+        if (!t.ativa || !t.dias.includes(DIAS[w])) return;
         const ids = alunos.filter(a => (a.turma === t.id || (t.tipo === 'Corrida' && a.modalidade !== 'Funcional')) && ((a.id.length + k + Number(a.id.slice(1))) % 4 !== 0) && !(a.id === 'A4' && k < 9)).map(a => a.id);
         chamadas.push({ data: d, turma: t.id, ids, prof: t.prof, km: t.tipo === 'Corrida' ? (w === 6 ? 10 : 7) : 0 });
       });
@@ -1488,18 +1504,18 @@ const Demo = (() => {
     alunos.filter(a => a.modalidade !== 'Funcional').forEach((a, i) => {
       const base = 330 + i * 17;
       chamadas.filter(c => c.turma === 'T4' && c.ids.includes(a.id) && c.data >= somaDias(h, -60) && c.data < somaDias(h, -7)).forEach((c, j) => corridas.push({ id: 'R' + a.id + j, aluno: a.id, data: c.data, km: c.km, seg: Math.round(c.km * (base - j)), origem: 'grupo' }));
-      for (let j = 3; j < 60; j += 7 + i % 3) corridas.push({ id: 'RS' + a.id + j, aluno: a.id, data: somaDias(h, -j), km: 5 + (j % 4), seg: Math.round((5 + (j % 4)) * (base + 12)), origem: 'aluno' });
+      for (let j = 1; j < 60; j += 2 + (i + j) % 2) corridas.push({ id: 'RS' + a.id + j, aluno: a.id, data: somaDias(h, -j), km: 5 + (j % 4), seg: Math.round((5 + (j % 4)) * (base + 12)), origem: 'aluno' });
       [['2026-03-12', 0], ['2026-06-11', 1], ['2026-09-17', 2]].forEach(([d, k]) => testes.push({ aluno: a.id, data: d, seg: Math.round(3 * (base - 8) * (1 - k * (.025 + (i % 3) * .01))) }));
     });
     db = { codigo: 'ORLA2027', corridas, testes, coments, posts, avaliacoes, bios, turmas, alunos, chamadas, equipe: [{ nome: 'Pedro', pin: '0000', direcao: true, ativo: true }, { nome: 'Nicolas', pin: '0000', direcao: true, ativo: true }, { nome: 'Douglas', pin: '0000', direcao: false, ativo: true }, { nome: 'Estagiário', pin: '0000', direcao: false, ativo: true }] };
   }
-  const REGRAS_DEMO = { TREINO: 10, META_MES: 8, BONUS_MES: 30, AVALIACAO: 20, BIO: 10, RECORDE_POR_PCT: 2, RECORDE_MAX: 20, POST: 5, TESTE_3K: 0 };
+  const REGRAS_DEMO = { TREINO: 10, META_MES: 8, BONUS_MES: 30, AVALIACAO: 20, BIO: 10, RECORDE_POR_PCT: 2, RECORDE_MAX: 20, POST: 5, TESTE_3K: 0, CORRIDAS_SEMANA: 3 };
   const corDemo = () => ({ corridas: (db.corridas || []).filter(x => !x.apagada), chamadas: db.chamadas, turmas: db.turmas.map(t => Object.assign({ tipo: 'Funcional' }, t)), testes: db.testes || [] });
   const aDemo = tk => { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); return a; };
-  const dadosDemo = () => ({ alunos: db.alunos.filter(a => a.ativo), turmas: db.turmas, chamadas: db.chamadas, avaliacoes: db.avaliacoes, bios: db.bios, testes: db.testes || [], posts: (db.posts || []).filter(x => !x.oculto && x.autor.startsWith('A:')).map(x => ({ aluno: x.autor.slice(2), data: x.data })) });
+  const dadosDemo = () => ({ alunos: db.alunos.filter(a => a.ativo), turmas: db.turmas, chamadas: db.chamadas.concat(treinosCorrida(db.alunos, (db.corridas || []).filter(x => !x.apagada), REGRAS_DEMO)), avaliacoes: db.avaliacoes, bios: db.bios, testes: db.testes || [], posts: (db.posts || []).filter(x => !x.oculto && x.autor.startsWith('A:')).map(x => ({ aluno: x.autor.slice(2), data: x.data })) });
   const FOTOS_DEMO = {};
   const quem = tk => { if (String(tk).startsWith('AL:')) { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); return { chave: 'A:' + a.id, equipe: false }; } const p = eu(tk); return { chave: 'P:' + p.nome, equipe: true }; };
-  const grava = () => { try { localStorage.setItem('orla_demo9', JSON.stringify(db)); } catch (e) { } };
+  const grava = () => { try { localStorage.setItem('orla_demo11', JSON.stringify(db)); } catch (e) { } };
   const eu = tk => { const p = db.equipe.find(x => x.nome === tk); if (!p) throw new Error('SESSAO'); return p; };
   const vis = p => p.direcao ? db.turmas : db.turmas.filter(t => t.prof === p.nome);
   const F = {
@@ -1528,7 +1544,7 @@ const Demo = (() => {
     salvarBio(tk, b) { eu(tk); const o = { id: 'B' + Date.now(), aluno: b.alunoId, data: b.data, arquivo: false }; BIO.forEach(([k]) => o[k] = b[k] === '' ? null : Number(String(b[k]).replace(',', '.'))); db.bios.push(o); db.bios.sort((a, b) => a.data < b.data ? -1 : 1); grava(); return o.id; },
     acessoAluno(tk, id, novo) { eu(tk); const a = db.alunos.find(x => x.id === id); if (!a.pin || novo) a.pin = String(1000 + Math.floor(Math.random() * 9000)); grava(); return { pin: a.pin, tel: a.tel, nome: a.nome }; },
     entrarAluno(tel, pin) { const t = String(tel).replace(/\D/g, ''); const a = db.alunos.find(x => x.pin && x.tel === t); if (!a || a.pin !== String(pin).trim()) throw new Error('WhatsApp ou PIN não conferem. Peça seu PIN ao professor.'); return { token: 'AL:' + a.id, nome: a.nome, modalidade: a.modalidade || 'Funcional' }; },
-    meuPainel(tk) { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); const tm = {}; const dias = {}; db.chamadas.forEach(c => { if (c.ids.includes(a.id)) dias[c.data] = 1; }); Object.keys(dias).forEach(d => tm[d.slice(0, 7)] = (tm[d.slice(0, 7)] || 0) + 1); const t = db.turmas.find(x => x.id === a.turma); return { nome: a.nome, modalidade: a.modalidade || 'Funcional', turma: t ? t.nome : '', treinosMes: tm, avaliacoes: db.avaliacoes.filter(x => x.aluno === a.id), bios: db.bios.filter(x => x.aluno === a.id), pontos: visaoAluno(a, dadosDemo(), h, REGRAS_DEMO) }; },
+    meuPainel(tk) { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); const tm = {}; const dias = {}; dadosDemo().chamadas.forEach(c => { if (c.ids.includes(a.id)) dias[c.data] = 1; }); Object.keys(dias).forEach(d => tm[d.slice(0, 7)] = (tm[d.slice(0, 7)] || 0) + 1); const t = db.turmas.find(x => x.id === a.turma); return { nome: a.nome, modalidade: a.modalidade || 'Funcional', turma: t ? t.nome : '', treinosMes: tm, avaliacoes: db.avaliacoes.filter(x => x.aluno === a.id), bios: db.bios.filter(x => x.aluno === a.id), pontos: visaoAluno(a, dadosDemo(), h, REGRAS_DEMO) }; },
     ranking(tk, cod) {
       eu(tk); const d = dadosDemo(), per = periodoPts(cod, h), mes = h.slice(0, 7), ant = mesAnteriorPts(mes);
       return { per, regras: REGRAS_DEMO, lista: rankear(d, per, REGRAS_DEMO), sorteio: { atual: { mes, lista: sorteioMes(d, mes, REGRAS_DEMO) }, anterior: { mes: ant, lista: sorteioMes(d, ant, REGRAS_DEMO) } } };
