@@ -23,7 +23,7 @@ const CONFIG = {
     RECORDE_POR_PCT: 2,    // por exercício: 2 pontos por 1% acima do melhor resultado anterior
     RECORDE_MAX: 20,       // teto por exercício em cada avaliação
     POST: 5,               // foto no mural: 1 por dia pontuada (qualquer dia, inclusive fora da aula)
-    CORRIDAS_SEMANA: 3,    // quem só corre: dias com corrida lançada contam como treino, até 3 por semana (Pedro, 10/12)
+    CORRIDAS_SEMANA: 7,    // quem só corre: cada dia com corrida lançada conta 1 treino; 7 = sem limite semanal (Pedro, 10/12)
     TESTE_3K: 0            // corrida: pontos só por fazer o teste de 3 km (Pedro, 10/12: só presença e evolução pontuam)
   },
   CORRIDAS_DIA: 3,         // limite de corridas lançadas por aluno por dia

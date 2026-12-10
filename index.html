@@ -738,7 +738,7 @@ async function telaCorrida() {
     ${kmMesesHTML(c.porMes)}
     <h2><span class="sq"></span>Suas últimas corridas</h2>
     ${c.corridas.length ? c.corridas.slice(0, 10).map(r => `<div class="rn"><span class="nm">${br(r.data)}${r.origem === 'grupo' ? ' <span class="tag">grupo</span>' : ''}<small>${tempoPts(r.seg)} · pace ${tempoPts(r.seg / r.km)}</small></span><span class="num">${kmTxt(r.km)} km</span><button class="link" data-del="${esc(r.id)}">apagar</button></div>`).join('') : '<p class="empty">Nenhuma corrida lançada ainda. Leva 10 segundos: km e tempo, direto da tela do relógio.</p>'}
-    <p class="foot">${S.modAluno === 'Corrida' ? 'Cada dia com corrida lançada conta como 1 treino (até 3 por semana) para os pontos e o sorteio. ' : ''}Km não vale pontos: o que conta é a constância e a evolução no teste de 3 km. Corra no ritmo que o seu treino prescreve.</p>`;
+    <p class="foot">${S.modAluno === 'Corrida' ? 'Cada dia com corrida lançada conta como 1 treino para os pontos e o sorteio. ' : ''}Km não vale pontos: o que conta é a constância e a evolução no teste de 3 km. Corra no ritmo que o seu treino prescreve.</p>`;
   desenharFigs($('#ev'));
   $('#nc').onclick = () => formCorrida();
   document.querySelectorAll('[data-gok]').forEach(b => b.onclick = async () => {
@@ -1125,7 +1125,7 @@ function regrasHTML(P) {
     <li><span>Bioimpedância feita</span><b>${P.BIO} pts</b></li>
     <li><span>Recorde pessoal em um exercício base</span><b>${P.RECORDE_POR_PCT} pts por 1%, até ${P.RECORDE_MAX}</b></li>
     ${P.POST ? `<li><span>Foto no mural (1 por dia, vale treino fora da aula)</span><b>${P.POST} pts</b></li>` : ''}
-    ${P.CORRIDAS_SEMANA ? `<li><span>Quem só corre: cada dia com corrida lançada conta como treino</span><b>até ${P.CORRIDAS_SEMANA} por semana</b></li>` : ''}
+    ${P.CORRIDAS_SEMANA ? `<li><span>Quem só corre: cada dia com corrida lançada conta como treino</span><b>${P.CORRIDAS_SEMANA >= 7 ? '1 por dia' : 'até ' + P.CORRIDAS_SEMANA + ' por semana'}</b></li>` : ''}
     <li><span>Corrida: recorde pessoal no teste de 3 km</span><b>${P.RECORDE_POR_PCT} pts por 1% mais rápido, até ${P.RECORDE_MAX}</b></li>
     ${P.TESTE_3K ? `<li><span>Teste de 3 km feito</span><b>${P.TESTE_3K} pts</b></li>` : ''}
   </ul>
@@ -1472,7 +1472,7 @@ function treinosCorrida(alunos, corridas, P) {
 
 const Demo = (() => {
   const h = hojeISO();
-  let db = JSON.parse(localStorage.getItem('orla_demo11') || 'null');
+  let db = JSON.parse(localStorage.getItem('orla_demo12') || 'null');
   if (!db) {
     const turmas = [
       { id: 'T1', nome: 'Manhã 6h', prof: 'Douglas', dias: 'seg,ter,qua,qui,sex', horario: '06:00', ativa: true },
@@ -1515,13 +1515,13 @@ const Demo = (() => {
     });
     db = { codigo: 'ORLA2027', corridas, testes, coments, posts, avaliacoes, bios, turmas, alunos, chamadas, equipe: [{ nome: 'Pedro', pin: '0000', direcao: true, ativo: true }, { nome: 'Nicolas', pin: '0000', direcao: true, ativo: true }, { nome: 'Douglas', pin: '0000', direcao: false, ativo: true }, { nome: 'Estagiário', pin: '0000', direcao: false, ativo: true }] };
   }
-  const REGRAS_DEMO = { TREINO: 10, META_MES: 8, BONUS_MES: 30, AVALIACAO: 20, BIO: 10, RECORDE_POR_PCT: 2, RECORDE_MAX: 20, POST: 5, TESTE_3K: 0, CORRIDAS_SEMANA: 3 };
+  const REGRAS_DEMO = { TREINO: 10, META_MES: 8, BONUS_MES: 30, AVALIACAO: 20, BIO: 10, RECORDE_POR_PCT: 2, RECORDE_MAX: 20, POST: 5, TESTE_3K: 0, CORRIDAS_SEMANA: 7 };
   const corDemo = () => ({ corridas: (db.corridas || []).filter(x => !x.apagada), chamadas: db.chamadas, turmas: db.turmas.map(t => Object.assign({ tipo: 'Funcional' }, t)), testes: db.testes || [] });
   const aDemo = tk => { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); return a; };
   const dadosDemo = () => ({ alunos: db.alunos.filter(a => a.ativo), turmas: db.turmas, chamadas: db.chamadas.concat(treinosCorrida(db.alunos, (db.corridas || []).filter(x => !x.apagada), REGRAS_DEMO)), avaliacoes: db.avaliacoes, bios: db.bios, testes: db.testes || [], posts: (db.posts || []).filter(x => !x.oculto && x.autor.startsWith('A:')).map(x => ({ aluno: x.autor.slice(2), data: x.data })) });
   const FOTOS_DEMO = {};
   const quem = tk => { if (String(tk).startsWith('AL:')) { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); return { chave: 'A:' + a.id, equipe: false }; } const p = eu(tk); return { chave: 'P:' + p.nome, equipe: true }; };
-  const grava = () => { try { localStorage.setItem('orla_demo11', JSON.stringify(db)); } catch (e) { } };
+  const grava = () => { try { localStorage.setItem('orla_demo12', JSON.stringify(db)); } catch (e) { } };
   const eu = tk => { const p = db.equipe.find(x => x.nome === tk); if (!p) throw new Error('SESSAO'); return p; };
   const vis = p => p.direcao ? db.turmas : db.turmas.filter(t => t.prof === p.nome);
   const F = {
