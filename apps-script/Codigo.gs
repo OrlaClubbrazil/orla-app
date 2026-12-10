@@ -22,7 +22,7 @@ const CONFIG = {
     BIO: 10,               // cada bioimpedância feita
     RECORDE_POR_PCT: 2,    // por exercício: 2 pontos por 1% acima do melhor resultado anterior
     RECORDE_MAX: 20,       // teto por exercício em cada avaliação
-    POST: 5                // foto no mural: 1 por dia, só conta em dia com presença marcada
+    POST: 5                // foto no mural: 1 por dia pontuada (qualquer dia, inclusive fora da aula)
   },
   POSTS_DIA: 5,            // limite de fotos por pessoa por dia (antispam)
   MSG_ALERTA: 'Oi, {nome}! Aqui é {prof}, do Orla. Faz alguns treinos que a gente não se vê e queria saber como você está. Se a rotina apertou, me conta que a gente ajusta horário ou treino com você.'
@@ -541,8 +541,8 @@ function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P, posts) {
     });
   });
   bios.forEach(b => { if (R[b.aluno] && dentro(b.data)) R[b.aluno].bios++; });
-  const fotoDia = {};                       // 1 foto por dia, só em dia com presença
-  (posts || []).forEach(f => { if (R[f.aluno] && dentro(f.data) && dias[f.aluno] && dias[f.aluno][f.data]) fotoDia[f.aluno + '|' + f.data] = 1; });
+  const fotoDia = {};                       // 1 foto pontuada por dia (qualquer dia, com ou sem aula)
+  (posts || []).forEach(f => { if (R[f.aluno] && dentro(f.data)) fotoDia[f.aluno + '|' + f.data] = 1; });
   Object.keys(fotoDia).forEach(k => R[k.split('|')[0]].posts++);
   Object.keys(R).forEach(i => {
     const r = R[i];

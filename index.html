@@ -811,7 +811,7 @@ async function carregarFotos(raiz) {
 async function telaMural(m) {
   m.innerHTML = `
     <h1>Mural</h1>
-    <p class="sub">O dia a dia do Orla, só para alunos e equipe.${S.modo === 'aluno' ? ` Foto em dia de treino vale ${(S.regrasPost || 5)} pts (1 por dia).` : ''}</p>
+    <p class="sub">O dia a dia do Orla, só para alunos e equipe.${S.modo === 'aluno' ? ` Postou foto do seu treino? Vale ${(S.regrasPost || 5)} pts (1 por dia), até de uma corrida no domingo.` : ''}</p>
     <label class="btn full" style="margin:4px 0 6px"><input type="file" accept="image/*" id="mf" class="hidden">+ Postar foto</label>
     <div id="mlist"><p class="empty">Carregando…</p></div>
     <button class="btn out full hidden" id="mmais" style="margin-top:14px">Ver mais</button>`;
@@ -874,7 +874,7 @@ async function formPost(f) {
       try {
         const r = await api('postar', tokenAtual(), { base64: src.split(',')[1], legenda: d.querySelector('#ml').value });
         FOTOS[r.id] = src; fechar();
-        toast(r.pontua ? 'Foto publicada. Vale pontos se você treinou hoje.' : 'Foto publicada');
+        toast(r.pontua ? 'Foto publicada. Seus pontos de hoje estão garantidos.' : 'Foto publicada');
         telaMural($('#main'));
       } catch (e) { bt.disabled = false; bt.textContent = 'Publicar'; d.querySelector('#mm').textContent = erroTxt(e); }
     };
@@ -892,7 +892,7 @@ function regrasHTML(P) {
     <li><span>Avaliação de força feita</span><b>${P.AVALIACAO} pts</b></li>
     <li><span>Bioimpedância feita</span><b>${P.BIO} pts</b></li>
     <li><span>Recorde pessoal em um exercício base</span><b>${P.RECORDE_POR_PCT} pts por 1%, até ${P.RECORDE_MAX}</b></li>
-    ${P.POST ? `<li><span>Foto no mural em dia de treino (1 por dia)</span><b>${P.POST} pts</b></li>` : ''}
+    ${P.POST ? `<li><span>Foto no mural (1 por dia, vale treino fora da aula)</span><b>${P.POST} pts</b></li>` : ''}
   </ul>
   <p class="sub" style="margin:10px 0 0;font-size:13px">Recorde = carga para 4 a 6 repetições acima do seu melhor resultado anterior. Cada pessoa compete com a própria evolução. Os valores da bioimpedância nunca entram na conta.</p>
   <p class="sub" style="margin:10px 0 0;font-size:13px"><b>Três prêmios:</b> o ranking do ano (prêmio principal), o top 3 de cada trimestre e, todo mês, um sorteio entre quem fizer ${P.META_MES} treinos ou mais. Feminino e masculino têm rankings separados.</p>`;
@@ -1106,8 +1106,8 @@ function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P, posts) {
     });
   });
   bios.forEach(b => { if (R[b.aluno] && dentro(b.data)) R[b.aluno].bios++; });
-  const fotoDia = {};                       // 1 foto por dia, só em dia com presença
-  (posts || []).forEach(f => { if (R[f.aluno] && dentro(f.data) && dias[f.aluno] && dias[f.aluno][f.data]) fotoDia[f.aluno + '|' + f.data] = 1; });
+  const fotoDia = {};                       // 1 foto pontuada por dia (qualquer dia, com ou sem aula)
+  (posts || []).forEach(f => { if (R[f.aluno] && dentro(f.data)) fotoDia[f.aluno + '|' + f.data] = 1; });
   Object.keys(fotoDia).forEach(k => R[k.split('|')[0]].posts++);
   Object.keys(R).forEach(i => {
     const r = R[i];
