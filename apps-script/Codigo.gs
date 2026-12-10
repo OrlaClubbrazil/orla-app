@@ -15,7 +15,7 @@ const CONFIG = {
   // Mensagem para quem está com várias faltas seguidas
   // Pontuação anual (ranking feminino e masculino). Bioimpedância conta só a participação, nunca os valores.
   PONTOS: {
-    TREINO: 10,            // cada treino com presença marcada
+    TREINO: 10,            // cada dia de treino: presença na chamada, corrida lançada ou foto do aluno no mural (1 por dia)
     META_MES: 8,           // treinos no mês para ganhar o bônus de constância
     BONUS_MES: 30,
     AVALIACAO: 20,         // cada avaliação de força feita
@@ -23,7 +23,6 @@ const CONFIG = {
     RECORDE_POR_PCT: 2,    // por exercício: 2 pontos por 1% acima do melhor resultado anterior
     RECORDE_MAX: 20,       // teto por exercício em cada avaliação
     POST: 5,               // foto no mural: 1 por dia pontuada (qualquer dia, inclusive fora da aula)
-    CORRIDAS_SEMANA: 7,    // quem só corre: cada dia com corrida lançada conta 1 treino; 7 = sem limite semanal (Pedro, 10/12)
     TESTE_3K: 0            // corrida: pontos só por fazer o teste de 3 km (Pedro, 10/12: só presença e evolução pontuam)
   },
   CORRIDAS_DIA: 3,         // limite de corridas lançadas por aluno por dia
@@ -495,7 +494,7 @@ function sessaoAluno_(token) {
 function meuPainel(token) {
   const a = sessaoAluno_(token);
   const dias = {};                       // datas em que treinou (qualquer turma; quem só corre, também as corridas lançadas)
-  chamadas_().concat(a.modalidade === 'Corrida' ? treinosCorrida([a], corridas_(), CONFIG.PONTOS) : []).forEach(c => { if (c.ids.indexOf(a.id) >= 0) dias[c.data] = 1; });
+  chamadas_().concat(atividadesPts(corridas_().filter(x => x.aluno === a.id), postsVisiveis_().filter(r => r[3] === 'A:' + a.id).map(r => ({ aluno: a.id, data: r[1] })))).forEach(c => { if (c.ids.indexOf(a.id) >= 0) dias[c.data] = 1; });
   const treinosMes = {};                 // 'yyyy-MM' -> nº de treinos
   Object.keys(dias).forEach(d => { const m = d.slice(0, 7); treinosMes[m] = (treinosMes[m] || 0) + 1; });
   const t = turmas_().find(x => x.id === a.turma);
@@ -649,17 +648,14 @@ function resumoCorrida(id, dados, hoje) {
     testes: dados.testes.filter(t => t.aluno === id).sort((a, b) => a.data < b.data ? -1 : 1).map(t => ({ data: t.data, seg: t.seg, obs: t.obs || '' }))
   };
 }
-// Quem só corre (sem chamada de corrida): cada dia com corrida lançada vira 1 treino, até P.CORRIDAS_SEMANA por semana (seg a dom)
-function treinosCorrida(alunos, corridas, P) {
-  const so = {}; alunos.forEach(a => { if (a.modalidade === 'Corrida') so[a.id] = 1; });
-  const dias = {}, sem = {}, out = [], lim = P.CORRIDAS_SEMANA || 3;
-  corridas.filter(c => so[c.aluno]).map(c => c.aluno + '|' + c.data).sort().forEach(k => {
-    if (dias[k]) return; dias[k] = 1;
-    const [id, d] = k.split('|'), dt = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)));
-    dt.setUTCDate(dt.getUTCDate() - (dt.getUTCDay() + 6) % 7);
-    const w = id + '|' + dt.toISOString().slice(0, 10);
-    if ((sem[w] = (sem[w] || 0) + 1) > lim) return;
-    out.push({ data: d, turma: '_corrida', ids: [id] });
+// Atividade fora da aula conta como dia de treino (Pedro, 10/12): corrida lançada ou foto do aluno no mural.
+// Vira uma "chamada" de um aluno só; o mesmo dia nunca conta duas vezes. O relatório de chamadas dos professores não usa isso.
+function atividadesPts(corridas, posts) {
+  const vistos = {}, out = [];
+  (corridas || []).concat(posts || []).forEach(x => {
+    const k = x.aluno + '|' + x.data;
+    if (!x.aluno || !x.data || vistos[k]) return;
+    vistos[k] = 1; out.push({ data: x.data, turma: '_atividade', ids: [x.aluno] });
   });
   return out;
 }
@@ -667,9 +663,9 @@ function treinosCorrida(alunos, corridas, P) {
 
 function dadosPts_() {
   const avs = linhas_('Avaliacoes').filter(r => r[0]).map(r => { const o = { aluno: r[2], data: r[1] }; EXERCICIOS.forEach(([k], i) => o[k] = lerNum_(r[3 + i])); return o; });
-  const al = alunos_().filter(a => a.ativo);
-  return { alunos: al, turmas: turmas_(), chamadas: chamadas_().concat(treinosCorrida(al, corridas_(), CONFIG.PONTOS)), avaliacoes: avs, bios: linhas_('Bio').filter(r => r[0]).map(r => ({ aluno: r[2], data: r[1] })),
-    posts: postsVisiveis_().filter(r => r[3].indexOf('A:') === 0).map(r => ({ aluno: r[3].slice(2), data: r[1] })),
+  const posts = postsVisiveis_().filter(r => r[3].indexOf('A:') === 0).map(r => ({ aluno: r[3].slice(2), data: r[1] }));
+  return { alunos: alunos_().filter(a => a.ativo), turmas: turmas_(), chamadas: chamadas_().concat(atividadesPts(corridas_(), posts)), avaliacoes: avs, bios: linhas_('Bio').filter(r => r[0]).map(r => ({ aluno: r[2], data: r[1] })),
+    posts,
     testes: testes3k_().map(t => ({ aluno: t.aluno, data: t.data, seg: t.seg })) };
 }
 function hojePts_() { return Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd'); }
