@@ -21,8 +21,10 @@ const CONFIG = {
     AVALIACAO: 20,         // cada avaliação de força feita
     BIO: 10,               // cada bioimpedância feita
     RECORDE_POR_PCT: 2,    // por exercício: 2 pontos por 1% acima do melhor resultado anterior
-    RECORDE_MAX: 20        // teto por exercício em cada avaliação
+    RECORDE_MAX: 20,       // teto por exercício em cada avaliação
+    POST: 5                // foto no mural: 1 por dia, só conta em dia com presença marcada
   },
+  POSTS_DIA: 5,            // limite de fotos por pessoa por dia (antispam)
   MSG_ALERTA: 'Oi, {nome}! Aqui é {prof}, do Orla. Faz alguns treinos que a gente não se vê e queria saber como você está. Se a rotina apertou, me conta que a gente ajusta horário ou treino com você.'
 };
 
@@ -33,10 +35,13 @@ const ABAS = {
   Chamadas: ['Data', 'Turma', 'IDs presentes', 'Presentes', 'Professor', 'Atualizado em'],
   // Carga (kg) para 4 a 6 repetições nos 5 exercícios base
   Avaliacoes: ['ID', 'Data', 'Aluno', 'Terra', 'Remada curvada', 'Agachamento', 'Supino', 'Hip thrust', 'Observação', 'Professor'],
+  // Mural de fotos. Autor = A:<id do aluno> ou P:<professor>. Curtidas = autores separados por vírgula.
+  Mural: ['ID', 'Data', 'Hora', 'Autor', 'Legenda', 'Arquivo', 'Situação', 'Curtidas'],
   Bio: ['ID', 'Data', 'Aluno', 'Peso (kg)', 'Gordura (%)', 'Massa gorda (kg)', 'Massa muscular (kg)', 'Músculo esquelético (kg)', 'Água (%)', 'Gordura visceral', 'Taxa metabólica (kcal)', 'Arquivo', 'Professor']
 };
 const EXERCICIOS = [['terra', 'Terra'], ['remada', 'Remada curvada'], ['agachamento', 'Agachamento'], ['supino', 'Supino'], ['hip', 'Hip thrust']];
 const MEDIDAS_BIO = [['peso', 'Peso', 'kg'], ['gordura', 'Gordura', '%'], ['massaGorda', 'Massa gorda', 'kg'], ['massaMuscular', 'Massa muscular', 'kg'], ['musculoEsq', 'Músculo esquelético', 'kg'], ['agua', 'Água', '%'], ['visceral', 'Gordura visceral', ''], ['tmb', 'Taxa metabólica', 'kcal']];
+const PASTA_MURAL = 'Chamada Orla · Fotos do mural';
 const PASTA_BIO = 'Chamada Orla · Relatórios de bioimpedância (confidencial)';
 
 /* ---------- entrada ---------- */
@@ -52,7 +57,7 @@ function doGet() {
 
 /* API para a tela hospedada fora do Google (fetch POST com texto JSON) */
 const API = ['entrar', 'carregar', 'abrirChamada', 'salvarChamada', 'salvarAluno', 'salvarTurma', 'salvarProfessor', 'relatorio',
-  'historicoAluno', 'salvarAvaliacao', 'salvarBio', 'acessoAluno', 'entrarAluno', 'meuPainel', 'verArquivo', 'ranking'];
+  'historicoAluno', 'salvarAvaliacao', 'salvarBio', 'acessoAluno', 'entrarAluno', 'meuPainel', 'verArquivo', 'ranking', 'mural', 'fotoMural', 'postar', 'curtir', 'moderarPost'];
 function doPost(e) {
   let out;
   try {
@@ -507,9 +512,9 @@ function sexoPts(s) { s = String(s || '').trim(); return /^f/i.test(s) ? 'F' : /
 function nomeCurtoPts(n) { const p = String(n).trim().split(/\s+/); return p[0] + (p.length > 1 ? ' ' + p[p.length - 1][0] + '.' : ''); }
 
 // Pontos de cada aluno entre ini e fim (datas 'AAAA-MM-DD'). Bioimpedância conta só a participação.
-function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P) {
+function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P, posts) {
   const R = {}, dentro = d => d >= ini && d <= fim;
-  alunos.forEach(a => R[a.id] = { id: a.id, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, total: 0 });
+  alunos.forEach(a => R[a.id] = { id: a.id, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, posts: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, pPost: 0, total: 0 });
   const dias = {};
   chamadas.forEach(c => { if (!dentro(c.data)) return; c.ids.forEach(i => { if (R[i]) (dias[i] = dias[i] || {})[c.data] = 1; }); });
   Object.keys(dias).forEach(i => {
@@ -536,16 +541,20 @@ function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P) {
     });
   });
   bios.forEach(b => { if (R[b.aluno] && dentro(b.data)) R[b.aluno].bios++; });
+  const fotoDia = {};                       // 1 foto por dia, só em dia com presença
+  (posts || []).forEach(f => { if (R[f.aluno] && dentro(f.data) && dias[f.aluno] && dias[f.aluno][f.data]) fotoDia[f.aluno + '|' + f.data] = 1; });
+  Object.keys(fotoDia).forEach(k => R[k.split('|')[0]].posts++);
   Object.keys(R).forEach(i => {
     const r = R[i];
     r.pTreinos = r.treinos * P.TREINO; r.pConst = r.mesesMeta * P.BONUS_MES; r.pAval = r.avaliacoes * P.AVALIACAO; r.pBio = r.bios * P.BIO;
-    r.total = r.pTreinos + r.pConst + r.pAval + r.pBio + r.pRec;
+    r.pPost = r.posts * (P.POST || 0);
+    r.total = r.pTreinos + r.pConst + r.pAval + r.pBio + r.pRec + r.pPost;
   });
   return R;
 }
 // Lista com posição separada por sexo (empate divide a posição). dados = { alunos (ativos), turmas, chamadas, avaliacoes, bios }
 function rankear(dados, per, P) {
-  const R = pontuar(dados.alunos, dados.chamadas, dados.avaliacoes, dados.bios, per.ini, per.fim, P);
+  const R = pontuar(dados.alunos, dados.chamadas, dados.avaliacoes, dados.bios, per.ini, per.fim, P, dados.posts);
   const ts = {}; dados.turmas.forEach(t => ts[t.id] = t.nome);
   const lista = dados.alunos.map(a => Object.assign(R[a.id], { nome: a.nome, sexo: sexoPts(a.sexo), nivel: a.nivel || '', turma: ts[a.turma] || '' }));
   ['F', 'M'].forEach(sx => {
@@ -584,7 +593,8 @@ function visaoAluno(a, dados, hoje, P) {
 
 function dadosPts_() {
   const avs = linhas_('Avaliacoes').filter(r => r[0]).map(r => { const o = { aluno: r[2], data: r[1] }; EXERCICIOS.forEach(([k], i) => o[k] = lerNum_(r[3 + i])); return o; });
-  return { alunos: alunos_().filter(a => a.ativo), turmas: turmas_(), chamadas: chamadas_(), avaliacoes: avs, bios: linhas_('Bio').filter(r => r[0]).map(r => ({ aluno: r[2], data: r[1] })) };
+  return { alunos: alunos_().filter(a => a.ativo), turmas: turmas_(), chamadas: chamadas_(), avaliacoes: avs, bios: linhas_('Bio').filter(r => r[0]).map(r => ({ aluno: r[2], data: r[1] })),
+    posts: postsVisiveis_().filter(r => r[3].indexOf('A:') === 0).map(r => ({ aluno: r[3].slice(2), data: r[1] })) };
 }
 function hojePts_() { return Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd'); }
 function pontosAluno_(a) { return visaoAluno(a, dadosPts_(), hojePts_(), CONFIG.PONTOS); }
@@ -597,6 +607,106 @@ function ranking(token, cod) {
     per, regras: CONFIG.PONTOS, lista: rankear(d, per, CONFIG.PONTOS),
     sorteio: { atual: { mes, lista: sorteioMes(d, mes, CONFIG.PONTOS) }, anterior: { mes: ant, lista: sorteioMes(d, ant, CONFIG.PONTOS) } }
   };
+}
+
+/* ---------- mural de fotos (alunos e equipe) ---------- */
+
+// Quem está usando: aluno (token ALUNO:) ou alguém da equipe
+function quem_(token) {
+  try { const a = sessaoAluno_(token); return { chave: 'A:' + a.id, nome: a.nome, aluno: a, equipe: false }; } catch (e) { }
+  const p = sessao_(token);
+  return { chave: 'P:' + p.nome, nome: p.nome, equipe: true, direcao: p.direcao };
+}
+function abaMural_() {
+  let a = aba_('Mural');
+  if (!a) {
+    a = SpreadsheetApp.getActiveSpreadsheet().insertSheet('Mural');
+    a.getRange(1, 1, 1, ABAS.Mural.length).setValues([ABAS.Mural]).setFontWeight('bold').setBackground('#111111').setFontColor('#ffffff');
+    a.setFrozenRows(1); a.getRange('A:Z').setNumberFormat('@');
+  }
+  return a;
+}
+function postsVisiveis_() { return aba_('Mural') ? linhas_('Mural').filter(r => r[0] && !r[6]) : []; }
+function pastaMural_() {
+  const it = DriveApp.getFoldersByName(PASTA_MURAL);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(PASTA_MURAL);
+}
+function nomeAutor_(chave, alunos) {
+  if (chave.indexOf('P:') === 0) return { nome: chave.slice(2), equipe: true };
+  const a = alunos.find(x => x.id === chave.slice(2));
+  return { nome: a ? nomeCurtoPts(a.nome) : 'Aluno', equipe: false };
+}
+
+/** Página do mural (mais recentes primeiro). antesDe = ID do último post já carregado. */
+function mural(token, antesDe) {
+  const q = quem_(token), alunos = alunos_();
+  let L = postsVisiveis_().sort((a, b) => (b[1] + b[2]) < (a[1] + a[2]) ? -1 : 1);
+  if (antesDe) { const i = L.findIndex(r => r[0] === antesDe); if (i >= 0) L = L.slice(i + 1); }
+  const pg = L.slice(0, 12);
+  return {
+    eu: q.chave, equipe: q.equipe, fim: L.length <= 12,
+    posts: pg.map(r => {
+      const c = String(r[7] || '').split(',').filter(Boolean), au = nomeAutor_(r[3], alunos);
+      return { id: r[0], data: r[1], hora: r[2], autor: au.nome, equipe: au.equipe, meu: r[3] === q.chave, legenda: r[4], curtidas: c.length, curti: c.indexOf(q.chave) >= 0 };
+    })
+  };
+}
+
+/** Foto de um post (só para quem está logado). */
+function fotoMural(token, id) {
+  quem_(token);
+  const r = postsVisiveis_().find(x => x[0] === id);
+  if (!r || !r[5]) throw new Error('Foto não encontrada.');
+  const blob = DriveApp.getFileById(r[5]).getBlob();
+  return 'data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(blob.getBytes());
+}
+
+/** Publica uma foto. f = { base64, legenda } (JPEG já comprimido no celular). */
+function postar(token, f) {
+  const q = quem_(token);
+  if (!f || !f.base64) throw new Error('Escolha uma foto.');
+  if (f.base64.length > 1.5e6) throw new Error('Foto muito grande.');
+  const hoje = Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd');
+  const doDia = postsVisiveis_().filter(r => r[3] === q.chave && r[1] === hoje).length;
+  if (doDia >= CONFIG.POSTS_DIA) throw new Error('Limite de ' + CONFIG.POSTS_DIA + ' fotos por dia.');
+  const leg = limpo_(String(f.legenda || '').slice(0, 280));
+  const blob = Utilities.newBlob(Utilities.base64Decode(f.base64), 'image/jpeg', 'mural_' + hoje + '_' + q.chave.replace(/\W/g, ''));
+  const arq = pastaMural_().createFile(blob).getId();
+  const hora = Utilities.formatDate(new Date(), CONFIG.FUSO, 'HH:mm:ss');
+  return comTrava_(() => {
+    const id = 'M' + Utilities.getUuid().slice(0, 8).toUpperCase();
+    abaMural_().appendRow([id, hoje, hora, q.chave, leg, arq, '', '']);
+    return { id, pontua: !q.equipe };
+  });
+}
+
+/** Curte ou descurte. */
+function curtir(token, id) {
+  const q = quem_(token);
+  return comTrava_(() => {
+    const a = abaMural_(), v = a.getRange(2, 1, Math.max(1, a.getLastRow() - 1), ABAS.Mural.length).getDisplayValues();
+    const i = v.findIndex(r => r[0] === id && !r[6]);
+    if (i < 0) throw new Error('Post não encontrado.');
+    const c = String(v[i][7] || '').split(',').filter(Boolean), k = c.indexOf(q.chave);
+    if (k >= 0) c.splice(k, 1); else c.push(q.chave);
+    a.getRange(i + 2, 8).setValue(c.join(','));
+    return { curtidas: c.length, curti: k < 0 };
+  });
+}
+
+/** Autor apaga o próprio post; equipe pode ocultar qualquer post (some do mural e não pontua). */
+function moderarPost(token, id) {
+  const q = quem_(token);
+  return comTrava_(() => {
+    const a = abaMural_(), v = a.getRange(2, 1, Math.max(1, a.getLastRow() - 1), ABAS.Mural.length).getDisplayValues();
+    const i = v.findIndex(r => r[0] === id);
+    if (i < 0) throw new Error('Post não encontrado.');
+    const meu = v[i][3] === q.chave;
+    if (!meu && !q.equipe) throw new Error('Sem permissão.');
+    a.getRange(i + 2, 7).setValue(meu ? 'apagado' : 'oculto por ' + q.nome);
+    if (meu && v[i][5]) try { DriveApp.getFileById(v[i][5]).setTrashed(true); } catch (e) { }
+    return true;
+  });
 }
 
 /** Imagem/PDF do relatório: professor da turma ou o próprio aluno. */

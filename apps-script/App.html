@@ -126,6 +126,7 @@ nav button[aria-current=page] i{background:var(--ink)}
 .seg button{border:0;background:none;border-radius:999px;min-height:42px;cursor:pointer;font-weight:600;color:var(--g)}
 .seg button[aria-pressed=true]{background:var(--ink);color:#fff}
 nav button:nth-child(5) i{transform:rotate(45deg) scale(.8)}
+nav button:nth-child(6) i{border-radius:0 50% 50% 0}
 /* ranking */
 .rk{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left;font-size:16px;cursor:pointer}
 .rk.eu{background:var(--y);border-radius:12px;border-bottom-color:transparent;padding:11px 10px}
@@ -140,6 +141,17 @@ nav button:nth-child(5) i{transform:rotate(45deg) scale(.8)}
 .rg li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #e6e6e3}
 .rg li:last-child{border-bottom:0}
 .rg b{white-space:nowrap}
+.post{border-bottom:1px solid var(--line);padding:16px 0}
+.ph{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.av{width:36px;height:36px;border-radius:50%;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.av.eq{background:var(--y);color:#111;border-radius:0 0 0 100%}
+.pf{background:var(--soft);border-radius:14px;overflow:hidden;min-height:220px;display:flex;align-items:center;justify-content:center;color:var(--g);font-size:14px}
+.pf img{width:100%;display:block}
+.pa{display:flex;align-items:flex-start;gap:12px;margin-top:10px}
+.pa p{margin:6px 0 0;font-size:15px;flex:1}
+.lk{display:flex;align-items:center;gap:6px;background:none;border:0;padding:4px 0;cursor:pointer;min-height:36px;font-size:15px}
+.lk i{width:24px;height:24px;border:2px solid var(--ink);border-radius:50%;display:block;transition:background .15s}
+.lk.on i{background:var(--y);border-color:var(--y)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -242,7 +254,7 @@ function telaLogin(msg = '') {
     try {
       if (al) {
         const r = await api('entrarAluno', $('#ln').value, $('#lp').value);
-        S.tokenAluno = r.token; localStorage.setItem('orla_aluno', r.token); localStorage.setItem('orla_tel', $('#ln').value);
+        S.tokenAluno = r.token; S.nomeAluno = r.nome; localStorage.setItem('orla_aluno', r.token); localStorage.setItem('orla_nome_aluno', r.nome); localStorage.setItem('orla_tel', $('#ln').value);
       } else {
         const r = await api('entrar', $('#ln').value, $('#lp').value);
         S.token = r.token; localStorage.setItem('orla_token', r.token); localStorage.setItem('orla_nome', r.nome);
@@ -282,7 +294,7 @@ function minutos(h) { const m = String(h || '').match(/(\d{1,2})[:h]?(\d{2})?/);
 /* ---------- moldura ---------- */
 function moldura() {
   const abas = [['chamada', 'Chamada'], ['alunos', 'Alunos'], ['relatorio', 'Relatório']];
-  abas.push(['ranking', 'Ranking']);
+  abas.push(['ranking', 'Ranking'], ['mural', 'Mural']);
   if (S.eu.direcao) abas.push(['equipe', 'Equipe']);
   $('#app').innerHTML = `
   <div class="wrap">
@@ -298,7 +310,7 @@ function ir(aba) {
   S.aba = aba;
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.aba === aba ? 'page' : 'false'));
   window.scrollTo(0, 0);
-  ({ chamada: telaChamada, alunos: telaAlunos, relatorio: telaRelatorio, ranking: telaRanking, equipe: telaEquipe })[aba]();
+  ({ chamada: telaChamada, alunos: telaAlunos, relatorio: telaRelatorio, ranking: telaRanking, mural: () => telaMural($('#main')), equipe: telaEquipe })[aba]();
 }
 
 /* ---------- CHAMADA ---------- */
@@ -533,17 +545,37 @@ function desenharFigs(raiz) {
 
 /* ---------- ÁREA DO ALUNO ---------- */
 async function telaAluno() {
-  $('#app').innerHTML = '<div class="login"><img src="' + LOGO + '" alt="Orla Club Brazil"><p class="sub">Carregando…</p></div>';
+  S.abaAluno = S.abaAluno || localStorage.getItem('orla_aba_aluno') || 'mural';
+  $('#app').innerHTML = `
+  <div class="wrap">
+    <header><img src="${LOGO}" alt="Orla Club Brazil"><div class="who"><b id="an">&nbsp;</b><button class="link" id="out">sair</button></div></header>
+    <main id="main"></main>
+  </div>
+  <nav><div class="in"><button data-al="mural"><i></i>Mural</button><button data-al="painel"><i></i>Meu Orla</button></div></nav>`;
+  $('#out').onclick = sairAluno;
+  document.querySelectorAll('[data-al]').forEach(b => b.onclick = () => irAluno(b.dataset.al));
+  irAluno(S.abaAluno);
+}
+function irAluno(aba) {
+  S.abaAluno = aba; localStorage.setItem('orla_aba_aluno', aba);
+  document.querySelectorAll('[data-al]').forEach(b => b.setAttribute('aria-current', b.dataset.al === aba ? 'page' : 'false'));
+  window.scrollTo(0, 0);
+  if (aba === 'mural') telaMural($('#main')); else painelAluno();
+  const nm = S.nomeAluno || localStorage.getItem('orla_nome_aluno'); if (nm) $('#an').textContent = primeiroNome(nm);
+}
+async function painelAluno() {
+  const m = $('#main');
+  m.innerHTML = '<p class="empty" style="margin-top:24px">Carregando…</p>';
   let d;
-  try { d = await api('meuPainel', S.tokenAluno); } catch (e) { if (/SESSAO/.test(erroTxt(e))) return sairAluno(); return telaLogin(erroTxt(e)); }
+  try { d = await api('meuPainel', S.tokenAluno); } catch (e) { if (/SESSAO/.test(erroTxt(e))) return sairAluno(); return tratarErro(e); }
+  S.nomeAluno = d.nome; $('#an').textContent = primeiroNome(d.nome);
+  if (d.pontos) S.regrasPost = d.pontos.regras.POST;
   const h = hojeISO(), mes = h.slice(0, 7), ano = h.slice(0, 4);
   const tm = d.treinosMes || {};
   const noAno = Object.keys(tm).filter(m => m.startsWith(ano)).reduce((s, m) => s + tm[m], 0);
   const ult6 = []; { let [y, m] = h.split('-').map(Number); for (let i = 0; i < 6; i++) { ult6.unshift(`${y}-${String(m).padStart(2, '0')}`); m--; if (!m) { m = 12; y--; } } }
   const maxM = Math.max(1, ...ult6.map(m => tm[m] || 0));
-  $('#app').innerHTML = `
-  <div class="wrap" style="padding-bottom:40px">
-    <header><img src="${LOGO}" alt="Orla Club Brazil"><div class="who"><b>${esc(primeiroNome(d.nome))}</b><button class="link" id="out">sair</button></div></header>
+  m.innerHTML = `
     <h1>Olá, ${esc(primeiroNome(d.nome))}</h1>
     <p class="sub">Sua evolução no Orla${d.turma ? ' · ' + esc(d.turma) : ''}.</p>
     <div class="tiles">
@@ -555,13 +587,11 @@ async function telaAluno() {
     <div id="ev">${evolucaoHTML(d, true)}</div>
     <h2><span class="sq" style="border-radius:0 0 0 100%"></span>Presença por mês</h2>
     ${ult6.map(m => `<div class="item"><span class="nm" style="flex:none;width:72px">${mesAno(m + '-01')}</span><span class="barw" style="max-width:none"><i style="width:${(tm[m] || 0) / maxM * 100}%"></i></span><span class="num">${tm[m] || 0}</span></div>`).join('')}
-    <p class="foot">Seus dados são confidenciais: só você e a equipe técnica do Orla têm acesso. Dúvidas sobre os números? Fale com seu professor.</p>
-  </div>`;
-  $('#out').onclick = sairAluno;
+    <p class="foot">Seus dados são confidenciais: só você e a equipe técnica do Orla têm acesso. Dúvidas sobre os números? Fale com seu professor.</p>`;
   desenharPontosAluno();
   ligarEvolucao($('#ev'), S.tokenAluno);
 }
-function sairAluno() { S.tokenAluno = ''; localStorage.removeItem('orla_aluno'); telaLogin(); }
+function sairAluno() { S.tokenAluno = ''; S.nomeAluno = ''; localStorage.removeItem('orla_aluno'); localStorage.removeItem('orla_nome_aluno'); telaLogin(); }
 
 /* ---------- PROFESSOR: evolução, avaliações e acesso do aluno ---------- */
 async function painelAlunoProf(a) {
@@ -718,6 +748,133 @@ function desenharRel() {
   };
 }
 
+/* ---------- MURAL DE FOTOS ---------- */
+// Foto comprimida no celular (lado maior 1080 px) para o mural ficar leve.
+function fotoLeve(f) {
+  return new Promise((ok, fail) => {
+    if (!f) return ok(null);
+    if (!/^image\//.test(f.type)) return fail(new Error('Escolha uma imagem.'));
+    const rd = new FileReader();
+    rd.onerror = () => fail(new Error('Não consegui ler a foto.'));
+    rd.onload = () => {
+      const im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, 1080 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        ok(c.toDataURL('image/jpeg', .78));
+      };
+      im.onerror = () => fail(new Error('Formato de foto não suportado.'));
+      im.src = rd.result;
+    };
+    rd.readAsDataURL(f);
+  });
+}
+const FOTOS = {};   // cache das fotos já baixadas nesta sessão
+function tokenAtual() { return S.modo === 'aluno' ? S.tokenAluno : S.token; }
+function quando(d, hm) {
+  const h = hojeISO(), hr = String(hm || '').split(':').slice(0, 2).join(':');
+  if (d === h) return 'hoje, ' + hr;
+  if (d === somaDias(h, -1)) return 'ontem, ' + hr;
+  return br(d) + ', ' + hr;
+}
+function postHTML(p, equipe) {
+  return `<article class="post" data-id="${esc(p.id)}">
+    <div class="ph"><span class="av${p.equipe ? ' eq' : ''}">${esc(primeiroNome(p.autor)[0] || '·')}</span>
+      <span class="nm" style="font-size:15px">${esc(p.autor)}${p.equipe ? ' <span class="tag">equipe</span>' : ''}<small>${quando(p.data, p.hora)}</small></span>
+      ${p.meu || equipe ? `<button class="link" data-mod="${esc(p.id)}">${p.meu ? 'apagar' : 'ocultar'}</button>` : ''}</div>
+    <div class="pf" data-foto="${esc(p.id)}"><span>carregando foto…</span></div>
+    <div class="pa"><button class="lk${p.curti ? ' on' : ''}" data-lk="${esc(p.id)}" aria-pressed="${p.curti}" aria-label="Curtir"><i></i><b>${p.curtidas || ''}</b></button>
+      ${p.legenda ? `<p>${esc(p.legenda)}</p>` : ''}</div>
+  </article>`;
+}
+async function carregarFotos(raiz) {
+  const els = [...raiz.querySelectorAll('[data-foto]:not([data-ok])')];
+  els.forEach(el => el.setAttribute('data-ok', '1'));
+  // em lotes de 3 para não travar o celular nem o servidor
+  for (let i = 0; i < els.length; i += 3) {
+    await Promise.all(els.slice(i, i + 3).map(async el => {
+      const id = el.dataset.foto;
+      try {
+        const src = FOTOS[id] || (FOTOS[id] = await api('fotoMural', tokenAtual(), id));
+        el.innerHTML = `<img src="${src}" alt="Foto do mural">`;
+      } catch (e) { el.innerHTML = '<span>não consegui abrir a foto</span>'; }
+    }));
+  }
+}
+async function telaMural(m) {
+  m.innerHTML = `
+    <h1>Mural</h1>
+    <p class="sub">O dia a dia do Orla, só para alunos e equipe.${S.modo === 'aluno' ? ` Foto em dia de treino vale ${(S.regrasPost || 5)} pts (1 por dia).` : ''}</p>
+    <label class="btn full" style="margin:4px 0 6px"><input type="file" accept="image/*" id="mf" class="hidden">+ Postar foto</label>
+    <div id="mlist"><p class="empty">Carregando…</p></div>
+    <button class="btn out full hidden" id="mmais" style="margin-top:14px">Ver mais</button>`;
+  $('#mf').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) formPost(f); };
+  S.mural = { posts: [], fim: false, equipe: false };
+  await maisMural(true);
+  $('#mmais').onclick = () => maisMural(false);
+}
+async function maisMural(primeira) {
+  const ul = S.mural.posts[S.mural.posts.length - 1];
+  let r;
+  try { r = await api('mural', tokenAtual(), primeira ? '' : (ul ? ul.id : '')); } catch (e) { return tratarErroMural(e); }
+  const box = $('#mlist'); if (!box) return;
+  if (primeira) box.innerHTML = '';
+  S.mural.equipe = r.equipe; S.mural.fim = r.fim; S.mural.posts.push(...r.posts);
+  if (!S.mural.posts.length) box.innerHTML = '<p class="empty">Ninguém postou ainda. Que tal a primeira foto do treino de hoje?</p>';
+  box.insertAdjacentHTML('beforeend', r.posts.map(p => postHTML(p, r.equipe)).join(''));
+  $('#mmais').classList.toggle('hidden', r.fim);
+  ligarPosts(box);
+  carregarFotos(box);
+}
+function tratarErroMural(e) {
+  if (/Função inválida/.test(erroTxt(e))) { const b = $('#mlist'); if (b) b.innerHTML = '<p class="empty">O mural entra no ar em breve.</p>'; return; }
+  if (S.modo === 'aluno' && /SESSAO/.test(erroTxt(e))) return sairAluno();
+  tratarErro(e);
+}
+function ligarPosts(box) {
+  box.querySelectorAll('[data-lk]:not([data-l])').forEach(b => { b.setAttribute('data-l', '1'); b.onclick = async () => {
+    const on = !b.classList.contains('on'), n = b.querySelector('b'), atual = +(n.textContent || 0);
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); n.textContent = (atual + (on ? 1 : -1)) || '';
+    try { const r = await api('curtir', tokenAtual(), b.dataset.lk); b.classList.toggle('on', r.curti); n.textContent = r.curtidas || ''; }
+    catch (e) { b.classList.toggle('on', !on); n.textContent = atual || ''; toast(erroTxt(e)); }
+  }; });
+  box.querySelectorAll('[data-mod]:not([data-l])').forEach(b => { b.setAttribute('data-l', '1'); b.onclick = () => {
+    const p = S.mural.posts.find(x => x.id === b.dataset.mod), meu = p && p.meu;
+    folha(`<h3>${meu ? 'Apagar sua foto?' : 'Ocultar esta foto?'}</h3>
+      <p class="sub">${meu ? 'A foto sai do mural e deixa de contar pontos.' : 'A foto some do mural para todos e deixa de contar pontos. Fica registrado quem ocultou.'}</p>
+      <div class="row"><button class="btn out" id="mc" style="flex:1">Cancelar</button><button class="btn" id="mo" style="flex:1">${meu ? 'Apagar' : 'Ocultar'}</button></div>`, (d, fechar) => {
+      d.querySelector('#mc').onclick = fechar;
+      d.querySelector('#mo').onclick = async () => {
+        try { await api('moderarPost', tokenAtual(), p.id); fechar(); const el = document.querySelector(`.post[data-id="${CSS.escape(p.id)}"]`); if (el) el.remove(); toast(meu ? 'Foto apagada' : 'Foto ocultada'); }
+        catch (e) { toast(erroTxt(e)); }
+      };
+    });
+  }; });
+}
+async function formPost(f) {
+  let src;
+  try { src = await fotoLeve(f); } catch (e) { return toast(erroTxt(e)); }
+  folha(`<h3>Nova foto</h3>
+    <img src="${src}" alt="Prévia" style="width:100%;max-height:46vh;object-fit:contain;border-radius:14px;background:var(--soft)">
+    <label class="field" style="margin-top:14px"><span>Legenda (opcional)</span><input type="text" id="ml" maxlength="120" placeholder="Treino de hoje na praia"></label>
+    <label class="toggle"><input type="checkbox" id="mok"> Quem aparece na foto concordou em estar no mural.</label>
+    <p class="msg" id="mm"></p>
+    <div class="row"><button class="btn out" id="mc" style="flex:1">Cancelar</button><button class="btn" id="mp" style="flex:1">Publicar</button></div>`, (d, fechar) => {
+    d.querySelector('#mc').onclick = fechar;
+    d.querySelector('#mp').onclick = async () => {
+      if (!d.querySelector('#mok').checked) { d.querySelector('#mm').textContent = 'Confirme que quem aparece na foto concordou.'; return; }
+      const bt = d.querySelector('#mp'); bt.disabled = true; bt.textContent = 'Enviando…';
+      try {
+        const r = await api('postar', tokenAtual(), { base64: src.split(',')[1], legenda: d.querySelector('#ml').value });
+        FOTOS[r.id] = src; fechar();
+        toast(r.pontua ? 'Foto publicada. Vale pontos se você treinou hoje.' : 'Foto publicada');
+        telaMural($('#main'));
+      } catch (e) { bt.disabled = false; bt.textContent = 'Publicar'; d.querySelector('#mm').textContent = erroTxt(e); }
+    };
+  });
+}
+
 /* ---------- PONTUAÇÃO E RANKING ---------- */
 const SEXO_NOME = { F: 'feminino', M: 'masculino' };
 function pts(n) { return Number(n || 0).toLocaleString('pt-BR'); }
@@ -729,18 +886,20 @@ function regrasHTML(P) {
     <li><span>Avaliação de força feita</span><b>${P.AVALIACAO} pts</b></li>
     <li><span>Bioimpedância feita</span><b>${P.BIO} pts</b></li>
     <li><span>Recorde pessoal em um exercício base</span><b>${P.RECORDE_POR_PCT} pts por 1%, até ${P.RECORDE_MAX}</b></li>
+    ${P.POST ? `<li><span>Foto no mural em dia de treino (1 por dia)</span><b>${P.POST} pts</b></li>` : ''}
   </ul>
   <p class="sub" style="margin:10px 0 0;font-size:13px">Recorde = carga para 4 a 6 repetições acima do seu melhor resultado anterior. Cada pessoa compete com a própria evolução. Os valores da bioimpedância nunca entram na conta.</p>
   <p class="sub" style="margin:10px 0 0;font-size:13px"><b>Três prêmios:</b> o ranking do ano (prêmio principal), o top 3 de cada trimestre e, todo mês, um sorteio entre quem fizer ${P.META_MES} treinos ou mais. Feminino e masculino têm rankings separados.</p>`;
 }
 function extratoHTML(e, P) {
-  e = e || { total: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0 };
+  e = e || { total: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, pPost: 0, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, posts: 0 };
   return `<ul class="rg">
       <li><span>${e.treinos} treinos</span><b>${pts(e.pTreinos)}</b></li>
       <li><span>${e.mesesMeta} ${e.mesesMeta === 1 ? 'mês' : 'meses'} com ${P.META_MES}+ treinos</span><b>${pts(e.pConst)}</b></li>
       <li><span>${e.avaliacoes} ${e.avaliacoes === 1 ? 'avaliação' : 'avaliações'} de força</span><b>${pts(e.pAval)}</b></li>
       <li><span>${e.recordes} ${e.recordes === 1 ? 'recorde pessoal' : 'recordes pessoais'}</span><b>${pts(e.pRec)}</b></li>
       <li><span>${e.bios} ${e.bios === 1 ? 'bioimpedância' : 'bioimpedâncias'}</span><b>${pts(e.pBio)}</b></li>
+      ${P.POST ? `<li><span>${e.posts || 0} ${(e.posts || 0) === 1 ? 'dia' : 'dias'} com foto no mural</span><b>${pts(e.pPost)}</b></li>` : ''}
       <li><span><b>Total</b></span><b>${pts(e.total)}</b></li>
     </ul>`;
 }
@@ -912,9 +1071,9 @@ function sexoPts(s) { s = String(s || '').trim(); return /^f/i.test(s) ? 'F' : /
 function nomeCurtoPts(n) { const p = String(n).trim().split(/\s+/); return p[0] + (p.length > 1 ? ' ' + p[p.length - 1][0] + '.' : ''); }
 
 // Pontos de cada aluno entre ini e fim (datas 'AAAA-MM-DD'). Bioimpedância conta só a participação.
-function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P) {
+function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P, posts) {
   const R = {}, dentro = d => d >= ini && d <= fim;
-  alunos.forEach(a => R[a.id] = { id: a.id, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, total: 0 });
+  alunos.forEach(a => R[a.id] = { id: a.id, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, posts: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, pPost: 0, total: 0 });
   const dias = {};
   chamadas.forEach(c => { if (!dentro(c.data)) return; c.ids.forEach(i => { if (R[i]) (dias[i] = dias[i] || {})[c.data] = 1; }); });
   Object.keys(dias).forEach(i => {
@@ -941,16 +1100,20 @@ function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P) {
     });
   });
   bios.forEach(b => { if (R[b.aluno] && dentro(b.data)) R[b.aluno].bios++; });
+  const fotoDia = {};                       // 1 foto por dia, só em dia com presença
+  (posts || []).forEach(f => { if (R[f.aluno] && dentro(f.data) && dias[f.aluno] && dias[f.aluno][f.data]) fotoDia[f.aluno + '|' + f.data] = 1; });
+  Object.keys(fotoDia).forEach(k => R[k.split('|')[0]].posts++);
   Object.keys(R).forEach(i => {
     const r = R[i];
     r.pTreinos = r.treinos * P.TREINO; r.pConst = r.mesesMeta * P.BONUS_MES; r.pAval = r.avaliacoes * P.AVALIACAO; r.pBio = r.bios * P.BIO;
-    r.total = r.pTreinos + r.pConst + r.pAval + r.pBio + r.pRec;
+    r.pPost = r.posts * (P.POST || 0);
+    r.total = r.pTreinos + r.pConst + r.pAval + r.pBio + r.pRec + r.pPost;
   });
   return R;
 }
 // Lista com posição separada por sexo (empate divide a posição). dados = { alunos (ativos), turmas, chamadas, avaliacoes, bios }
 function rankear(dados, per, P) {
-  const R = pontuar(dados.alunos, dados.chamadas, dados.avaliacoes, dados.bios, per.ini, per.fim, P);
+  const R = pontuar(dados.alunos, dados.chamadas, dados.avaliacoes, dados.bios, per.ini, per.fim, P, dados.posts);
   const ts = {}; dados.turmas.forEach(t => ts[t.id] = t.nome);
   const lista = dados.alunos.map(a => Object.assign(R[a.id], { nome: a.nome, sexo: sexoPts(a.sexo), nivel: a.nivel || '', turma: ts[a.turma] || '' }));
   ['F', 'M'].forEach(sx => {
@@ -989,7 +1152,7 @@ function visaoAluno(a, dados, hoje, P) {
 
 const Demo = (() => {
   const h = hojeISO();
-  let db = JSON.parse(localStorage.getItem('orla_demo5') || 'null');
+  let db = JSON.parse(localStorage.getItem('orla_demo6') || 'null');
   if (!db) {
     const turmas = [
       { id: 'T1', nome: 'Manhã 6h', prof: 'Douglas', dias: 'seg,ter,qua,qui,sex', horario: '06:00', ativa: true },
@@ -1017,11 +1180,15 @@ const Demo = (() => {
         bios.push({ id: 'B' + i + k, aluno: a.id, data: d, arquivo: false, peso: +(66 + i - k * .8).toFixed(1), gordura: +(27 - k * 1.1 - (i % 3) * .5).toFixed(1), massaGorda: +(18 - k * .9).toFixed(1), massaMuscular: +(46 + k * .6).toFixed(1), musculoEsq: +(28 + k * .4).toFixed(1), agua: +(53 + k * .5).toFixed(1), visceral: 7 - (k > 1 ? 1 : 0), tmb: 1450 + k * 12 });
       });
     });
-    db = { avaliacoes, bios, turmas, alunos, chamadas, equipe: [{ nome: 'Pedro', pin: '0000', direcao: true, ativo: true }, { nome: 'Nicolas', pin: '0000', direcao: true, ativo: true }, { nome: 'Douglas', pin: '0000', direcao: false, ativo: true }, { nome: 'Estagiário', pin: '0000', direcao: false, ativo: true }] };
+    const legs = ['Treino de hoje na praia', 'Bloco B pago', '', 'Nascer do sol em Camburi', 'Primeira vez no hip thrust com 60', '', 'Turma das 6h firme', 'Café pós-treino'];
+    const posts = legs.map((l, i) => { const a = alunos[(i * 5) % alunos.length]; const c = chamadas.filter(x => x.ids.includes(a.id)).map(x => x.data)[i] || somaDias(h, -i); return { id: 'MD' + i, data: c, hora: (6 + i % 3) + ':4' + i + ':00', autor: i === 2 ? 'P:Douglas' : 'A:' + a.id, legenda: l, curtidas: alunos.slice(0, (i * 3) % 7).map(x => 'A:' + x.id) }; });
+    db = { posts, avaliacoes, bios, turmas, alunos, chamadas, equipe: [{ nome: 'Pedro', pin: '0000', direcao: true, ativo: true }, { nome: 'Nicolas', pin: '0000', direcao: true, ativo: true }, { nome: 'Douglas', pin: '0000', direcao: false, ativo: true }, { nome: 'Estagiário', pin: '0000', direcao: false, ativo: true }] };
   }
-  const REGRAS_DEMO = { TREINO: 10, META_MES: 8, BONUS_MES: 30, AVALIACAO: 20, BIO: 10, RECORDE_POR_PCT: 2, RECORDE_MAX: 20 };
-  const dadosDemo = () => ({ alunos: db.alunos.filter(a => a.ativo), turmas: db.turmas, chamadas: db.chamadas, avaliacoes: db.avaliacoes, bios: db.bios });
-  const grava = () => localStorage.setItem('orla_demo5', JSON.stringify(db));
+  const REGRAS_DEMO = { TREINO: 10, META_MES: 8, BONUS_MES: 30, AVALIACAO: 20, BIO: 10, RECORDE_POR_PCT: 2, RECORDE_MAX: 20, POST: 5 };
+  const dadosDemo = () => ({ alunos: db.alunos.filter(a => a.ativo), turmas: db.turmas, chamadas: db.chamadas, avaliacoes: db.avaliacoes, bios: db.bios, posts: (db.posts || []).filter(x => !x.oculto && x.autor.startsWith('A:')).map(x => ({ aluno: x.autor.slice(2), data: x.data })) });
+  const FOTOS_DEMO = {};
+  const quem = tk => { if (String(tk).startsWith('AL:')) { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); return { chave: 'A:' + a.id, equipe: false }; } const p = eu(tk); return { chave: 'P:' + p.nome, equipe: true }; };
+  const grava = () => { try { localStorage.setItem('orla_demo6', JSON.stringify(db)); } catch (e) { } };
   const eu = tk => { const p = db.equipe.find(x => x.nome === tk); if (!p) throw new Error('SESSAO'); return p; };
   const vis = p => p.direcao ? db.turmas : db.turmas.filter(t => t.prof === p.nome);
   const F = {
@@ -1042,6 +1209,19 @@ const Demo = (() => {
       eu(tk); const d = dadosDemo(), per = periodoPts(cod, h), mes = h.slice(0, 7), ant = mesAnteriorPts(mes);
       return { per, regras: REGRAS_DEMO, lista: rankear(d, per, REGRAS_DEMO), sorteio: { atual: { mes, lista: sorteioMes(d, mes, REGRAS_DEMO) }, anterior: { mes: ant, lista: sorteioMes(d, ant, REGRAS_DEMO) } } };
     },
+    mural(tk, antes) {
+      const q = quem(tk); let L = (db.posts || []).filter(x => !x.oculto).sort((a, b) => (b.data + b.hora) < (a.data + a.hora) ? -1 : 1);
+      if (antes) { const i = L.findIndex(x => x.id === antes); if (i >= 0) L = L.slice(i + 1); }
+      const nomeDe = k => k.startsWith('P:') ? k.slice(2) : nomeCurtoPts((db.alunos.find(a => 'A:' + a.id === k) || { nome: 'Aluno' }).nome);
+      return { eu: q.chave, equipe: q.equipe, fim: L.length <= 12, posts: L.slice(0, 12).map(x => ({ id: x.id, data: x.data, hora: x.hora, autor: nomeDe(x.autor), equipe: x.autor.startsWith('P:'), meu: x.autor === q.chave, legenda: x.legenda, curtidas: x.curtidas.length, curti: x.curtidas.includes(q.chave) })) };
+    },
+    fotoMural(tk, id) { quem(tk); if (FOTOS_DEMO[id]) return FOTOS_DEMO[id]; const c = document.createElement('canvas'); c.width = 900; c.height = 700; const g = c.getContext('2d'); const n = [...id].reduce((s, ch) => s + ch.charCodeAt(0), 0);
+      g.fillStyle = ['#f3f3f1', '#e8e8e4', '#dcdcd6'][n % 3]; g.fillRect(0, 0, 900, 700); g.fillStyle = '#111'; g.beginPath(); g.arc(250 + n % 300, 330, 150, 0, 7); g.fill();
+      g.fillStyle = '#f2c300'; g.beginPath(); g.moveTo(560, 120); g.lineTo(820, 120); g.arc(560, 120, 260, 0, Math.PI / 2); g.closePath(); g.fill(); g.fillStyle = '#9a9a9a'; g.fillRect(0, 560, 900, 140);
+      g.fillStyle = '#111'; g.font = '600 28px sans-serif'; g.fillText('foto ilustrativa', 30, 640); return c.toDataURL('image/jpeg', .8); },
+    postar(tk, f) { const q = quem(tk); const id = 'MD' + Date.now(); (db.posts = db.posts || []).push({ id, data: h, hora: new Date().toTimeString().slice(0, 8), autor: q.chave, legenda: String(f.legenda || '').slice(0, 120), curtidas: [] }); FOTOS_DEMO[id] = 'data:image/jpeg;base64,' + f.base64; grava(); return { id, pontua: !q.equipe }; },
+    curtir(tk, id) { const q = quem(tk), x = db.posts.find(p => p.id === id); const k = x.curtidas.indexOf(q.chave); if (k >= 0) x.curtidas.splice(k, 1); else x.curtidas.push(q.chave); grava(); return { curtidas: x.curtidas.length, curti: k < 0 }; },
+    moderarPost(tk, id) { const q = quem(tk), x = db.posts.find(p => p.id === id); if (x.autor !== q.chave && !q.equipe) throw new Error('Sem permissão.'); x.oculto = true; grava(); return true; },
     verArquivo() { return null; },
     relatorio(tk, ini, fim) {
       const p = eu(tk), ids = vis(p).map(t => t.id), pd = {}, dt = {};
