@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Chamada Orla</title>
-<meta name="claude:search" content="App de chamada para professores de um clube de treino na praia. O professor entra com nome e PIN, marca quem veio em cada turma, manda mensagem pronta no WhatsApp para quem faltou e vê o relatório semanal de faltas e treinos por aluno. Também tem a área do aluno, com gráficos da evolução de força nos exercícios base e da bioimpedância. Visual preto, branco e cinza com formas geométricas e amarelo pontual. Modo demonstração com nomes fictícios.">
+<meta name="claude:search" content="App de chamada para professores de um clube de treino na praia. O professor entra com nome e PIN, marca quem veio em cada turma, manda mensagem pronta no WhatsApp para quem faltou e vê o relatório semanal de faltas e treinos por aluno. Também tem a área do aluno, com gráficos da evolução de força nos exercícios base e da bioimpedância. Tem treinos de viagem por foco e local, com figuras animadas de execução, e botão de WhatsApp do clube. Visual preto, branco e cinza com formas geométricas e amarelo pontual. Modo demonstração com nomes fictícios.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone-192.png">
 <link rel="apple-touch-icon" href="icone-192.png">
@@ -177,6 +177,59 @@ nav button:nth-child(6) i{border-radius:0 50% 50% 0}
 .rn{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
 .rn .nm{font-size:15px}
 .rn .num{min-width:0}
+/* === VIAGEM CSS === */
+/* viagem */
+.vaviso{display:flex;gap:8px;align-items:center;font-size:13px;color:#333;background:var(--soft);border-radius:999px;padding:6px 12px;margin:0 0 4px;width:fit-content}
+.vaviso i{width:10px;height:10px;background:var(--y);border-radius:50%;flex:none}
+.vgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.vgrid.v3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.vcard{border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:11px 12px;text-align:left;cursor:pointer;min-height:66px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.vcard b{font-size:16px;font-weight:600}
+.vcard span{font-size:12.5px;color:var(--g);line-height:1.25}
+.vcard[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.vcard[aria-pressed=true] span{color:#cfcfcf}
+.seg.v3s{grid-template-columns:repeat(3,minmax(0,1fr));border-radius:14px}
+.seg.v3s button{border-radius:10px;font-size:14px}
+.vop{display:flex;align-items:center;gap:12px;width:100%;background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:10px 12px;margin:0 0 8px;cursor:pointer;text-align:left}
+.vop .nm{font-size:13px;color:var(--g)}
+.vop .nm b{display:block;font-size:18px;color:var(--ink);font-weight:700;margin:1px 0}
+.vop .nm small{margin:0}
+.vfig{width:72px;height:60px;flex:none;background:var(--soft);border-radius:10px;display:block}
+.vfig svg,.vbig svg{width:100%;height:100%;display:block}
+.vgo{width:9px;height:9px;border-right:2px solid var(--ink);border-top:2px solid var(--ink);transform:rotate(45deg);flex:none;margin-right:6px}
+.vlist{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.vx{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 2px;cursor:pointer;text-align:left;font-size:16px}
+.vx .nm{font-size:16px}
+.vg{font-weight:700;font-size:13px;min-width:22px}
+.vfmt{font-size:14px;color:#333;margin:-4px 0 10px}
+.vi{width:12px;height:12px;display:inline-block;background:var(--ink);flex:none}
+.vi.c{border-radius:50%}
+.vi.q{border-radius:0 0 0 100%}
+.vi.y{background:var(--y);border-radius:50%}
+.vi.h{border-radius:12px 12px 0 0;height:7px}
+h2 .vtm{margin-left:auto;font-size:13px;font-weight:500;color:var(--g)}
+.vmet{background:var(--soft);border-radius:16px;padding:2px 14px 4px;margin-top:24px}
+.vmet h2{margin-top:14px}
+.vmet .vlist,.vmet .vx{border-color:#e2e2df}
+.vmet .vx:last-child{border-bottom:0}
+.vmet .vfig{background:#fff}
+.vbig{height:230px;background:var(--soft);border-radius:16px}
+.vdose{font-weight:700;font-size:18px;margin:14px 0 4px}
+.vcomo{padding-left:20px;margin:8px 0}
+.vcomo li{margin:0 0 6px}
+.vcui{font-size:14px;background:var(--soft);border-radius:12px;padding:10px 12px}
+.vvid{margin-top:12px;border:1.5px dashed #cfcfcf;border-radius:14px;min-height:60px;display:flex;align-items:center;justify-content:center;gap:10px;color:var(--g);font-size:14px}
+.vvid i{width:0;height:0;border-left:11px solid var(--g2);border-top:7px solid transparent;border-bottom:7px solid transparent}
+.vvid.on{border:0;aspect-ratio:16/9;display:block}
+.vvid iframe,.vvid video{width:100%;height:100%;border:0;border-radius:14px;display:block}
+.vback{margin-top:18px;font-size:14px}
+.vdica{font-size:13px;color:var(--g);margin:6px 0 0}
+.vfale{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:26px;padding:14px 0;border-top:1px solid var(--line)}
+.vfale span{font-size:15px;font-weight:500}
+.hdr-r{display:flex;align-items:center;gap:12px}
+.hdr-r .wa{min-height:34px;font-size:13px;padding:0 11px}
+@media (max-width:360px){.hdr-r .wa{font-size:0;gap:0;padding:0 9px}.hdr-r .wa svg{width:18px;height:18px}}
+/* === fim VIAGEM CSS === */
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -652,6 +705,460 @@ function desenharFigs(raiz) {
   });
 }
 
+/* === VIAGEM === */
+/* --- Figuras de execução: boneco de perfil (olhando para a direita), animado entre 2 posições.
+   Ângulos em graus: 0 = para baixo, 90 = para a frente, 180 = para cima, -90 = para trás.
+   Pose: { p:[x,y] quadril (ou anc:['F1',x,y] para prender uma junta), t: tronco, cv: curva da coluna, hd: inclinação da cabeça,
+           l1/l2: perna perto/longe [coxa, canela] ou {alvo:[x,y], dob:1|-1}, a1/a2: braço [braço, antebraço] ou {alvo, dob}, pe1/pe2: ângulo do pé } */
+const VF = { L: { t: 26, n: 9, c: 19, s: 19, b: 14, a: 13, pe: 6 }, CHAO: 92 };
+function vfP(o, ang, len) { const r = ang * Math.PI / 180; return [o[0] + Math.sin(r) * len, o[1] + Math.cos(r) * len]; }
+function vfAng(v) { return Math.atan2(v[0], v[1]) * 180 / Math.PI; }
+function vfIK(R, T, a, b, dob) {
+  const v = [T[0] - R[0], T[1] - R[1]], d = Math.min(Math.hypot(v[0], v[1]), a + b - .01), base = vfAng(v);
+  const al = Math.acos(Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d)))) * 180 / Math.PI;
+  const s1 = base + al * dob, J = vfP(R, s1, a), E = vfP(J, vfAng([T[0] - J[0], T[1] - J[1]]), b);
+  return [J, E];
+}
+function vfJuntas(q) {
+  const L = VF.L, J = {};
+  J.P = [0, 0]; J.N = vfP(J.P, q.t, L.t); J.H = vfP(J.N, q.t + (q.hd || 0), L.n);
+  const membro = (raiz, m, a, b, k1, k2) => { if (!m || m.alvo) return; J[k1] = vfP(J[raiz], m[0], a); J[k2] = vfP(J[k1], m[1], b); };
+  const a1 = q.a1 || [0, 0], l2 = q.l2 || q.l1, a2 = q.a2 || a1;
+  membro('P', q.l1, L.c, L.s, 'K1', 'F1'); membro('P', l2, L.c, L.s, 'K2', 'F2');
+  membro('N', a1, L.b, L.a, 'E1', 'W1'); membro('N', a2, L.b, L.a, 'E2', 'W2');
+  let dx, dy;
+  if (q.p) { dx = q.p[0]; dy = q.p[1]; } else { const [k, x, y] = q.anc || ['F1', 60, VF.CHAO]; dx = x - J[k][0]; dy = y - J[k][1]; }
+  Object.keys(J).forEach(k => { J[k] = [J[k][0] + dx, J[k][1] + dy]; });
+  const ik = (raiz, m, a, b, k1, k2, dobPad) => { if (m && m.alvo) { const r = vfIK(J[raiz], m.alvo, a, b, m.dob || dobPad); J[k1] = r[0]; J[k2] = r[1]; } };
+  ik('P', q.l1, L.c, L.s, 'K1', 'F1', 1); ik('P', l2, L.c, L.s, 'K2', 'F2', 1);
+  ik('N', a1, L.b, L.a, 'E1', 'W1', -1); ik('N', a2, L.b, L.a, 'E2', 'W2', -1);
+  J.T1 = vfP(J.F1, q.pe1 == null ? 90 : q.pe1, L.pe); J.T2 = vfP(J.F2, q.pe2 == null ? (q.pe1 == null ? 90 : q.pe1) : q.pe2, L.pe);
+  const m = [(J.P[0] + J.N[0]) / 2, (J.P[1] + J.N[1]) / 2], n = [Math.cos(q.t * Math.PI / 180), -Math.sin(q.t * Math.PI / 180)];
+  J.C = [m[0] + n[0] * (q.cv || 0), m[1] + n[1] * (q.cv || 0)];
+  return J;
+}
+function vfMistura(A, B, f) {
+  const o = {};
+  Object.keys(A).forEach(k => {
+    const a = A[k], b = B[k];
+    if (typeof a === 'number') o[k] = a + ((b == null ? a : b) - a) * f;
+    else if (Array.isArray(a)) o[k] = a.map((v, i) => typeof v === 'number' && b && typeof b[i] === 'number' ? v + (b[i] - v) * f : v);
+    else if (a && a.alvo) o[k] = { alvo: a.alvo.map((v, i) => v + ((b && b.alvo ? b.alvo[i] : v) - v) * f), dob: a.dob };
+    else o[k] = a;
+  });
+  return o;
+}
+const VF_NS = 'http://www.w3.org/2000/svg';
+function vfEl(svg, tag, at) { const e = document.createElementNS(VF_NS, tag); Object.keys(at).forEach(k => e.setAttribute(k, at[k])); svg.appendChild(e); return e; }
+function vfMontar(box, ex) {
+  const svg = document.createElementNS(VF_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 120 100'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Figura: ' + ex.nome);
+  box.innerHTML = ''; box.appendChild(svg);
+  vfEl(svg, 'line', { x1: 4, x2: 116, y1: VF.CHAO + 2.5, y2: VF.CHAO + 2.5, stroke: '#d6d6d6', 'stroke-width': 1.5 });
+  (ex.cena || []).forEach(c => {
+    if (c.t === 'banco') { vfEl(svg, 'rect', { x: c.x, y: c.y, width: c.w, height: 4, fill: '#9a9a9a', rx: 1 }); vfEl(svg, 'line', { x1: c.x + 3, x2: c.x + 3, y1: c.y + 4, y2: VF.CHAO + 2.5, stroke: '#9a9a9a', 'stroke-width': 2 }); vfEl(svg, 'line', { x1: c.x + c.w - 3, x2: c.x + c.w - 3, y1: c.y + 4, y2: VF.CHAO + 2.5, stroke: '#9a9a9a', 'stroke-width': 2 }); }
+    if (c.t === 'caixa') vfEl(svg, 'rect', { x: c.x, y: c.y, width: c.w, height: VF.CHAO + 2.5 - c.y, fill: '#e2e2e2', stroke: '#9a9a9a', 'stroke-width': 1.2 });
+    if (c.t === 'barra') { vfEl(svg, 'line', { x1: c.x1, x2: c.x2, y1: c.y, y2: c.y, stroke: '#111', 'stroke-width': 2.5, 'stroke-linecap': 'round' }); if (c.postes !== false) [c.x1, c.x2].forEach(x => vfEl(svg, 'line', { x1: x, x2: x, y1: c.y, y2: VF.CHAO + 2.5, stroke: '#9a9a9a', 'stroke-width': 1.5 })); }
+    if (c.t === 'parede') vfEl(svg, 'rect', { x: c.x, y: 6, width: 5, height: VF.CHAO - 3.5, fill: '#e2e2e2' });
+    if (c.t === 'polia') { vfEl(svg, 'rect', { x: c.x, y: 6, width: 4, height: VF.CHAO - 3.5, fill: '#e2e2e2' }); }
+  });
+  const cinza = '#a8a8a8', preto = '#111', sw = 4.6;
+  const seg = (cor, w = sw) => vfEl(svg, 'line', { stroke: cor, 'stroke-width': w, 'stroke-linecap': 'round' });
+  const els = {
+    cabo: ex.cabo ? vfEl(svg, 'line', { stroke: '#6e6e6e', 'stroke-width': 1, 'stroke-dasharray': '2 1.5' }) : null,
+    l2: [seg(cinza), seg(cinza), seg(cinza, 3.2)], a2: [seg(cinza), seg(cinza)],
+    tr: vfEl(svg, 'path', { stroke: preto, 'stroke-width': sw + .8, fill: 'none', 'stroke-linecap': 'round' }),
+    l1: [seg(preto), seg(preto), seg(preto, 3.2)], hd: vfEl(svg, 'circle', { r: 5.6, fill: preto }),
+    a1: [seg(preto), seg(preto)], eq: []
+  };
+  (ex.eq ? [].concat(ex.eq) : []).forEach(e => {
+    const r = { halter: 3.6, anilha: 7.5, kb: 4.6, bola: 6.4, bastao: 2.4, mochila: 0 }[e.t];
+    els.eq.push({ e, el: e.t === 'mochila' ? vfEl(svg, 'rect', { width: 9, height: 11, rx: 2, fill: '#f2c300', stroke: preto, 'stroke-width': 1.3 }) : vfEl(svg, 'circle', { r, fill: '#f2c300', stroke: preto, 'stroke-width': 1.3 }) });
+  });
+  return els;
+}
+function vfDesenhar(els, ex, J) {
+  const ln = (el, a, b) => { el.setAttribute('x1', a[0].toFixed(1)); el.setAttribute('y1', a[1].toFixed(1)); el.setAttribute('x2', b[0].toFixed(1)); el.setAttribute('y2', b[1].toFixed(1)); };
+  ln(els.l2[0], J.P, J.K2); ln(els.l2[1], J.K2, J.F2); ln(els.l2[2], J.F2, J.T2);
+  ln(els.a2[0], J.N, J.E2); ln(els.a2[1], J.E2, J.W2);
+  ln(els.l1[0], J.P, J.K1); ln(els.l1[1], J.K1, J.F1); ln(els.l1[2], J.F1, J.T1);
+  ln(els.a1[0], J.N, J.E1); ln(els.a1[1], J.E1, J.W1);
+  els.tr.setAttribute('d', `M${J.P[0].toFixed(1)} ${J.P[1].toFixed(1)}Q${J.C[0].toFixed(1)} ${J.C[1].toFixed(1)} ${J.N[0].toFixed(1)} ${J.N[1].toFixed(1)}`);
+  els.hd.setAttribute('cx', J.H[0].toFixed(1)); els.hd.setAttribute('cy', J.H[1].toFixed(1));
+  if (els.cabo) ln(els.cabo, ex.cabo, J.W1);
+  els.eq.forEach(({ e, el }) => {
+    const j = J[e.j || 'W1'], o = e.d || [0, 0], x = j[0] + o[0], y = j[1] + o[1];
+    if (e.t === 'mochila') { el.setAttribute('x', (x - 4.5).toFixed(1)); el.setAttribute('y', (y - 5.5).toFixed(1)); }
+    else { el.setAttribute('cx', x.toFixed(1)); el.setAttribute('cy', y.toFixed(1)); }
+  });
+}
+// Anima todas as figuras presentes na tela com um único laço; sem animação para quem pediu menos movimento.
+const VFA = { lista: [], rodando: false, calmo: matchMedia('(prefers-reduced-motion: reduce)').matches };
+function vfFigura(box, ex, fase = 0) {
+  const els = vfMontar(box, ex), poses = ex.poses, item = { box, ex, els, fase };
+  vfDesenhar(els, ex, vfJuntas(poses[VFA.calmo && poses[1] ? 1 : 0]));
+  if (poses.length > 1 && !VFA.calmo) { VFA.lista.push(item); if (!VFA.rodando) { VFA.rodando = true; requestAnimationFrame(vfLaco); } }
+}
+function vfLaco(ts) {
+  VFA.lista = VFA.lista.filter(it => it.box.isConnected);
+  if (!VFA.lista.length) { VFA.rodando = false; return; }
+  VFA.lista.forEach(it => {
+    const T = (it.ex.seg || 2.8) * 1000, x = ((ts / T) + it.fase) % 1;
+    const f = x < .1 ? 0 : x < .45 ? (1 - Math.cos(Math.PI * (x - .1) / .35)) / 2 : x < .55 ? 1 : x < .9 ? (1 + Math.cos(Math.PI * (x - .55) / .35)) / 2 : 0;
+    vfDesenhar(it.els, it.ex, vfJuntas(vfMistura(it.ex.poses[0], it.ex.poses[1], f)));
+  });
+  requestAnimationFrame(vfLaco);
+}
+
+/* --- Biblioteca de exercícios do "Vou viajar". Para pôr o vídeo do Orla: preencha video (link do YouTube/Drive ou arquivo .mp4).
+   link = alternativa externa opcional. como = passo a passo curto; cuidado = ponto de atenção. --- */
+const VX_EM_PE = { t: 180, l1: [0, 0], a1: [0, 0] };
+const VX = {
+  /* mobilidade */
+  gatocamelo: { nome: 'Gato-camelo', como: ['Quatro apoios: mãos abaixo dos ombros, joelhos abaixo do quadril.', 'Arredonde a coluna levando o queixo ao peito.', 'Depois estenda a coluna olhando levemente à frente. Movimento lento, com a respiração.'], cuidado: 'Amplitude confortável, sem forçar a lombar.',
+    poses: [{ p: [42, 71], t: 100, cv: 6, hd: -45, l1: [0, -90], pe1: -90, a1: [2, 2] }, { p: [42, 71], t: 100, cv: -5, hd: 35, l1: [0, -90], pe1: -90, a1: [2, 2] }], seg: 4 },
+  avancorot: { nome: 'Avanço com rotação torácica', como: ['Passo longo à frente, joelho de trás perto do chão.', 'Mãos no chão por dentro do pé da frente.', 'Gire o tronco e leve o braço do lado da perna da frente para o alto. Volte e repita.'], cuidado: 'O giro vem da parte alta das costas; o quadril fica estável.',
+    poses: [{ anc: ['F1', 76, 92], t: 115, l1: [80, -5], l2: [-12, -88], pe2: -90, a1: [5, 5], a2: [5, 5] }, { anc: ['F1', 76, 92], t: 125, hd: 15, l1: [80, -5], l2: [-12, -88], pe2: -90, a1: [175, 175], a2: [5, 5] }], seg: 3.6 },
+  agachprofundo: { nome: 'Agachamento profundo com alcance', como: ['Pés na largura do quadril ou um pouco mais.', 'Desça até onde conseguir com o calcanhar no chão e o peito aberto.', 'Lá embaixo, leve os braços acima da cabeça e volte.'], cuidado: 'Se o calcanhar sair do chão, desça menos ou apoie as mãos em algo.',
+    poses: [{ anc: ['F1', 64, 92], t: 150, l1: [100, -30], a1: [75, 100] }, { anc: ['F1', 64, 92], t: 165, l1: [100, -30], a1: [172, 175] }], seg: 3.6 },
+  ombrotoalha: { nome: 'Passagem de ombro com toalha ou bastão', como: ['Segure a toalha esticada com as mãos bem afastadas.', 'Com os braços estendidos, leve-a da frente do quadril até acima da cabeça e, se possível, para trás.', 'Volte devagar.'], cuidado: 'Afaste mais as mãos se o ombro travar. Sem dor.',
+    eq: [{ t: 'bastao' }], poses: [{ ...VX_EM_PE, a1: [30, 30] }, { ...VX_EM_PE, a1: [200, 200] }], seg: 3.4 },
+  pendulo: { nome: 'Pêndulo de perna', como: ['Em pé, apoie a mão numa parede ou poste.', 'Balance a perna de livre à frente e atrás, aumentando a amplitude aos poucos.', 'Troque de perna.'], cuidado: 'Tronco alto; quem se move é o quadril.',
+    cena: [{ t: 'parede', x: 90 }], poses: [{ anc: ['F2', 60, 92], t: 180, l2: [0, 0], l1: [55, 15], a1: { alvo: [90, 56] } }, { anc: ['F2', 60, 92], t: 180, l2: [0, 0], l1: [-35, -40], a1: { alvo: [90, 56] } }], seg: 1.8 },
+  /* ativação */
+  ponte: { nome: 'Ponte de glúteo', como: ['Deitado de barriga para cima, joelhos dobrados, pés apoiados.', 'Empurre o chão com os calcanhares e suba o quadril até alinhar joelho, quadril e ombro.', 'Segure 1 a 2 segundos em cima e desça controlando.'], cuidado: 'Suba com o glúteo, sem arquear a lombar.',
+    poses: [{ anc: ['F1', 80, 92], t: -90, l1: [125, 35], a1: [90, 90] }, { anc: ['F1', 80, 92], t: -60, hd: -30, l1: [100, 0], a1: [90, 90] }] },
+  deadbug: { nome: 'Dead bug', como: ['Deitado, braços apontando para o teto, quadril e joelhos a 90 graus.', 'Estenda um braço para trás e a perna oposta à frente, perto do chão.', 'Volte e troque de lado. Lombar sempre encostada no chão.'], cuidado: 'Se a lombar descolar, faça menor a amplitude.',
+    poses: [{ p: [64, 86], t: -90, l1: [180, 90], l2: [180, 90], a1: [180, 180], a2: [180, 180] }, { p: [64, 86], t: -90, l1: [100, 95], l2: [180, 90], a1: [-100, -100], a2: [180, 180] }], seg: 3.2 },
+  birddog: { nome: 'Perdigueiro (bird dog)', como: ['Quatro apoios, coluna neutra.', 'Estenda um braço à frente e a perna oposta para trás, até a linha do tronco.', 'Segure 2 segundos, volte e troque.'], cuidado: 'Quadril parado, sem girar para o lado.',
+    poses: [{ p: [42, 71], t: 100, l1: [0, -90], l2: [0, -90], pe1: -90, a1: [2, 2], a2: [2, 2] }, { p: [42, 71], t: 100, l1: [0, -90], l2: [-92, -92], pe1: -90, a1: [95, 95], a2: [2, 2] }], seg: 3.4 },
+  prancha: { nome: 'Prancha', como: ['Antebraços no chão, cotovelos abaixo dos ombros.', 'Corpo em linha reta da cabeça aos calcanhares.', 'Contraia abdômen e glúteos e respire normalmente.'], cuidado: 'Quadril nem alto nem caído. Iniciante pode apoiar os joelhos.',
+    poses: [{ anc: ['E1', 66, 89], t: 102, l1: [-78, -78], pe1: 10, a1: [0, 90] }] },
+  ybrucos: { nome: 'Y de bruços', como: ['Deitado de bruços, braços estendidos à frente em Y, polegares para cima.', 'Tire os braços do chão juntando as escápulas para baixo e para trás.', 'Segure 2 segundos e desça.'], cuidado: 'Pescoço longo, olhar para o chão.',
+    poses: [{ p: [52, 88], t: 90, l1: [-90, -90], pe1: 0, a1: [100, 100] }, { p: [52, 88], t: 95, hd: 5, l1: [-90, -90], pe1: 0, a1: [122, 122] }], seg: 2.6 },
+  skipping: { nome: 'Skipping (corrida no lugar)', como: ['Corrida no lugar elevando os joelhos até perto da altura do quadril.', 'Braços acompanham, opostos às pernas.', 'Apoio na ponta dos pés, ritmo constante.'], cuidado: 'Iniciante: marcha rápida, sem impacto.',
+    poses: [{ p: [60, 54], t: 178, l1: [95, 0], l2: [0, 0], a1: [-35, 60], a2: [35, 150] }, { p: [60, 54], t: 178, l1: [0, 0], l2: [95, 0], a1: [35, 150], a2: [-35, 60] }], seg: 1 },
+  /* parte principal: joelho */
+  agachamento: { nome: 'Agachamento goblet', base: 'Agachamento', como: ['Segure o halter ou kettlebell junto ao peito.', 'Pés na largura dos ombros. Desça levando o quadril para trás e para baixo, joelhos na direção dos pés.', 'Suba empurrando o chão, tronco firme.'], cuidado: 'Calcanhar no chão e joelho alinhado com o pé.',
+    eq: [{ t: 'kb', d: [3, 0] }], poses: [{ anc: ['F1', 64, 92], t: 180, l1: [0, 0], a1: [20, 165] }, { anc: ['F1', 64, 92], t: 140, l1: [80, -25], a1: [50, 170] }] },
+  agachlivre: { nome: 'Agachamento livre', base: 'Agachamento', como: ['Pés na largura dos ombros.', 'Desça levando o quadril para trás e os braços à frente para equilibrar.', 'Suba empurrando o chão.'], cuidado: 'Calcanhar no chão e joelho alinhado com o pé.',
+    poses: [{ anc: ['F1', 64, 92], t: 180, l1: [0, 0], a1: [0, 0] }, { anc: ['F1', 64, 92], t: 140, l1: [80, -25], a1: [85, 85] }] },
+  bulgaro: { nome: 'Agachamento búlgaro', base: 'Agachamento', como: ['Peito do pé de trás apoiado num banco, cama ou cadeira.', 'Desça o joelho de trás em direção ao chão, tronco levemente inclinado à frente.', 'Suba empurrando com a perna da frente. Faça todas de um lado e troque.'], cuidado: 'Se faltar equilíbrio, segure numa parede.',
+    cena: [{ t: 'banco', x: 24, y: 76, w: 24 }], poses: [{ anc: ['F1', 80, 92], t: 175, l1: [10, 0], l2: { alvo: [42, 73] }, pe2: -60 }, { anc: ['F1', 80, 92], t: 160, l1: [75, -12], l2: { alvo: [42, 73] }, pe2: -60 }] },
+  afundo: { nome: 'Afundo', base: 'Agachamento', como: ['Base dividida: um pé à frente, outro atrás na ponta.', 'Desça os dois joelhos até o de trás chegar perto do chão.', 'Suba e repita. Depois troque a perna.'], cuidado: 'Joelho da frente alinhado com o pé.',
+    poses: [{ anc: ['F1', 72, 92], t: 180, l1: [22, -6], l2: { alvo: [40, 87] }, pe2: 45 }, { anc: ['F1', 72, 92], t: 178, l1: [78, -8], l2: { alvo: [40, 87] }, pe2: 45 }] },
+  stepup: { nome: 'Subida no banco', base: 'Agachamento', como: ['Pé inteiro apoiado no banco (ou degrau firme).', 'Suba empurrando com a perna de cima, sem tomar impulso com a de baixo.', 'Desça controlando. Faça todas de um lado e troque.'], cuidado: 'Banco firme e estável. Comece baixo.',
+    cena: [{ t: 'caixa', x: 60, y: 74, w: 30 }], poses: [{ p: [52, 54], t: 172, l2: [0, 0], l1: { alvo: [68, 72] }, pe1: 90 }, { p: [68, 34], t: 180, l2: [-15, -40], l1: { alvo: [68, 72] } }], seg: 3 },
+  agachsalto: { nome: 'Agachamento com salto', base: 'Agachamento', como: ['Desça como no agachamento.', 'Suba explodindo e saia do chão.', 'Aterrisse macio, dobrando quadril e joelhos, e já emende a próxima.'], cuidado: 'Iniciante: troque por agachamento rápido sem salto.',
+    poses: [{ anc: ['F1', 64, 92], t: 140, l1: [80, -25], a1: [-30, -20] }, { anc: ['F1', 64, 82], t: 178, l1: [-3, 5], pe1: 30, a1: [170, 172] }], seg: 1.5 },
+  /* parte principal: quadril */
+  terra: { nome: 'Levantamento terra', base: 'Levantamento terra', como: ['Barra (ou halteres) junto às canelas, pés na largura do quadril.', 'Quadril para trás, coluna neutra, braços esticados.', 'Suba empurrando o chão e estendendo o quadril; desça levando o quadril para trás.'], cuidado: 'A carga desce rente ao corpo. Coluna neutra o tempo todo.',
+    eq: [{ t: 'anilha', d: [0, 3] }], poses: [{ anc: ['F1', 62, 92], t: 180, l1: [0, 0], a1: [0, 0] }, { anc: ['F1', 62, 92], t: 125, l1: [70, -20], a1: [-12, -12] }], seg: 3.2 },
+  terrauni: { nome: 'Terra unilateral', base: 'Levantamento terra', como: ['Apoie o peso numa perna, joelho levemente dobrado.', 'Incline o tronco à frente enquanto a outra perna vai para trás, em linha com o tronco.', 'Volte estendendo o quadril. Faça todas de um lado e troque.'], cuidado: 'Quadril alinhado, sem abrir para o lado. Pode tocar uma parede para equilibrar.',
+    poses: [{ anc: ['F1', 60, 92], t: 180, l1: [0, 0], l2: [0, 0], a1: [0, 0] }, { anc: ['F1', 60, 92], t: 96, l1: [8, -2], l2: [-84, -84], pe2: 0, a1: [0, 0] }], seg: 3.2 },
+  hipthrust: { nome: 'Hip thrust', base: 'Hip thrust', como: ['Parte de cima das costas apoiada no banco, pés firmes no chão.', 'Carga (barra ou halter) apoiada no quadril.', 'Suba o quadril até alinhar com joelhos e ombros, queixo recolhido. Desça controlando.'], cuidado: 'Em cima, a canela fica na vertical. Use proteção na barra.',
+    cena: [{ t: 'banco', x: 20, y: 74, w: 24 }], eq: [{ t: 'anilha', j: 'P', d: [0, -9] }],
+    poses: [{ p: [62, 86], t: -121, hd: 40, l1: { alvo: [84, 91] }, a1: { alvo: [60, 79], dob: 1 } }, { p: [65, 73], t: -90, hd: 15, l1: { alvo: [84, 91] }, a1: { alvo: [63, 66], dob: 1 } }], seg: 3 },
+  hipthrustuni: { nome: 'Hip thrust unilateral', base: 'Hip thrust', como: ['Costas apoiadas no banco, sofá ou beirada da cama.', 'Um pé no chão, a outra perna estendida.', 'Suba o quadril com a perna de apoio e desça controlando. Troque de lado.'], cuidado: 'Quadril nivelado, sem cair para o lado da perna livre.',
+    cena: [{ t: 'banco', x: 20, y: 74, w: 24 }], poses: [{ p: [62, 86], t: -121, hd: 40, l1: { alvo: [84, 91] }, l2: [128, 128], a1: [-60, -60] }, { p: [65, 73], t: -90, hd: 15, l1: { alvo: [84, 91] }, l2: [90, 90], a1: [-60, -60] }], seg: 3 },
+  kbswing: { nome: 'Kettlebell swing', base: 'Levantamento terra', como: ['Kettlebell entre as pernas, quadril para trás como no terra.', 'Estenda o quadril com força: o sino sobe até a altura do peito pelo impulso.', 'Deixe descer e já leve o quadril para trás de novo.'], cuidado: 'Quem levanta é o quadril, não os braços. Coluna neutra.',
+    eq: [{ t: 'kb', d: [0, 4] }], poses: [{ anc: ['F1', 60, 92], t: 122, l1: [35, -10], a1: [-15, -15] }, { anc: ['F1', 60, 92], t: 182, l1: [0, 0], a1: [90, 90] }], seg: 1.6 },
+  /* parte principal: empurrada */
+  supino: { nome: 'Supino com halteres', base: 'Supino', como: ['Deitado no banco, pés firmes no chão, escápulas apoiadas.', 'Desça os halteres ao lado do peito, cotovelos a uns 45 graus do tronco.', 'Empurre de volta até estender os braços.'], cuidado: 'Controle a descida; ombros longe das orelhas.',
+    cena: [{ t: 'banco', x: 24, y: 74, w: 46 }], eq: [{ t: 'halter' }], poses: [{ p: [58, 70], t: -90, l1: { alvo: [80, 91] }, a1: [180, 180] }, { p: [58, 70], t: -90, l1: { alvo: [80, 91] }, a1: [62, 180] }] },
+  flexao: { nome: 'Flexão de braço', base: 'Supino', como: ['Mãos um pouco mais abertas que os ombros, corpo em linha reta.', 'Desça o peito em direção ao chão, cotovelos a uns 45 graus.', 'Empurre o chão e volte.'], cuidado: 'Sem deixar o quadril cair. Iniciante: joelhos no chão ou mãos num banco.',
+    poses: [{ p: [55, 74], t: 113, l1: [-67, -67], pe1: 30, a1: { alvo: [79, 91] } }, { p: [58, 85], t: 96, l1: [-84, -84], pe1: 30, a1: { alvo: [79, 91] } }] },
+  flexaoinclinada: { nome: 'Flexão inclinada', base: 'Supino', como: ['Mãos apoiadas num banco, cama ou degrau firme.', 'Corpo em linha reta, desça o peito até perto do apoio.', 'Empurre e volte. Quanto mais alto o apoio, mais fácil.'], cuidado: 'Apoio que não escorregue.',
+    cena: [{ t: 'caixa', x: 70, y: 74, w: 24 }], poses: [{ p: [60.5, 63.5], t: 132, l1: [-48, -48], pe1: 30, a1: { alvo: [82, 73] } }, { p: [66, 72.5], t: 115, l1: [-65, -65], pe1: 30, a1: { alvo: [82, 73] } }] },
+  desenvolvimento: { nome: 'Desenvolvimento com halteres', como: ['Em pé, halteres na altura dos ombros.', 'Empurre para cima até estender os braços, sem arquear a lombar.', 'Desça controlando até os ombros.'], cuidado: 'Abdômen e glúteos firmes. Na falta de halter, use mochila ou garrafas.',
+    eq: [{ t: 'halter' }], poses: [{ anc: ['F1', 60, 92], t: 180, l1: [0, 0], a1: [25, 178] }, { anc: ['F1', 60, 92], t: 180, l1: [0, 0], a1: [178, 178] }] },
+  flexaopike: { nome: 'Flexão pike', como: ['Mãos e pés no chão, quadril alto formando um V invertido.', 'Dobre os cotovelos levando a cabeça em direção ao chão, à frente das mãos.', 'Empurre de volta.'], cuidado: 'Para avançados. Ombro sem dor; desça só até onde controla.',
+    poses: [{ p: [56, 55], t: 62, l1: { alvo: [36, 89] }, pe1: 30, a1: { alvo: [80, 91] } }, { p: [57, 58], t: 42, l1: { alvo: [36, 89] }, pe1: 30, a1: { alvo: [80, 91] } }] },
+  arremessopeito: { nome: 'Arremesso de medicine ball na parede', como: ['De frente para a parede, bola junto ao peito.', 'Arremesse com força estendendo os braços.', 'Pegue no rebote e repita. Pode trocar por bola no chão se não houver parede.'], cuidado: 'Bola de peso leve a moderado; a ideia é velocidade.',
+    cena: [{ t: 'parede', x: 106 }], eq: [{ t: 'bola', d: [4, 0] }], poses: [{ anc: ['F1', 60, 92], t: 176, l1: [5, 0], a1: [40, 150] }, { anc: ['F1', 60, 92], t: 168, l1: [10, 0], a1: [92, 92] }], seg: 1.5 },
+  slam: { nome: 'Arremesso de bola no chão (slam)', como: ['Bola acima da cabeça, braços estendidos.', 'Arremesse a bola contra o chão com força, levando o quadril para trás.', 'Pegue a bola, volte e repita.'], cuidado: 'Use bola própria para slam (que não quica forte).',
+    eq: [{ t: 'bola', d: [2, -2] }], poses: [{ anc: ['F1', 62, 92], t: 182, l1: [0, 0], a1: [186, 186] }, { anc: ['F1', 62, 92], t: 125, l1: [60, -15], a1: [15, 15] }], seg: 1.6 },
+  /* parte principal: puxada */
+  remada: { nome: 'Remada curvada', base: 'Remada curvada', como: ['Tronco inclinado à frente, joelhos levemente dobrados, coluna neutra.', 'Puxe a barra (ou halteres) em direção ao abdômen, levando os cotovelos para trás.', 'Desça controlando.'], cuidado: 'O tronco não sobe para ajudar. Escápulas para trás e para baixo.',
+    eq: [{ t: 'anilha', d: [0, 2] }], poses: [{ anc: ['F1', 60, 92], t: 118, l1: [28, -10], a1: [0, 0] }, { anc: ['F1', 60, 92], t: 118, l1: [28, -10], a1: [-62, 0] }], seg: 2.6 },
+  remadauni: { nome: 'Remada unilateral', base: 'Remada curvada', como: ['Uma mão apoiada num banco (ou cama), tronco inclinado.', 'Com a outra mão, puxe o halter (ou mochila) em direção ao quadril.', 'Desça controlando. Faça todas de um lado e troque.'], cuidado: 'Coluna neutra; o tronco não gira.',
+    cena: [{ t: 'banco', x: 76, y: 72, w: 26 }], eq: [{ t: 'halter' }], poses: [{ anc: ['F1', 48, 92], t: 100, l1: [15, -5], a2: { alvo: [88, 71] }, a1: [0, 0] }, { anc: ['F1', 48, 92], t: 100, l1: [15, -5], a2: { alvo: [88, 71] }, a1: [-70, 0] }], seg: 2.6 },
+  puxada: { nome: 'Puxada na polia alta', como: ['Sentado, coxas presas no apoio, mãos na barra um pouco mais abertas que os ombros.', 'Puxe a barra até a altura do queixo levando os cotovelos para baixo.', 'Volte controlando até estender os braços.'], cuidado: 'Sem jogar o tronco para trás.',
+    cena: [{ t: 'banco', x: 38, y: 74, w: 26 }], cabo: [60, 6], eq: [{ t: 'bastao' }], poses: [{ p: [50, 71], t: 182, l1: [90, 0], a1: [172, 176] }, { p: [50, 71], t: 192, l1: [90, 0], a1: [8, 172] }], seg: 2.6 },
+  barrafixa: { nome: 'Barra fixa', como: ['Pendure-se com as mãos um pouco mais abertas que os ombros.', 'Puxe o corpo até o queixo passar a barra, cotovelos para baixo.', 'Desça controlando até estender os braços.'], cuidado: 'Sem conseguir? Faça só a descida lenta (5 s) ou use elástico.',
+    cena: [{ t: 'barra', x1: 40, x2: 96, y: 6 }], poses: [{ p: [66, 60], t: 180, l1: [20, -70], pe1: 30, a1: { alvo: [66, 6] } }, { p: [66, 42], t: 176, l1: [20, -70], pe1: 30, a1: { alvo: [66, 6] } }], seg: 2.8 },
+  remadaaustraliana: { nome: 'Remada australiana', base: 'Remada curvada', como: ['Embaixo de uma barra baixa, mãos na barra e calcanhares no chão.', 'Corpo em linha reta, puxe o peito até a barra.', 'Desça controlando. Quanto mais em pé, mais fácil.'], cuidado: 'Quadril alinhado com o tronco, sem cair.',
+    cena: [{ t: 'barra', x1: 66, x2: 104, y: 50 }], poses: [{ p: [61, 82], t: 102, l1: [-78, -78], pe1: 150, a1: { alvo: [84, 50] } }, { p: [57, 71], t: 119, l1: [-61, -61], pe1: 150, a1: { alvo: [84, 50] } }] },
+  /* condicionamento */
+  burpee: { nome: 'Burpee', como: ['Agache e apoie as mãos no chão.', 'Leve os pés para trás até a prancha (iniciante: um pé de cada vez).', 'Volte os pés para perto das mãos, suba e faça um pequeno salto (opcional).'], cuidado: 'Iniciante: sem salto e sem flexão.',
+    poses: [{ p: [56, 70], t: 145, l1: { alvo: [60, 88] }, a1: { alvo: [76, 91] } }, { p: [52, 74], t: 113, l1: { alvo: [17, 89] }, pe1: 30, a1: { alvo: [76, 91] } }], seg: 1.6 },
+  escalador: { nome: 'Escalador (mountain climber)', como: ['Prancha alta, mãos abaixo dos ombros.', 'Traga um joelho em direção ao peito e volte, alternando.', 'Ritmo constante, quadril baixo.'], cuidado: 'Iniciante: devagar, mãos num banco.',
+    poses: [{ p: [55, 74], t: 113, l1: [-67, -67], l2: [-67, -67], pe1: 30, a1: { alvo: [79, 91] } }, { p: [55, 74], t: 113, l1: [55, -95], l2: [-67, -67], pe1: 30, a1: { alvo: [79, 91] } }], seg: 1 },
+  corrida: { nome: 'Corrida / tiros', como: ['Tronco levemente inclinado à frente, passada curta e rápida.', 'Braços acompanham, cotovelos perto de 90 graus.', 'Nos tiros: forte, mas com controle, e recuperação caminhando ou trotando.'], cuidado: 'Tênis adequado e piso regular.',
+    poses: [{ p: [60, 54], t: 172, l1: [55, -30], l2: [-30, -95], a1: [-35, 60], a2: [35, 150] }, { p: [60, 54], t: 172, l1: [-30, -95], l2: [55, -30], a1: [35, 150], a2: [-35, 60] }], seg: .8 },
+  remoergo: { nome: 'Remo ergômetro', como: ['Pés presos, comece com joelhos dobrados e braços estendidos.', 'Empurre com as pernas, depois incline o tronco levemente para trás e puxe com os braços.', 'Volte na ordem inversa: braços, tronco, pernas.'], cuidado: 'Pernas primeiro; a coluna fica neutra.',
+    cena: [{ t: 'barra', x1: 22, x2: 96, y: 89, postes: false }], cabo: [98, 74], poses: [{ p: [62, 84], t: 152, l1: { alvo: [88, 82] }, pe1: 150, a1: [95, 95] }, { p: [50, 84], t: 198, l1: { alvo: [88, 82] }, pe1: 150, a1: [-30, 100] }], seg: 2.4 },
+  bike: { nome: 'Bicicleta ergométrica', como: ['Ajuste o banco: joelho quase estendido no ponto mais baixo do pedal.', 'Pedale com o tronco estável e as mãos leves no guidão.', 'Controle a intensidade pela carga e pela cadência.'], cuidado: 'Banco baixo demais sobrecarrega o joelho.',
+    cena: [{ t: 'banco', x: 40, y: 58, w: 14 }], poses: [{ p: [48, 56], t: 148, l1: { alvo: [68, 78] }, l2: { alvo: [58, 90] }, a1: { alvo: [80, 52] } }, { p: [48, 56], t: 148, l1: { alvo: [58, 90] }, l2: { alvo: [68, 78] }, a1: { alvo: [80, 52] } }], seg: 1 },
+  /* volta à calma */
+  alongposterior: { nome: 'Alongamento de posterior de coxa', como: ['Um pé à frente com o calcanhar no chão e a ponta para cima.', 'Leve o quadril para trás inclinando o tronco, coluna longa.', 'Segure 30 segundos respirando e troque.'], cuidado: 'Sensação de alongamento, nunca de dor.',
+    poses: [{ p: [50, 55], t: 150, l2: { alvo: [48, 90] }, l1: [25, 25], pe1: 160, a1: [40, 40] }, { p: [48, 56], t: 118, l2: { alvo: [48, 90] }, l1: [27, 27], pe1: 160, a1: [30, 30] }], seg: 4 },
+  alongquadril: { nome: 'Alongamento de flexor do quadril', como: ['Ajoelhe com uma perna à frente (pé no chão) e o joelho de trás apoiado.', 'Contraia o glúteo da perna de trás e leve o quadril levemente à frente.', 'Braço do lado de trás para cima. Segure 30 segundos e troque.'], cuidado: 'Use uma toalha sob o joelho. Sem arquear a lombar.',
+    poses: [{ p: [56, 68], t: 178, l1: { alvo: [76, 91] }, l2: [0, -90], pe2: -90, a1: [10, 10] }, { p: [59, 69], t: 186, l1: { alvo: [76, 91] }, l2: [-8, -90], pe2: -90, a1: [184, 184] }], seg: 4 },
+  alongpeitoral: { nome: 'Alongamento de peitoral na parede', como: ['Apoie a palma e o antebraço numa parede, braço na altura do ombro.', 'Gire o corpo devagar para o lado oposto até sentir o peito alongar.', 'Segure 30 segundos e troque.'], cuidado: 'Sem dor no ombro; ajuste a altura do braço.',
+    cena: [{ t: 'parede', x: 28 }], poses: [{ anc: ['F1', 60, 92], t: 180, l1: [0, 0], a1: [-92, -92] }, { anc: ['F1', 62, 92], t: 176, l1: [4, 0], a1: [-96, -96] }], seg: 4 },
+  respiracao: { nome: 'Respiração diafragmática', como: ['Deitado, joelhos dobrados, mãos sobre a barriga.', 'Inspire pelo nariz enchendo a barriga, sem subir os ombros.', 'Solte o ar devagar pela boca, mais longo que a inspiração.'], cuidado: 'Ritmo lento e confortável.',
+    poses: [{ anc: ['F1', 80, 92], t: -90, cv: 0, l1: [125, 35], a1: { alvo: [55, 84], dob: 1 } }, { anc: ['F1', 80, 92], t: -90, cv: 2.5, l1: [125, 35], a1: { alvo: [55, 82], dob: 1 } }], seg: 5 }
+};
+// Variações com outro material: mesma figura, outro objeto
+VX.agachmochila = { ...VX.agachamento, nome: 'Agachamento com mochila', como: ['Abrace a mochila (com garrafas ou roupas) junto ao peito.', ...VX.agachamento.como.slice(1)], eq: [{ t: 'mochila', d: [3, 0] }] };
+VX.terrahalter = { ...VX.terra, nome: 'Levantamento terra com halteres', eq: [{ t: 'halter', d: [0, 2] }] };
+VX.terramochila = { ...VX.terra, nome: 'Levantamento terra com mochila', como: ['Mochila pesada no chão entre os pés, segure pelas alças.', ...VX.terra.como.slice(1)], eq: [{ t: 'mochila', d: [0, 4] }] };
+VX.remadahalter = { ...VX.remada, nome: 'Remada curvada com halteres', eq: [{ t: 'halter' }] };
+VX.remadamochila = { ...VX.remada, nome: 'Remada curvada com mochila', como: ['Segure a mochila pelas alças, tronco inclinado à frente.', ...VX.remada.como.slice(1)], eq: [{ t: 'mochila', d: [0, 3] }] };
+VX.remadaunimochila = { ...VX.remadauni, nome: 'Remada unilateral com mochila', eq: [{ t: 'mochila', d: [0, 3] }] };
+VX.bulgarohalter = { ...VX.bulgaro, nome: 'Agachamento búlgaro com halteres', eq: [{ t: 'halter', d: [0, 2] }] };
+VX.terraunihalter = { ...VX.terrauni, nome: 'Terra unilateral com halter', eq: [{ t: 'halter', d: [0, 2] }] };
+VX.terraunimochila = { ...VX.terrauni, nome: 'Terra unilateral com mochila', eq: [{ t: 'mochila', d: [0, 3] }] };
+VX.desenvmochila = { ...VX.desenvolvimento, nome: 'Desenvolvimento com mochila', como: ['Em pé, segure a mochila pelas laterais na altura do peito.', 'Empurre para cima até estender os braços, sem arquear a lombar.', 'Desça controlando.'], eq: [{ t: 'mochila', d: [0, -3] }] };
+VX.stepupescada = { ...VX.stepup, nome: 'Subida de escada', como: ['Use a escada do hotel, um degrau de cada vez.', 'Ritmo forte na subida; desça caminhando para recuperar.', 'Segure no corrimão se precisar.'], cuidado: 'Piso seco e boa iluminação.' };
+
+/* --- TREINOS DE VIAGEM (proposta, a validar pela direção/professor responsável).
+   Para editar: cada treino tem foco, local, nome, duração e as 5 partes da sessão do Sistema Orla.
+   Item = [exercício, dose] ou [grupo, exercício, dose]. "a|b|c" = valor para iniciante|intermediário|avançado
+   (vale também para o exercício, ex.: 'flexaoinclinada|flexao|flexao'). Até 3 opções por foco + local. --- */
+const VIAGEM_STATUS = 'proposta';   // 'proposta' mostra o aviso "em validação"; troque para 'validado' depois da aprovação técnica
+const VM = {
+  mobSup: [['gatocamelo', '6 lentos'], ['ombrotoalha', '10'], ['avancorot', '5 cada lado']],
+  mobInf: [['gatocamelo', '6 lentos'], ['agachprofundo', '6 (3 s embaixo)'], ['pendulo', '10 cada perna']],
+  mobGeral: [['avancorot', '5 cada lado'], ['agachprofundo', '6 (3 s embaixo)'], ['pendulo', '10 cada perna']],
+  atA: [['ponte', '2×12'], ['prancha', '2×20 s|2×30 s|2×40 s']],
+  atB: [['ybrucos', '2×10'], ['deadbug', '2×6 cada lado']],
+  atP: [['ponte', '2×12'], ['birddog', '2×6 cada lado']],
+  atC: [['skipping', '3×20 s'], ['deadbug', '2×6 cada lado']],
+  calmaSup: [['alongpeitoral', '30 s cada lado'], ['respiracao', '1 min']],
+  calmaInf: [['alongquadril', '30 s cada lado'], ['alongposterior', '30 s cada lado'], ['respiracao', '1 min']],
+  calmaGeral: [['alongquadril', '30 s cada lado'], ['alongpeitoral', '30 s cada lado'], ['respiracao', '1 min']]
+};
+const VM_TEMPO = '6 a 8 min|8 a 10 min|8 a 12 min';   // metabólico final por nível (Sistema Orla)
+const VM_PARES = 'Faça os exercícios do mesmo número alternados (1A, 1B, 1A…). Descanso de 60 a 90 s ao fim de cada dupla. Carga que deixe 2 a 3 repetições sobrando.';
+const VM_PARES_SP = 'Faça os exercícios do mesmo número alternados (1A, 1B, 1A…). Descanso de 45 a 60 s ao fim de cada dupla. Sem peso: faça devagar, 3 s na descida.';
+const VIAGEM = [
+  /* ===== EMPURRADA · Bloco A (empurrada + quadril) ===== */
+  { foco: 'empurrada', local: 'academia', nome: 'Bloco A completo', dur: 55, mob: VM.mobSup, ativ: VM.atA, formato: VM_PARES,
+    princ: [['1A', 'hipthrust', '3×10|4×8|4×6 a 8'], ['1B', 'supino', '3×10|4×8|4×6 a 8'], ['2A', 'terra', '3×8|3×6|4×5'], ['2B', 'arremessopeito', '3×6|3×8|4×8'], ['3', 'desenvolvimento', '2×10|3×10|3×8']],
+    metab: { formato: 'EMOM: a cada minuto, um exercício; alterne os dois até fechar o tempo.', itens: [['kbswing', '10|12|15'], ['flexaoinclinada|flexao|flexao', '6|8|10']] }, calma: VM.calmaGeral },
+  { foco: 'empurrada', local: 'academia', nome: 'Bloco A rápido', dur: 35, mob: VM.mobSup.slice(0, 2), ativ: VM.atA.slice(0, 1), formato: VM_PARES,
+    princ: [['1A', 'hipthrust', '3×10|3×8|4×8'], ['1B', 'supino', '3×10|3×8|4×8'], ['2A', 'terrahalter', '3×10|3×8|3×8'], ['2B', 'slam', '3×6|3×8|3×10']],
+    metab: { formato: 'AMRAP: o máximo de voltas no tempo, ritmo que você consegue manter.', itens: [['kbswing', '10'], ['slam', '8'], ['escalador', '10 cada perna']] }, calma: VM.calmaSup },
+  { foco: 'empurrada', local: 'academia', nome: 'Unilateral e potência', dur: 50, mob: VM.mobSup, ativ: VM.atA, formato: VM_PARES,
+    princ: [['1A', 'hipthrustuni', '3×8 cada|3×10 cada|4×10 cada'], ['1B', 'supino', '3×10|4×10|4×8'], ['2A', 'terraunihalter', '2×8 cada|3×8 cada|3×10 cada'], ['2B', 'arremessopeito', '3×6|3×8|4×8'], ['3', 'flexao', '2×6 a 8|3×10|3×12 a 15']],
+    metab: { formato: 'Intervalado: 30 s forte, 30 s leve, até fechar o tempo.', itens: [['bike', '30 s forte / 30 s leve']] }, calma: VM.calmaGeral },
+  { foco: 'empurrada', local: 'hotel', nome: 'Quarto de hotel com mochila', dur: 45, mob: VM.mobSup, ativ: VM.atA, formato: VM_PARES_SP,
+    princ: [['1A', 'hipthrustuni', '2×10 cada|3×12 cada|4×12 cada'], ['1B', 'flexaoinclinada|flexao|flexao', '3×8|3×10|4×12 a 15'], ['2A', 'terraunimochila', '2×8 cada|3×10 cada|3×12 cada'], ['2B', 'desenvmochila', '2×10|3×12|3×15']],
+    metab: { formato: 'Intervalado: 30 s de exercício, 30 s de pausa, alternando os dois.', itens: [['burpee', '30 s'], ['escalador', '30 s']] }, calma: VM.calmaGeral },
+  { foco: 'empurrada', local: 'hotel', nome: 'Rápido, 25 minutos', dur: 25, mob: VM.mobSup.slice(0, 2), ativ: VM.atA.slice(0, 1), formato: 'Circuito: faça os 3 em sequência, descanse 60 s e repita. 3 voltas (iniciante), 4 (intermediário) ou 5 (avançado).',
+    princ: [['1', 'hipthrustuni', '10 cada|12 cada|15 cada'], ['2', 'flexaoinclinada|flexao|flexao', '8|10|12'], ['3', 'terrauni', '8 cada|10 cada|12 cada']],
+    metab: { formato: 'EMOM: no início de cada minuto, faça as repetições e descanse o resto do minuto.', itens: [['burpee', '4|6|8']] }, calma: VM.calmaSup },
+  { foco: 'empurrada', local: 'hotel', nome: 'Sem nenhum material', dur: 40, mob: VM.mobSup, ativ: VM.atA, formato: VM_PARES_SP,
+    princ: [['1A', 'hipthrustuni', '3×10 cada|3×12 cada|4×15 cada'], ['1B', 'flexaoinclinada|flexao|flexaopike', '3×8|3×10|4×8'], ['2A', 'terrauni', '2×10 cada|3×10 cada|3×12 cada'], ['2B', 'flexaoinclinada|flexaoinclinada|flexao', '2×8|3×12|3×máximo']],
+    metab: { formato: 'Intervalado: 20 s forte, 40 s leve, alternando os dois.', itens: [['escalador', '20 s'], ['agachlivre|agachsalto|agachsalto', '20 s']] }, calma: VM.calmaGeral },
+  { foco: 'empurrada', local: 'parque', nome: 'Banco da praça', dur: 45, mob: VM.mobSup, ativ: VM.atA, formato: VM_PARES_SP,
+    princ: [['1A', 'hipthrustuni', '3×10 cada|3×12 cada|4×15 cada'], ['1B', 'flexaoinclinada|flexao|flexao', '3×8|3×12|4×15'], ['2A', 'terrauni', '2×10 cada|3×10 cada|3×12 cada'], ['2B', 'flexaoinclinada|flexaopike|flexaopike', '2×10|3×6|3×10']],
+    metab: { formato: 'Tiros: corra forte e volte caminhando. Repita até fechar o tempo.', itens: [['corrida', '20 s forte / 40 s caminhando']] }, calma: VM.calmaGeral },
+  { foco: 'empurrada', local: 'parque', nome: 'Rápido ao ar livre', dur: 30, mob: VM.mobSup.slice(0, 2), ativ: VM.atA.slice(0, 1), formato: 'Circuito: faça os 3 em sequência, descanse 60 s e repita. 3, 4 ou 5 voltas conforme o nível.',
+    princ: [['1', 'hipthrustuni', '10 cada|12 cada|15 cada'], ['2', 'flexaoinclinada|flexao|flexao', '8|10|15'], ['3', 'terrauni', '8 cada|10 cada|12 cada']],
+    metab: { formato: 'EMOM: no início de cada minuto, faça as repetições e descanse o resto.', itens: [['burpee', '4|6|8']] }, calma: VM.calmaSup },
+  { foco: 'empurrada', local: 'parque', nome: 'Força e subida', dur: 45, mob: VM.mobSup, ativ: VM.atA, formato: VM_PARES_SP,
+    princ: [['1A', 'hipthrustuni', '3×10 cada|4×12 cada|4×15 cada'], ['1B', 'flexao', '3×6 a 8|4×10|4×15'], ['2A', 'terrauni', '3×8 cada|3×10 cada|4×10 cada'], ['2B', 'burpee', '3×5|3×8|3×10']],
+    metab: { formato: 'Tiros em subida (ladeira ou escada): suba forte, desça caminhando.', itens: [['corrida', '15 a 20 s de subida']] }, calma: VM.calmaGeral },
+
+  /* ===== PUXADA · Bloco B (puxada + joelho) ===== */
+  { foco: 'puxada', local: 'academia', nome: 'Bloco B completo', dur: 55, mob: VM.mobInf, ativ: VM.atB, formato: VM_PARES,
+    princ: [['1A', 'agachamento', '3×10|4×8|4×6 a 8'], ['1B', 'remada', '3×10|4×8|4×6 a 8'], ['2A', 'bulgarohalter', '2×8 cada|3×8 cada|3×10 cada'], ['2B', 'puxada', '3×10|3×10|4×8'], ['3', 'remadauni', '2×10 cada|3×10 cada|3×12 cada']],
+    metab: { formato: 'Intervalado: 30 s forte, 30 s leve, até fechar o tempo.', itens: [['remoergo', '30 s forte / 30 s leve']] }, calma: VM.calmaInf },
+  { foco: 'puxada', local: 'academia', nome: 'Bloco B rápido', dur: 35, mob: VM.mobInf.slice(0, 2), ativ: VM.atB.slice(0, 1), formato: VM_PARES,
+    princ: [['1A', 'agachamento', '3×10|3×8|4×8'], ['1B', 'remadahalter', '3×10|3×10|4×8'], ['2A', 'stepup', '2×8 cada|3×8 cada|3×10 cada'], ['2B', 'puxada', '3×10|3×10|3×8']],
+    metab: { formato: 'AMRAP: o máximo de voltas no tempo, ritmo que você consegue manter.', itens: [['agachlivre|agachsalto|agachsalto', '10'], ['escalador', '10 cada perna'], ['skipping', '20 s']] }, calma: VM.calmaInf },
+  { foco: 'puxada', local: 'academia', nome: 'Unilateral', dur: 50, mob: VM.mobInf, ativ: VM.atB, formato: VM_PARES,
+    princ: [['1A', 'bulgarohalter', '3×8 cada|3×10 cada|4×8 cada'], ['1B', 'remadauni', '3×10 cada|3×10 cada|4×10 cada'], ['2A', 'afundo', '2×8 cada|3×10 cada|3×12 cada'], ['2B', 'barrafixa', '3× descida lenta (3)|3×4 a 6 (com ajuda se precisar)|4×6 a 8']],
+    metab: { formato: 'Intervalado: 20 s forte, 40 s leve, até fechar o tempo.', itens: [['bike', '20 s forte / 40 s leve']] }, calma: VM.calmaInf },
+  { foco: 'puxada', local: 'hotel', nome: 'Quarto de hotel com mochila', dur: 45, mob: VM.mobInf, ativ: VM.atB, formato: VM_PARES_SP,
+    princ: [['1A', 'agachmochila', '3×12|4×12|4×15'], ['1B', 'remadamochila', '3×12|4×12|4×15'], ['2A', 'bulgaro', '2×8 cada|3×10 cada|3×12 cada'], ['2B', 'remadaunimochila', '2×10 cada|3×12 cada|3×15 cada'], ['3', 'ybrucos', '2×10|3×12|3×12']],
+    metab: { formato: 'AMRAP: o máximo de voltas no tempo.', itens: [['agachlivre|agachsalto|agachsalto', '10'], ['escalador', '10 cada perna']] }, calma: VM.calmaInf },
+  { foco: 'puxada', local: 'hotel', nome: 'Rápido, 25 minutos', dur: 25, mob: VM.mobInf.slice(0, 2), ativ: VM.atB.slice(0, 1), formato: 'Circuito: faça os 3 em sequência, descanse 60 s e repita. 3, 4 ou 5 voltas conforme o nível.',
+    princ: [['1', 'agachmochila', '12|12|15'], ['2', 'remadamochila', '12|12|15'], ['3', 'afundo', '8 cada|10 cada|12 cada']],
+    metab: { formato: 'EMOM: alterne os dois a cada minuto.', itens: [['agachlivre|agachsalto|agachsalto', '8|10|12'], ['escalador', '10|15|20 cada perna']] }, calma: VM.calmaInf },
+  { foco: 'puxada', local: 'hotel', nome: 'Escada do hotel', dur: 40, mob: VM.mobInf, ativ: VM.atB, formato: VM_PARES_SP,
+    princ: [['1A', 'bulgaro', '3×8 cada|3×10 cada|4×10 cada'], ['1B', 'remadamochila', '3×12|3×15|4×15'], ['2A', 'stepupescada', '2×10 cada|3×12 cada|3×15 cada'], ['2B', 'ybrucos', '2×10|3×12|3×15']],
+    metab: { formato: 'Subidas de escada: suba em ritmo forte, desça caminhando. Repita até fechar o tempo.', itens: [['stepupescada', '1 a 2 andares por subida']] }, calma: VM.calmaInf },
+  { foco: 'puxada', local: 'parque', nome: 'Barras da praça', dur: 45, mob: VM.mobInf, ativ: VM.atB, formato: VM_PARES_SP,
+    princ: [['1A', 'bulgaro', '3×8 cada|3×10 cada|4×12 cada'], ['1B', 'remadaaustraliana', '3×8|4×10|4×12'], ['2A', 'stepup', '2×10 cada|3×10 cada|3×12 cada'], ['2B', 'barrafixa', '3× descida lenta (3)|3×3 a 5|4×5 a 8']],
+    metab: { formato: 'Tiros: corra forte e volte caminhando. Repita até fechar o tempo.', itens: [['corrida', '20 s forte / 40 s caminhando']] }, calma: VM.calmaInf },
+  { foco: 'puxada', local: 'parque', nome: 'Rápido ao ar livre', dur: 30, mob: VM.mobInf.slice(0, 2), ativ: VM.atB.slice(0, 1), formato: 'Circuito: faça os 3 em sequência, descanse 60 s e repita. 3, 4 ou 5 voltas conforme o nível.',
+    princ: [['1', 'bulgaro', '8 cada|10 cada|12 cada'], ['2', 'remadaaustraliana', '8|10|12'], ['3', 'agachlivre|agachsalto|agachsalto', '12|10|12']],
+    metab: { formato: 'Intervalado: 30 s de exercício, 30 s de pausa, alternando os dois.', itens: [['burpee', '30 s'], ['escalador', '30 s']] }, calma: VM.calmaInf },
+  { foco: 'puxada', local: 'parque', nome: 'Força e subida', dur: 45, mob: VM.mobInf, ativ: VM.atB, formato: VM_PARES_SP,
+    princ: [['1A', 'afundo', '3×10 cada|3×12 cada|4×12 cada'], ['1B', 'barrafixa', '3× descida lenta (3)|4×3 a 5|4×6 a 8'], ['2A', 'agachlivre|agachsalto|agachsalto', '3×12|3×8|4×8'], ['2B', 'remadaaustraliana', '3×8|3×10|4×12']],
+    metab: { formato: 'Tiros em subida (ladeira ou escada): suba forte, desça caminhando.', itens: [['corrida', '15 a 20 s de subida']] }, calma: VM.calmaInf },
+
+  /* ===== SÓ PERNA · joelho + quadril ===== */
+  { foco: 'perna', local: 'academia', nome: 'Pernas completo', dur: 55, mob: VM.mobInf, ativ: VM.atP, formato: VM_PARES,
+    princ: [['1A', 'agachamento', '3×10|4×8|4×6 a 8'], ['1B', 'hipthrust', '3×10|4×8|4×6 a 8'], ['2A', 'terra', '3×8|3×6|4×5'], ['2B', 'bulgarohalter', '2×8 cada|3×8 cada|3×10 cada'], ['3', 'stepup', '2×10 cada|3×10 cada|3×12 cada']],
+    metab: { formato: 'Intervalado: 30 s forte, 30 s leve, até fechar o tempo.', itens: [['bike', '30 s forte / 30 s leve']] }, calma: VM.calmaInf },
+  { foco: 'perna', local: 'academia', nome: 'Pernas rápido', dur: 35, mob: VM.mobInf.slice(0, 2), ativ: VM.atP.slice(0, 1), formato: VM_PARES,
+    princ: [['1A', 'agachamento', '3×10|3×8|4×8'], ['1B', 'terrahalter', '3×10|3×8|4×8'], ['2A', 'hipthrust', '3×10|3×10|3×8'], ['2B', 'afundo', '2×8 cada|3×8 cada|3×10 cada']],
+    metab: { formato: 'EMOM: no início de cada minuto, faça as repetições e descanse o resto.', itens: [['kbswing', '10|12|15']] }, calma: VM.calmaInf },
+  { foco: 'perna', local: 'academia', nome: 'Unilateral', dur: 50, mob: VM.mobInf, ativ: VM.atP, formato: VM_PARES,
+    princ: [['1A', 'bulgarohalter', '3×8 cada|3×10 cada|4×8 cada'], ['1B', 'terraunihalter', '3×8 cada|3×10 cada|4×8 cada'], ['2A', 'hipthrustuni', '2×10 cada|3×10 cada|3×12 cada'], ['2B', 'stepup', '2×8 cada|3×10 cada|3×12 cada']],
+    metab: { formato: 'Intervalado: 30 s forte, 30 s leve, até fechar o tempo.', itens: [['remoergo', '30 s forte / 30 s leve']] }, calma: VM.calmaInf },
+  { foco: 'perna', local: 'hotel', nome: 'Quarto de hotel com mochila', dur: 45, mob: VM.mobInf, ativ: VM.atP, formato: VM_PARES_SP,
+    princ: [['1A', 'agachmochila', '3×12|4×12|4×15'], ['1B', 'hipthrustuni', '3×10 cada|3×12 cada|4×12 cada'], ['2A', 'bulgaro', '2×8 cada|3×10 cada|3×12 cada'], ['2B', 'terraunimochila', '2×8 cada|3×10 cada|3×12 cada'], ['3', 'afundo', '2×8 cada|2×10 cada|3×10 cada']],
+    metab: { formato: 'Intervalado: 20 s forte, 40 s leve, alternando os dois.', itens: [['agachlivre|agachsalto|agachsalto', '20 s'], ['skipping', '20 s']] }, calma: VM.calmaInf },
+  { foco: 'perna', local: 'hotel', nome: 'Rápido, 25 minutos', dur: 25, mob: VM.mobInf.slice(0, 2), ativ: VM.atP.slice(0, 1), formato: 'Circuito: faça os 3 em sequência, descanse 60 s e repita. 3, 4 ou 5 voltas conforme o nível.',
+    princ: [['1', 'agachmochila', '12|12|15'], ['2', 'terramochila', '12|12|15'], ['3', 'bulgaro', '8 cada|10 cada|12 cada']],
+    metab: { formato: 'EMOM: no início de cada minuto, faça as repetições e descanse o resto.', itens: [['agachlivre|agachsalto|agachsalto', '10|8|12']] }, calma: VM.calmaInf },
+  { foco: 'perna', local: 'hotel', nome: 'Sem nenhum material', dur: 40, mob: VM.mobInf, ativ: VM.atP, formato: VM_PARES_SP,
+    princ: [['1A', 'bulgaro', '3×8 cada|3×10 cada|4×10 cada'], ['1B', 'hipthrustuni', '3×10 cada|3×12 cada|4×15 cada'], ['2A', 'terrauni', '2×10 cada|3×10 cada|3×12 cada'], ['2B', 'agachlivre|agachlivre|agachsalto', '2×15|3×15|3×10']],
+    metab: { formato: 'Subidas de escada: suba em ritmo forte, desça caminhando. Repita até fechar o tempo.', itens: [['stepupescada', '1 a 2 andares por subida']] }, calma: VM.calmaInf },
+  { foco: 'perna', local: 'parque', nome: 'Banco da praça', dur: 45, mob: VM.mobInf, ativ: VM.atP, formato: VM_PARES_SP,
+    princ: [['1A', 'bulgaro', '3×8 cada|3×10 cada|4×12 cada'], ['1B', 'hipthrustuni', '3×10 cada|3×12 cada|4×15 cada'], ['2A', 'stepup', '2×10 cada|3×10 cada|3×12 cada'], ['2B', 'terrauni', '2×10 cada|3×10 cada|3×12 cada'], ['3', 'afundo', '2×8 cada|2×10 cada|3×10 cada']],
+    metab: { formato: 'Tiros: corra forte e volte caminhando. Repita até fechar o tempo.', itens: [['corrida', '20 s forte / 40 s caminhando']] }, calma: VM.calmaInf },
+  { foco: 'perna', local: 'parque', nome: 'Rápido ao ar livre', dur: 30, mob: VM.mobInf.slice(0, 2), ativ: VM.atP.slice(0, 1), formato: 'Circuito: faça os 3 em sequência, descanse 60 s e repita. 3, 4 ou 5 voltas conforme o nível.',
+    princ: [['1', 'stepup', '8 cada|10 cada|12 cada'], ['2', 'hipthrustuni', '10 cada|12 cada|15 cada'], ['3', 'afundo', '8 cada|10 cada|12 cada']],
+    metab: { formato: 'EMOM: no início de cada minuto, faça as repetições e descanse o resto.', itens: [['agachlivre|agachsalto|agachsalto', '10|8|12']] }, calma: VM.calmaInf },
+  { foco: 'perna', local: 'parque', nome: 'Ladeira ou escadaria', dur: 45, mob: VM.mobInf, ativ: VM.atP, formato: VM_PARES_SP,
+    princ: [['1A', 'afundo', '3×10 cada|3×12 cada|4×12 cada'], ['1B', 'terrauni', '3×8 cada|3×10 cada|4×10 cada'], ['2A', 'agachlivre|agachsalto|agachsalto', '3×15|3×8|4×8'], ['2B', 'hipthrustuni', '2×10 cada|3×12 cada|3×15 cada']],
+    metab: { formato: 'Tiros em subida (ladeira ou escada): suba forte, desça caminhando.', itens: [['corrida', '15 a 20 s de subida']] }, calma: VM.calmaInf },
+
+  /* ===== SÓ CARDIO · Bloco C (condicionamento) ===== */
+  { foco: 'cardio', local: 'academia', nome: 'Contínuo + intervalado', dur: 45, mob: VM.mobGeral, ativ: VM.atC, formato: 'Ritmo moderado: dá para conversar em frases curtas.',
+    princ: [['1', 'bike', '15 min|20 min|25 min'], ['2', 'corrida', '5 min caminhada rápida ou trote na esteira|8 min de trote|10 min de trote']],
+    metab: { formato: 'Intervalado: 30 s forte, 30 s leve, até fechar o tempo.', itens: [['remoergo', '30 s forte / 30 s leve']] }, calma: VM.calmaGeral },
+  { foco: 'cardio', local: 'academia', nome: 'Circuito de máquinas', dur: 45, mob: VM.mobGeral, ativ: VM.atC, formato: 'Troque de máquina sem parar. Ritmo moderado, conversa em frases curtas. 2 voltas (iniciante) ou 3 (intermediário e avançado).',
+    princ: [['1', 'bike', '5 min'], ['2', 'remoergo', '5 min'], ['3', 'corrida', '5 min na esteira (caminhada inclinada ou trote)']],
+    metab: { formato: 'EMOM: alterne os dois a cada minuto.', itens: [['kbswing', '10|12|15'], ['burpee', '4|6|8']] }, calma: VM.calmaGeral },
+  { foco: 'cardio', local: 'academia', nome: 'Intervalado no remo', dur: 40, mob: VM.mobGeral, ativ: VM.atC, formato: 'Esforço moderado a forte no bloco; leve na pausa.',
+    princ: [['1', 'remoergo', '5 × (2 min moderado + 1 min leve)|6 × (2 min moderado-forte + 1 min leve)|8 × (2 min forte + 1 min leve)']],
+    metab: { formato: 'Intervalado: 20 s forte, 40 s leve, até fechar o tempo.', itens: [['bike', '20 s forte / 40 s leve']] }, calma: VM.calmaGeral },
+  { foco: 'cardio', local: 'hotel', nome: 'Circuito sem impacto', dur: 35, mob: VM.mobGeral, ativ: VM.atC, formato: '40 s de exercício e 20 s de pausa, um atrás do outro. 3 voltas (iniciante), 4 (intermediário) ou 5 (avançado).',
+    princ: [['1', 'skipping', '40 s'], ['2', 'agachlivre', '40 s'], ['3', 'escalador', '40 s'], ['4', 'ponte', '40 s']],
+    metab: { formato: 'Intervalado: 20 s forte, 40 s de pausa.', itens: [['burpee', '20 s']] }, calma: VM.calmaGeral },
+  { foco: 'cardio', local: 'hotel', nome: 'Escada do hotel', dur: 35, mob: VM.mobGeral, ativ: VM.atC, formato: 'Suba em ritmo firme e desça caminhando, sem pressa. Corrimão sempre à mão.',
+    princ: [['1', 'stepupescada', '6 subidas de 1 andar|8 subidas de 1 a 2 andares|10 subidas de 2 andares']],
+    metab: { formato: 'AMRAP: o máximo de voltas no tempo.', itens: [['agachlivre|agachsalto|agachsalto', '10'], ['escalador', '10 cada perna']] }, calma: VM.calmaGeral },
+  { foco: 'cardio', local: 'hotel', nome: 'Rápido, 20 minutos', dur: 20, mob: VM.mobGeral.slice(0, 2), ativ: VM.atC.slice(0, 1), formato: 'EMOM: a cada minuto, um exercício na ordem. 2 voltas (iniciante), 3 (intermediário) ou 4 (avançado).',
+    princ: [['1', 'skipping', '30 s'], ['2', 'agachlivre', '12'], ['3', 'escalador', '10 cada perna'], ['4', 'burpee', '4|6|8']],
+    metab: { formato: 'Intervalado: 30 s de exercício, 30 s de pausa, alternando os dois.', itens: [['skipping', '30 s'], ['escalador', '30 s']] }, calma: VM.calmaGeral },
+  { foco: 'cardio', local: 'parque', nome: 'Corrida contínua', dur: 45, mob: VM.mobGeral, ativ: VM.atC, formato: 'Ritmo confortável: dá para conversar. Iniciante pode alternar 3 min trotando e 1 min caminhando.',
+    princ: [['1', 'corrida', '20 min|25 a 30 min|30 a 40 min']],
+    metab: { formato: 'Tiros: corra forte e volte caminhando. Repita até fechar o tempo.', itens: [['corrida', '20 s forte / 40 s caminhando']] }, calma: VM.calmaInf },
+  { foco: 'cardio', local: 'parque', nome: 'Corrida variada (fartlek)', dur: 40, mob: VM.mobGeral, ativ: VM.atC, formato: 'Alterne 2 min em ritmo moderado e 1 min leve, sem parar.',
+    princ: [['1', 'corrida', '5 vezes|6 vezes|8 vezes']],
+    metab: { formato: 'Intervalado: 30 s de exercício, 30 s de pausa, alternando os dois.', itens: [['burpee', '30 s'], ['escalador', '30 s']] }, calma: VM.calmaInf },
+  { foco: 'cardio', local: 'parque', nome: 'Circuito no parque', dur: 40, mob: VM.mobGeral, ativ: VM.atC, formato: '40 s de exercício e 20 s de pausa, um atrás do outro. 3, 4 ou 5 voltas conforme o nível.',
+    princ: [['1', 'stepup', '40 s'], ['2', 'flexaoinclinada', '40 s'], ['3', 'agachlivre|agachsalto|agachsalto', '40 s'], ['4', 'escalador', '40 s'], ['5', 'corrida', '1 trote de 100 m']],
+    metab: { formato: 'Tiros em subida (ladeira ou escada): suba forte, desça caminhando.', itens: [['corrida', '15 a 20 s de subida']] }, calma: VM.calmaInf }
+];
+
+/* --- Tela "Vou viajar, e agora?" --- */
+const VV_FOCO = [['empurrada', 'Empurrada', 'Bloco A · peito, ombro e quadril'], ['puxada', 'Puxada', 'Bloco B · costas e joelho'], ['perna', 'Só perna', 'Joelho e quadril'], ['cardio', 'Só cardio', 'Bloco C · condicionamento']];
+const VV_LOCAL = [['academia', 'Academia', 'com aparelhos'], ['hotel', 'Hotel', 'sem peso, no quarto'], ['parque', 'Parque', 'praça, banco, barra']];
+const VV_NIVEL = ['Iniciante', 'Intermediário', 'Avançado'];
+const VV_PARTES = [['mob', 'Mobilidade', 'c'], ['ativ', 'Ativação', 's'], ['princ', 'Parte principal', 'q'], ['metab', 'Metabólico final', 'y'], ['calma', 'Volta à calma', 'h']];
+const VS = { foco: localStorage.getItem('orla_v_foco') || '', local: localStorage.getItem('orla_v_local') || '', nivel: +(localStorage.getItem('orla_v_nivel') || 0) };
+function vvN(s) { const p = String(s).split('|'); return p.length === 3 ? p[VS.nivel] : p[0]; }
+function vvEx(id) { return VX[vvN(id)] || { nome: id, como: [], poses: [VX_EM_PE] }; }
+function vvCard(k, t, s, on, attr) { return `<button class="vcard" ${attr}="${k}" aria-pressed="${on}"><b>${t}</b><span>${s}</span></button>`; }
+function telaViagem(m) {
+  m.innerHTML = `
+    <h1>Vou viajar, e agora?</h1>
+    <p class="sub">Escolha o foco do dia e onde vai treinar. O treino segue o Sistema Orla.</p>
+    ${VIAGEM_STATUS === 'proposta' ? '<p class="vaviso"><i></i>Proposta da equipe técnica, em validação.</p>' : ''}
+    <h2><span class="sq"></span>Foco do dia</h2>
+    <div class="vgrid">${VV_FOCO.map(([k, t, s]) => vvCard(k, t, s, VS.foco === k, 'data-vf')).join('')}</div>
+    <h2><span class="ci"></span>Onde</h2>
+    <div class="vgrid v3">${VV_LOCAL.map(([k, t, s]) => vvCard(k, t, s, VS.local === k, 'data-vl')).join('')}</div>
+    <h2><span class="sq" style="border-radius:0 0 0 100%"></span>Seu nível</h2>
+    <div class="seg v3s">${VV_NIVEL.map((n, i) => `<button data-vn="${i}" aria-pressed="${VS.nivel === i}">${n}</button>`).join('')}</div>
+    <div id="vres"></div>`;
+  const marca = () => {
+    m.querySelectorAll('[data-vf]').forEach(b => b.setAttribute('aria-pressed', b.dataset.vf === VS.foco));
+    m.querySelectorAll('[data-vl]').forEach(b => b.setAttribute('aria-pressed', b.dataset.vl === VS.local));
+    m.querySelectorAll('[data-vn]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.vn === VS.nivel));
+    localStorage.setItem('orla_v_foco', VS.foco); localStorage.setItem('orla_v_local', VS.local); localStorage.setItem('orla_v_nivel', VS.nivel);
+    vvOpcoes(m.querySelector('#vres'));
+  };
+  m.querySelectorAll('[data-vf]').forEach(b => b.onclick = () => { VS.foco = b.dataset.vf; marca(); });
+  m.querySelectorAll('[data-vl]').forEach(b => b.onclick = () => { VS.local = b.dataset.vl; marca(); });
+  m.querySelectorAll('[data-vn]').forEach(b => b.onclick = () => { VS.nivel = +b.dataset.vn; marca(); });
+  vvOpcoes(m.querySelector('#vres'));
+}
+function vvOpcoes(box) {
+  if (!VS.foco || !VS.local) { box.innerHTML = '<p class="empty">Escolha o foco e o local para ver as opções.</p>'; return; }
+  const L = VIAGEM.filter(t => t.foco === VS.foco && t.local === VS.local).slice(0, 3);
+  if (!L.length) { box.innerHTML = '<p class="empty">Ainda não há treino para essa combinação. Fale com seu professor.</p>'; return; }
+  box.innerHTML = `<h2><span class="ci" style="background:var(--ink)"></span>${L.length === 1 ? 'Seu treino' : L.length + ' opções de treino'}</h2>
+    ${L.map((t, i) => `<button class="vop" data-vt="${VIAGEM.indexOf(t)}"><span class="vfig" data-vfx="${vvN(t.princ[0][t.princ[0].length - 2])}"></span><span class="nm">Opção ${i + 1}<b>${esc(t.nome)}</b><small>cerca de ${t.dur} min · ${VV_NIVEL[VS.nivel].toLowerCase()}</small></span><span class="vgo" aria-hidden="true"></span></button>`).join('')}
+    ${VS.foco === 'cardio' ? '<p class="foot">Aluno do Orla Running Club: a planilha do Treinus continua valendo. Use estes treinos quando não tiver corrida prescrita.</p>' : ''}`;
+  box.querySelectorAll('[data-vfx]').forEach((el, i) => vfFigura(el, vvEx(el.dataset.vfx), i * .3));
+  box.querySelectorAll('[data-vt]').forEach(b => b.onclick = () => vvTreino(VIAGEM[+b.dataset.vt]));
+}
+function vvLinha(it, k) {
+  const [g, id, dose] = it.length === 3 ? it : ['', it[0], it[1]];
+  const ex = vvEx(id);
+  return `<li><button class="vx" data-vx="${esc(vvN(id))}">${g ? `<span class="vg">${esc(g)}</span>` : ''}<span class="vfig" data-vfx="${esc(vvN(id))}"></span><span class="nm">${esc(ex.nome)}<small>${esc(vvN(dose))}</small></span><span class="vgo" aria-hidden="true"></span></button></li>`;
+}
+function vvTreino(t) {
+  const m = $('#main'); window.scrollTo(0, 0);
+  const lista = (arr) => `<ul class="vlist">${arr.map(vvLinha).join('')}</ul>`;
+  const parte = ([k, nome, forma], i) => {
+    const icone = `<span class="vi ${forma}"></span>`;
+    if (k === 'princ') return `<h2>${icone}${i + 1}. ${nome}</h2><p class="vfmt">${esc(t.formato)}</p>${lista(t.princ)}`;
+    if (k === 'metab') return `<div class="vmet"><h2>${icone}${i + 1}. ${nome}<span class="vtm">${esc(vvN(VM_TEMPO))}</span></h2><p class="vfmt">${esc(t.metab.formato)}</p>${lista(t.metab.itens)}</div>`;
+    return `<h2>${icone}${i + 1}. ${nome}<span class="vtm">cerca de ${k === 'calma' ? 4 : 5} min</span></h2>${lista(t[k])}`;
+  };
+  m.innerHTML = `
+    <button class="link vback" id="vvolta">← Voltar às opções</button>
+    <h1>${esc(t.nome)}</h1>
+    <p class="sub">${VV_FOCO.find(f => f[0] === t.foco)[1]} · ${VV_LOCAL.find(f => f[0] === t.local)[1]} · cerca de ${t.dur} min · ${VV_NIVEL[VS.nivel].toLowerCase()}</p>
+    ${VIAGEM_STATUS === 'proposta' ? '<p class="vaviso"><i></i>Proposta da equipe técnica, em validação.</p>' : ''}
+    <p class="vdica">Toque em um exercício para ver como fazer.</p>
+    ${VV_PARTES.map(parte).join('')}
+    <div class="vfale"><span>Dúvida no treino?</span>${faleOrla(`Olá, Orla! Estou viajando e fiz o treino "${t.nome}" pelo app. Tenho uma dúvida:`)}</div>
+    <p class="foot">Sentiu dor, tontura ou falta de ar fora do normal? Pare e fale com seu professor. Na volta, conte para a equipe como foi.</p>`;
+  $('#vvolta').onclick = () => { telaViagem(m); window.scrollTo(0, 0); };
+  m.querySelectorAll('[data-vfx]').forEach((el, i) => vfFigura(el, vvEx(el.dataset.vfx), (i % 4) * .25));
+  m.querySelectorAll('[data-vx]').forEach(b => b.onclick = () => vvExercicio(b.dataset.vx, b.querySelector('small').textContent));
+}
+function vvVideo(v) {
+  if (!v) return '<div class="vvid"><i></i>Vídeo do Orla em breve</div>';
+  const yt = String(v).match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);
+  if (yt) return `<div class="vvid on"><iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}?rel=0" title="Vídeo do exercício" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe></div>`;
+  const dr = String(v).match(/drive\.google\.com\/file\/d\/([\w-]+)/);
+  if (dr) return `<div class="vvid on"><iframe src="https://drive.google.com/file/d/${dr[1]}/preview" title="Vídeo do exercício" allow="autoplay" allowfullscreen></iframe></div>`;
+  return `<div class="vvid on"><video src="${esc(v)}" controls playsinline preload="metadata"></video></div>`;
+}
+function vvExercicio(id, dose) {
+  const ex = vvEx(id);
+  folha(`
+    <h3>${esc(ex.nome)}</h3>
+    ${ex.base ? `<p class="sub" style="margin:-10px 0 10px">Adaptação do ${esc(ex.base.toLowerCase())}, exercício base do Orla</p>` : ''}
+    <div class="vbig" id="vbig"></div>
+    <p class="vdose">${esc(dose)}</p>
+    <ol class="vcomo">${ex.como.map(c => `<li>${esc(c)}</li>`).join('')}</ol>
+    ${ex.cuidado ? `<p class="vcui"><b>Atenção:</b> ${esc(ex.cuidado)}</p>` : ''}
+    ${vvVideo(ex.video)}
+    ${ex.link ? `<a class="btn out full" href="${esc(ex.link)}" target="_blank" rel="noopener" style="margin-top:10px">Ver demonstração em outro site</a>` : ''}
+    <button class="btn full" id="vfecha" style="margin-top:14px">Fechar</button>`, (d, fechar) => {
+    vfFigura(d.querySelector('#vbig'), ex);
+    d.querySelector('#vfecha').onclick = fechar;
+  });
+}
+/* Botão "Fale com o Orla": abre o WhatsApp do clube */
+const ORLA_WA = '5527999886423';
+function faleOrla(txt = 'Olá, Orla! Vim pelo app.') { return `<a class="wa hot" href="https://wa.me/${ORLA_WA}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${WA_ICON}Fale com o Orla</a>`; }
+/* === fim VIAGEM === */
 /* ---------- ÁREA DO ALUNO ---------- */
 async function telaAluno() {
   S.abaAluno = S.abaAluno || localStorage.getItem('orla_aba_aluno') || 'mural';
@@ -659,10 +1166,10 @@ async function telaAluno() {
   if (S.abaAluno === 'corrida' && !correMod(S.modAluno)) S.abaAluno = 'mural';
   $('#app').innerHTML = `
   <div class="wrap">
-    <header><img src="${LOGO}" alt="Orla Club Brazil"><div class="who"><b id="an">&nbsp;</b><button class="link" id="out">sair</button></div></header>
+    <header><img src="${LOGO}" alt="Orla Club Brazil"><div class="hdr-r">${faleOrla()}<div class="who"><b id="an">&nbsp;</b><button class="link" id="out">sair</button></div></div></header>
     <main id="main"></main>
   </div>
-  <nav><div class="in"><button data-al="mural"><i></i>Mural</button>${correMod(S.modAluno) ? '<button data-al="corrida"><i></i>Corrida</button>' : ''}<button data-al="painel"><i></i>Meu Orla</button></div></nav>`;
+  <nav><div class="in"><button data-al="mural"><i></i>Mural</button>${correMod(S.modAluno) ? '<button data-al="corrida"><i></i>Corrida</button>' : ''}<button data-al="viagem"><i></i>Viagem</button><button data-al="painel"><i></i>Meu Orla</button></div></nav>`;
   $('#out').onclick = sairAluno;
   document.querySelectorAll('[data-al]').forEach(b => b.onclick = () => irAluno(b.dataset.al));
   irAluno(S.abaAluno);
@@ -671,7 +1178,7 @@ function irAluno(aba) {
   S.abaAluno = aba; localStorage.setItem('orla_aba_aluno', aba);
   document.querySelectorAll('[data-al]').forEach(b => b.setAttribute('aria-current', b.dataset.al === aba ? 'page' : 'false'));
   window.scrollTo(0, 0);
-  if (aba === 'mural') telaMural($('#main')); else if (aba === 'corrida') telaCorrida(); else painelAluno();
+  if (aba === 'mural') telaMural($('#main')); else if (aba === 'corrida') telaCorrida(); else if (aba === 'viagem') telaViagem($('#main')); else painelAluno();
   const nm = S.nomeAluno || localStorage.getItem('orla_nome_aluno'); if (nm) $('#an').textContent = primeiroNome(nm);
 }
 async function painelAluno() {
