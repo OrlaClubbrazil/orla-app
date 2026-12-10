@@ -37,6 +37,7 @@ const ABAS = {
   Avaliacoes: ['ID', 'Data', 'Aluno', 'Terra', 'Remada curvada', 'Agachamento', 'Supino', 'Hip thrust', 'Observação', 'Professor'],
   // Mural de fotos. Autor = A:<id do aluno> ou P:<professor>. Curtidas = autores separados por vírgula.
   Mural: ['ID', 'Data', 'Hora', 'Autor', 'Legenda', 'Arquivo', 'Situação', 'Curtidas'],
+  Comentarios: ['ID', 'Post', 'Data', 'Hora', 'Autor', 'Texto', 'Situação'],
   Bio: ['ID', 'Data', 'Aluno', 'Peso (kg)', 'Gordura (%)', 'Massa gorda (kg)', 'Massa muscular (kg)', 'Músculo esquelético (kg)', 'Água (%)', 'Gordura visceral', 'Taxa metabólica (kcal)', 'Arquivo', 'Professor']
 };
 const EXERCICIOS = [['terra', 'Terra'], ['remada', 'Remada curvada'], ['agachamento', 'Agachamento'], ['supino', 'Supino'], ['hip', 'Hip thrust']];
@@ -57,7 +58,7 @@ function doGet() {
 
 /* API para a tela hospedada fora do Google (fetch POST com texto JSON) */
 const API = ['entrar', 'carregar', 'abrirChamada', 'salvarChamada', 'salvarAluno', 'salvarTurma', 'salvarProfessor', 'relatorio',
-  'historicoAluno', 'salvarAvaliacao', 'salvarBio', 'acessoAluno', 'entrarAluno', 'meuPainel', 'verArquivo', 'ranking', 'mural', 'fotoMural', 'postar', 'curtir', 'moderarPost'];
+  'historicoAluno', 'salvarAvaliacao', 'salvarBio', 'acessoAluno', 'entrarAluno', 'meuPainel', 'verArquivo', 'ranking', 'mural', 'fotoMural', 'postar', 'curtir', 'moderarPost', 'comentarios', 'comentar', 'apagarComentario'];
 function doPost(e) {
   let out;
   try {
@@ -617,11 +618,12 @@ function quem_(token) {
   const p = sessao_(token);
   return { chave: 'P:' + p.nome, nome: p.nome, equipe: true, direcao: p.direcao };
 }
-function abaMural_() {
-  let a = aba_('Mural');
+function abaMural_(n) {
+  n = n || 'Mural';
+  let a = aba_(n);
   if (!a) {
-    a = SpreadsheetApp.getActiveSpreadsheet().insertSheet('Mural');
-    a.getRange(1, 1, 1, ABAS.Mural.length).setValues([ABAS.Mural]).setFontWeight('bold').setBackground('#111111').setFontColor('#ffffff');
+    a = SpreadsheetApp.getActiveSpreadsheet().insertSheet(n);
+    a.getRange(1, 1, 1, ABAS[n].length).setValues([ABAS[n]]).setFontWeight('bold').setBackground('#111111').setFontColor('#ffffff');
     a.setFrozenRows(1); a.getRange('A:Z').setNumberFormat('@');
   }
   return a;
@@ -643,11 +645,12 @@ function mural(token, antesDe) {
   let L = postsVisiveis_().sort((a, b) => (b[1] + b[2]) < (a[1] + a[2]) ? -1 : 1);
   if (antesDe) { const i = L.findIndex(r => r[0] === antesDe); if (i >= 0) L = L.slice(i + 1); }
   const pg = L.slice(0, 12);
+  const nCom = {}; comentariosVisiveis_().forEach(r => nCom[r[1]] = (nCom[r[1]] || 0) + 1);
   return {
     eu: q.chave, equipe: q.equipe, fim: L.length <= 12,
     posts: pg.map(r => {
       const c = String(r[7] || '').split(',').filter(Boolean), au = nomeAutor_(r[3], alunos);
-      return { id: r[0], data: r[1], hora: r[2], autor: au.nome, equipe: au.equipe, meu: r[3] === q.chave, legenda: r[4], curtidas: c.length, curti: c.indexOf(q.chave) >= 0 };
+      return { id: r[0], data: r[1], hora: r[2], autor: au.nome, equipe: au.equipe, meu: r[3] === q.chave, legenda: r[4], curtidas: c.length, curti: c.indexOf(q.chave) >= 0, comentarios: nCom[r[0]] || 0 };
     })
   };
 }
@@ -706,6 +709,41 @@ function moderarPost(token, id) {
     a.getRange(i + 2, 7).setValue(meu ? 'apagado' : 'oculto por ' + q.nome);
     if (meu && v[i][5]) try { DriveApp.getFileById(v[i][5]).setTrashed(true); } catch (e) { }
     return true;
+  });
+}
+
+/* comentários: sem pontos; autor apaga o seu, equipe oculta qualquer um */
+function comentariosVisiveis_() { return aba_('Comentarios') ? linhas_('Comentarios').filter(r => r[0] && !r[6]) : []; }
+function comentarios(token, postId) {
+  const q = quem_(token), alunos = alunos_();
+  return comentariosVisiveis_().filter(r => r[1] === postId).sort((a, b) => (a[2] + a[3]) < (b[2] + b[3]) ? -1 : 1).map(r => {
+    const au = nomeAutor_(r[4], alunos);
+    return { id: r[0], data: r[2], hora: r[3], autor: au.nome, equipe: au.equipe, texto: r[5], meu: r[4] === q.chave, pode: r[4] === q.chave || q.equipe };
+  });
+}
+function comentar(token, postId, texto) {
+  const q = quem_(token);
+  let t = String(texto || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  if (!t) throw new Error('Escreva o comentário.');
+  if (/^[=+\-@]/.test(t)) t = "'" + t;
+  if (!postsVisiveis_().some(r => r[0] === postId)) throw new Error('Post não encontrado.');
+  const agora = new Date();
+  return comTrava_(() => {
+    const id = 'C' + Utilities.getUuid().slice(0, 8).toUpperCase();
+    abaMural_('Comentarios').appendRow([id, postId, Utilities.formatDate(agora, CONFIG.FUSO, 'yyyy-MM-dd'), Utilities.formatDate(agora, CONFIG.FUSO, 'HH:mm:ss'), q.chave, t, '']);
+    return comentarios(token, postId);
+  });
+}
+function apagarComentario(token, id) {
+  const q = quem_(token);
+  return comTrava_(() => {
+    const a = abaMural_('Comentarios'), v = a.getRange(2, 1, Math.max(1, a.getLastRow() - 1), ABAS.Comentarios.length).getDisplayValues();
+    const i = v.findIndex(r => r[0] === id);
+    if (i < 0) throw new Error('Comentário não encontrado.');
+    const meu = v[i][4] === q.chave;
+    if (!meu && !q.equipe) throw new Error('Sem permissão.');
+    a.getRange(i + 2, 7).setValue(meu ? 'apagado' : 'oculto por ' + q.nome);
+    return comentarios(token, v[i][1]);
   });
 }
 

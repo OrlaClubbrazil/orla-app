@@ -152,6 +152,14 @@ nav button:nth-child(6) i{border-radius:0 50% 50% 0}
 .lk{display:flex;align-items:center;gap:6px;background:none;border:0;padding:4px 0;cursor:pointer;min-height:36px;font-size:15px}
 .lk i{width:24px;height:24px;border:2px solid var(--ink);border-radius:50%;display:block;transition:background .15s}
 .lk.on i{background:var(--y);border-color:var(--y)}
+.lk.cm i{border-radius:12px 12px 12px 0}
+.cms{margin-top:8px;background:var(--soft);border-radius:14px;padding:4px 12px 12px}
+.cmt{padding:9px 0;border-bottom:1px solid #e4e4e1;font-size:15px;line-height:1.35}
+.cmt b{font-weight:600}
+.cmt small{color:var(--g);font-size:12px;margin-left:6px}
+.cmt .link{margin-left:6px;font-size:12px}
+.cmf{display:flex;gap:8px;margin-top:10px}
+.cmf input{flex:1;min-height:44px!important;padding:8px 12px!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -785,7 +793,9 @@ function postHTML(p, equipe) {
       ${p.meu || equipe ? `<button class="link" data-mod="${esc(p.id)}">${p.meu ? 'apagar' : 'ocultar'}</button>` : ''}</div>
     <div class="pf" data-foto="${esc(p.id)}"><span>carregando foto…</span></div>
     <div class="pa"><button class="lk${p.curti ? ' on' : ''}" data-lk="${esc(p.id)}" aria-pressed="${p.curti}" aria-label="Curtir"><i></i><b>${p.curtidas || ''}</b></button>
+      <button class="lk cm" data-cm="${esc(p.id)}" aria-label="Comentários"><i></i><b>${p.comentarios || ''}</b></button>
       ${p.legenda ? `<p>${esc(p.legenda)}</p>` : ''}</div>
+    <div class="cms hidden" data-cms="${esc(p.id)}"></div>
   </article>`;
 }
 async function carregarFotos(raiz) {
@@ -832,12 +842,36 @@ function tratarErroMural(e) {
   if (S.modo === 'aluno' && /SESSAO/.test(erroTxt(e))) return sairAluno();
   tratarErro(e);
 }
+function comentariosHTML(id, L) {
+  return (L.length ? L.map(c => `<div class="cmt"><b>${esc(c.autor)}</b>${c.equipe ? ' <span class="tag">equipe</span>' : ''} ${esc(c.texto)}<small>${quando(c.data, c.hora)}</small>${c.pode ? `<button class="link" data-dc="${esc(c.id)}">${c.meu ? 'apagar' : 'ocultar'}</button>` : ''}</div>`).join('') : '<p class="empty" style="padding:10px 0 0">Seja a primeira pessoa a comentar.</p>') +
+    `<form class="cmf" data-cf="${esc(id)}"><input type="text" maxlength="300" placeholder="Escreva um comentário" aria-label="Comentário"><button class="btn sm">Enviar</button></form>`;
+}
+function desenharComentarios(id, L) {
+  const box = document.querySelector(`[data-cms="${CSS.escape(id)}"]`); if (!box) return;
+  box.innerHTML = comentariosHTML(id, L);
+  const n = document.querySelector(`[data-cm="${CSS.escape(id)}"] b`); if (n) n.textContent = L.length || '';
+  box.querySelector('form').onsubmit = async e => {
+    e.preventDefault();
+    const inp = box.querySelector('input'), bt = box.querySelector('button.btn'), t = inp.value.trim(); if (!t) return;
+    bt.disabled = true;
+    try { desenharComentarios(id, await api('comentar', tokenAtual(), id, t)); } catch (err) { bt.disabled = false; toast(erroTxt(err)); }
+  };
+  box.querySelectorAll('[data-dc]').forEach(b => b.onclick = async () => {
+    try { desenharComentarios(id, await api('apagarComentario', tokenAtual(), b.dataset.dc)); toast('Comentário removido'); } catch (err) { toast(erroTxt(err)); }
+  });
+}
 function ligarPosts(box) {
   box.querySelectorAll('[data-lk]:not([data-l])').forEach(b => { b.setAttribute('data-l', '1'); b.onclick = async () => {
     const on = !b.classList.contains('on'), n = b.querySelector('b'), atual = +(n.textContent || 0);
     b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); n.textContent = (atual + (on ? 1 : -1)) || '';
     try { const r = await api('curtir', tokenAtual(), b.dataset.lk); b.classList.toggle('on', r.curti); n.textContent = r.curtidas || ''; }
     catch (e) { b.classList.toggle('on', !on); n.textContent = atual || ''; toast(erroTxt(e)); }
+  }; });
+  box.querySelectorAll('[data-cm]:not([data-l])').forEach(b => { b.setAttribute('data-l', '1'); b.onclick = async () => {
+    const id = b.dataset.cm, box2 = document.querySelector(`[data-cms="${CSS.escape(id)}"]`);
+    if (!box2.classList.contains('hidden')) return box2.classList.add('hidden');
+    box2.classList.remove('hidden'); box2.innerHTML = '<p class="empty" style="padding:10px 0">Carregando…</p>';
+    try { desenharComentarios(id, await api('comentarios', tokenAtual(), id)); } catch (e) { box2.innerHTML = '<p class="empty">' + esc(erroTxt(e)) + '</p>'; }
   }; });
   box.querySelectorAll('[data-mod]:not([data-l])').forEach(b => { b.setAttribute('data-l', '1'); b.onclick = () => {
     const p = S.mural.posts.find(x => x.id === b.dataset.mod), meu = p && p.meu;
@@ -1152,7 +1186,7 @@ function visaoAluno(a, dados, hoje, P) {
 
 const Demo = (() => {
   const h = hojeISO();
-  let db = JSON.parse(localStorage.getItem('orla_demo6') || 'null');
+  let db = JSON.parse(localStorage.getItem('orla_demo7') || 'null');
   if (!db) {
     const turmas = [
       { id: 'T1', nome: 'Manhã 6h', prof: 'Douglas', dias: 'seg,ter,qua,qui,sex', horario: '06:00', ativa: true },
@@ -1182,13 +1216,14 @@ const Demo = (() => {
     });
     const legs = ['Treino de hoje na praia', 'Bloco B pago', '', 'Nascer do sol em Camburi', 'Primeira vez no hip thrust com 60', '', 'Turma das 6h firme', 'Café pós-treino'];
     const posts = legs.map((l, i) => { const a = alunos[(i * 5) % alunos.length]; const c = chamadas.filter(x => x.ids.includes(a.id)).map(x => x.data)[i] || somaDias(h, -i); return { id: 'MD' + i, data: c, hora: (6 + i % 3) + ':4' + i + ':00', autor: i === 2 ? 'P:Douglas' : 'A:' + a.id, legenda: l, curtidas: alunos.slice(0, (i * 3) % 7).map(x => 'A:' + x.id) }; });
-    db = { posts, avaliacoes, bios, turmas, alunos, chamadas, equipe: [{ nome: 'Pedro', pin: '0000', direcao: true, ativo: true }, { nome: 'Nicolas', pin: '0000', direcao: true, ativo: true }, { nome: 'Douglas', pin: '0000', direcao: false, ativo: true }, { nome: 'Estagiário', pin: '0000', direcao: false, ativo: true }] };
+    const coments = [{ id: 'CD1', post: 'MD0', data: h, hora: '07:10:00', autor: 'P:Douglas', texto: 'Mandou bem hoje!' }, { id: 'CD2', post: 'MD0', data: h, hora: '07:30:00', autor: 'A:A3', texto: 'Bora de novo amanhã' }];
+    db = { coments, posts, avaliacoes, bios, turmas, alunos, chamadas, equipe: [{ nome: 'Pedro', pin: '0000', direcao: true, ativo: true }, { nome: 'Nicolas', pin: '0000', direcao: true, ativo: true }, { nome: 'Douglas', pin: '0000', direcao: false, ativo: true }, { nome: 'Estagiário', pin: '0000', direcao: false, ativo: true }] };
   }
   const REGRAS_DEMO = { TREINO: 10, META_MES: 8, BONUS_MES: 30, AVALIACAO: 20, BIO: 10, RECORDE_POR_PCT: 2, RECORDE_MAX: 20, POST: 5 };
   const dadosDemo = () => ({ alunos: db.alunos.filter(a => a.ativo), turmas: db.turmas, chamadas: db.chamadas, avaliacoes: db.avaliacoes, bios: db.bios, posts: (db.posts || []).filter(x => !x.oculto && x.autor.startsWith('A:')).map(x => ({ aluno: x.autor.slice(2), data: x.data })) });
   const FOTOS_DEMO = {};
   const quem = tk => { if (String(tk).startsWith('AL:')) { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); return { chave: 'A:' + a.id, equipe: false }; } const p = eu(tk); return { chave: 'P:' + p.nome, equipe: true }; };
-  const grava = () => { try { localStorage.setItem('orla_demo6', JSON.stringify(db)); } catch (e) { } };
+  const grava = () => { try { localStorage.setItem('orla_demo7', JSON.stringify(db)); } catch (e) { } };
   const eu = tk => { const p = db.equipe.find(x => x.nome === tk); if (!p) throw new Error('SESSAO'); return p; };
   const vis = p => p.direcao ? db.turmas : db.turmas.filter(t => t.prof === p.nome);
   const F = {
@@ -1213,7 +1248,7 @@ const Demo = (() => {
       const q = quem(tk); let L = (db.posts || []).filter(x => !x.oculto).sort((a, b) => (b.data + b.hora) < (a.data + a.hora) ? -1 : 1);
       if (antes) { const i = L.findIndex(x => x.id === antes); if (i >= 0) L = L.slice(i + 1); }
       const nomeDe = k => k.startsWith('P:') ? k.slice(2) : nomeCurtoPts((db.alunos.find(a => 'A:' + a.id === k) || { nome: 'Aluno' }).nome);
-      return { eu: q.chave, equipe: q.equipe, fim: L.length <= 12, posts: L.slice(0, 12).map(x => ({ id: x.id, data: x.data, hora: x.hora, autor: nomeDe(x.autor), equipe: x.autor.startsWith('P:'), meu: x.autor === q.chave, legenda: x.legenda, curtidas: x.curtidas.length, curti: x.curtidas.includes(q.chave) })) };
+      return { eu: q.chave, equipe: q.equipe, fim: L.length <= 12, posts: L.slice(0, 12).map(x => ({ id: x.id, data: x.data, hora: x.hora, autor: nomeDe(x.autor), equipe: x.autor.startsWith('P:'), meu: x.autor === q.chave, legenda: x.legenda, curtidas: x.curtidas.length, curti: x.curtidas.includes(q.chave), comentarios: (db.coments || []).filter(c => c.post === x.id && !c.oculto).length })) };
     },
     fotoMural(tk, id) { quem(tk); if (FOTOS_DEMO[id]) return FOTOS_DEMO[id]; const c = document.createElement('canvas'); c.width = 900; c.height = 700; const g = c.getContext('2d'); const n = [...id].reduce((s, ch) => s + ch.charCodeAt(0), 0);
       g.fillStyle = ['#f3f3f1', '#e8e8e4', '#dcdcd6'][n % 3]; g.fillRect(0, 0, 900, 700); g.fillStyle = '#111'; g.beginPath(); g.arc(250 + n % 300, 330, 150, 0, 7); g.fill();
@@ -1221,6 +1256,9 @@ const Demo = (() => {
       g.fillStyle = '#111'; g.font = '600 28px sans-serif'; g.fillText('foto ilustrativa', 30, 640); return c.toDataURL('image/jpeg', .8); },
     postar(tk, f) { const q = quem(tk); const id = 'MD' + Date.now(); (db.posts = db.posts || []).push({ id, data: h, hora: new Date().toTimeString().slice(0, 8), autor: q.chave, legenda: String(f.legenda || '').slice(0, 120), curtidas: [] }); FOTOS_DEMO[id] = 'data:image/jpeg;base64,' + f.base64; grava(); return { id, pontua: !q.equipe }; },
     curtir(tk, id) { const q = quem(tk), x = db.posts.find(p => p.id === id); const k = x.curtidas.indexOf(q.chave); if (k >= 0) x.curtidas.splice(k, 1); else x.curtidas.push(q.chave); grava(); return { curtidas: x.curtidas.length, curti: k < 0 }; },
+    comentarios(tk, id) { const q = quem(tk); const nomeDe = k => k.startsWith('P:') ? k.slice(2) : nomeCurtoPts((db.alunos.find(a => 'A:' + a.id === k) || { nome: 'Aluno' }).nome); return (db.coments || []).filter(c => c.post === id && !c.oculto).map(c => ({ id: c.id, data: c.data, hora: c.hora, autor: nomeDe(c.autor), equipe: c.autor.startsWith('P:'), texto: c.texto, meu: c.autor === q.chave, pode: c.autor === q.chave || q.equipe })); },
+    comentar(tk, id, t) { const q = quem(tk); (db.coments = db.coments || []).push({ id: 'CD' + Date.now(), post: id, data: h, hora: new Date().toTimeString().slice(0, 8), autor: q.chave, texto: String(t).slice(0, 300) }); grava(); return F.comentarios(tk, id); },
+    apagarComentario(tk, cid) { const q = quem(tk), c = db.coments.find(x => x.id === cid); if (c.autor !== q.chave && !q.equipe) throw new Error('Sem permissão.'); c.oculto = true; grava(); return F.comentarios(tk, c.post); },
     moderarPost(tk, id) { const q = quem(tk), x = db.posts.find(p => p.id === id); if (x.autor !== q.chave && !q.equipe) throw new Error('Sem permissão.'); x.oculto = true; grava(); return true; },
     verArquivo() { return null; },
     relatorio(tk, ini, fim) {
