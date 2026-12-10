@@ -166,6 +166,17 @@ nav button:nth-child(6) i{border-radius:0 50% 50% 0}
 .cmt .link{margin-left:6px;font-size:12px}
 .cmf{display:flex;gap:8px;margin-top:10px}
 .cmf input{flex:1;min-height:44px!important;padding:8px 12px!important}
+/* corrida */
+.tm{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pace{font-size:15px;color:var(--g);min-height:22px;margin:-4px 0 12px}
+.pace b{color:var(--ink)}
+.grp{background:var(--y);border-radius:16px;padding:14px 16px;margin:12px 0}
+.grp b{font-size:17px;display:block}
+.grp .tm{margin-top:10px}
+.grp input{background:#fff;border-color:#fff}
+.rn{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
+.rn .nm{font-size:15px}
+.rn .num{min-width:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -260,7 +271,8 @@ function telaLogin(msg = '') {
     <label class="field"><span>PIN</span><input id="lp" type="password" inputmode="numeric" autocomplete="current-password"></label>
     <div class="msg" id="lm">${esc(msg)}</div>
     <button class="btn full" id="lb">Entrar</button>
-    <p class="foot">Dados dos alunos são confidenciais e de uso exclusivo da equipe Orla e do próprio aluno.${DEMO ? '<br><b>Demonstração:</b> professor Pedro (direção) ou Douglas, PIN 0000. Aluna: (27) 99900-0000, PIN 0000.' : ''}</p>
+    ${al ? '<button class="btn out full" id="lcad" style="margin-top:10px">Primeiro acesso? Fazer meu cadastro</button>' : ''}
+    <p class="foot">Dados dos alunos são confidenciais e de uso exclusivo da equipe Orla e do próprio aluno.${DEMO ? '<br><b>Demonstração:</b> professor Pedro (direção) ou Douglas, PIN 0000. Aluna: (27) 99900-0000, PIN 0000. Só corrida: (27) 98800-0000, PIN 0000. Código do clube para cadastro: ORLA2027.' : ''}</p>
   </div>`;
   document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { S.modo = b.dataset.m; localStorage.setItem('orla_modo', S.modo); telaLogin(); });
   const go = async () => {
@@ -268,7 +280,7 @@ function telaLogin(msg = '') {
     try {
       if (al) {
         const r = await api('entrarAluno', $('#ln').value, $('#lp').value);
-        S.tokenAluno = r.token; S.nomeAluno = r.nome; localStorage.setItem('orla_aluno', r.token); localStorage.setItem('orla_nome_aluno', r.nome); localStorage.setItem('orla_tel', $('#ln').value);
+        S.tokenAluno = r.token; S.nomeAluno = r.nome; S.modAluno = r.modalidade || ''; localStorage.setItem('orla_mod_aluno', S.modAluno); localStorage.setItem('orla_aluno', r.token); localStorage.setItem('orla_nome_aluno', r.nome); localStorage.setItem('orla_tel', $('#ln').value);
       } else {
         const r = await api('entrar', $('#ln').value, $('#lp').value);
         S.token = r.token; localStorage.setItem('orla_token', r.token); localStorage.setItem('orla_nome', r.nome);
@@ -277,7 +289,53 @@ function telaLogin(msg = '') {
     } catch (e) { $('#lm').textContent = erroTxt(e); $('#lb').disabled = false; }
   };
   $('#lb').onclick = go;
+  if ($('#lcad')) $('#lcad').onclick = telaCadastro;
   $('#lp').onkeydown = e => { if (e.key === 'Enter') go(); };
+}
+/* ---------- autocadastro do aluno: link + código do clube enviado pela equipe ---------- */
+async function telaCadastro() {
+  $('#app').innerHTML = `<div class="login"><img src="${LOGO}" alt="Orla Club Brazil"><h1 style="margin-top:0">Meu cadastro</h1><div id="cad"><p class="sub">Carregando…</p></div></div>`;
+  let r;
+  try { r = await api('turmasCadastro'); } catch (e) { r = { aberto: false, turmas: [] }; }
+  const box = $('#cad'); if (!box) return;
+  if (!r.aberto) { box.innerHTML = `<p class="sub">O cadastro pelo app ainda não foi liberado. Peça seu acesso ao professor.</p><button class="btn out full" id="cv">Voltar</button>`; $('#cv').onclick = () => telaLogin(); return; }
+  const T = r.turmas;
+  box.innerHTML = `
+    <p class="sub">Leva 1 minuto. Depois você entra sempre com seu WhatsApp e o PIN que criar aqui.</p>
+    <label class="field"><span>Código do clube (está na mensagem da equipe)</span><input id="cc" type="text" autocapitalize="characters" autocomplete="off"></label>
+    <label class="field"><span>Nome e sobrenome</span><input id="cn" type="text" autocomplete="name"></label>
+    <label class="field"><span>WhatsApp com DDD</span><input id="ct" type="tel" inputmode="tel" autocomplete="tel" placeholder="(27) 99999-9999"></label>
+    <label class="field"><span>O que você faz no Orla?</span><select id="cm"><option value="Funcional">Treino integrado (funcional)</option><option value="Corrida">Running Club (corrida)</option><option value="Ambos">Os dois</option></select></label>
+    <label class="field"><span id="ctl">Sua turma</span><select id="cu"></select></label>
+    <label class="field"><span>Sexo (para o ranking)</span><select id="cx"><option value="">Escolha</option><option>Feminino</option><option>Masculino</option></select></label>
+    <div class="g2"><label class="field"><span>Crie um PIN (4 números)</span><input id="cp" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
+    <label class="field"><span>Repita o PIN</span><input id="cp2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label></div>
+    <div class="msg" id="cmg"></div>
+    <button class="btn full" id="cok">Criar meu acesso</button>
+    <button class="btn out full" id="cv" style="margin-top:10px">Já tenho cadastro</button>
+    <p class="foot">Seus dados ficam só com a equipe Orla. Guarde seu PIN: se esquecer, o professor gera um novo.</p>`;
+  const turmasDe = () => {
+    const m = $('#cm').value, corr = T.filter(t => t.tipo === 'Corrida'), func = T.filter(t => t.tipo !== 'Corrida');
+    const L = m === 'Corrida' ? corr : (func.length ? func : T);
+    $('#cu').closest('.field').classList.toggle('hidden', !L.length);
+    $('#ctl').textContent = m === 'Ambos' ? 'Sua turma do treino integrado (a corrida entra junto)' : 'Sua turma';
+    $('#cu').innerHTML = `<option value="">Escolha</option>` + L.map(t => `<option value="${esc(t.id)}">${esc(t.nome)}${t.horario ? ' · ' + esc(t.horario) : ''}${t.dias ? ' · ' + esc(t.dias) : ''}</option>`).join('');
+    if (L.length === 1) $('#cu').value = L[0].id;
+  };
+  $('#cm').onchange = turmasDe; turmasDe();
+  $('#cv').onclick = () => telaLogin();
+  $('#cok').onclick = async () => {
+    const msg = $('#cmg'); msg.textContent = '';
+    if ($('#cp').value !== $('#cp2').value) { msg.textContent = 'Os dois PINs não são iguais.'; return; }
+    if (!$('#cx').value) { msg.textContent = 'Escolha o sexo para entrar no ranking.'; return; }
+    const b = $('#cok'); b.disabled = true; b.textContent = 'Criando…';
+    try {
+      const r = await api('cadastrarAluno', { codigo: $('#cc').value, nome: $('#cn').value, tel: $('#ct').value, modalidade: $('#cm').value, turma: $('#cu').value, sexo: $('#cx').value, pin: $('#cp').value });
+      S.tokenAluno = r.token; S.nomeAluno = r.nome; S.modAluno = r.modalidade || ''; S.abaAluno = correMod(S.modAluno) ? 'corrida' : 'painel';
+      localStorage.setItem('orla_mod_aluno', S.modAluno); localStorage.setItem('orla_aluno', r.token); localStorage.setItem('orla_nome_aluno', r.nome); localStorage.setItem('orla_tel', $('#ct').value);
+      iniciar(); toast('Cadastro feito. Bem-vindo ao app do Orla!');
+    } catch (e) { msg.textContent = erroTxt(e); b.disabled = false; b.textContent = 'Criar meu acesso'; }
+  };
 }
 function sair() { S.token = ''; S.aba = 'chamada'; S.turma = ''; S.relTurma = ''; localStorage.removeItem('orla_token'); telaLogin(); }
 
@@ -287,7 +345,7 @@ async function iniciar() {
   $('#app').innerHTML = '<div class="login"><img src="' + LOGO + '" alt="Orla Club Brazil"><p class="sub">Carregando…</p></div>';
   try {
     const d = await api('carregar', S.token);
-    Object.assign(S, { eu: d.eu, turmas: d.turmas, alunos: d.alunos, msg: d.msg, alertaFaltas: d.alertaFaltas, equipe: d.equipe || [] });
+    Object.assign(S, { eu: d.eu, turmas: d.turmas, alunos: d.alunos, msg: d.msg, alertaFaltas: d.alertaFaltas, equipe: d.equipe || [], codigo: d.codigo || '' });
     if (!S.turma || !S.turmas.some(t => t.id === S.turma)) S.turma = turmaSugerida();
     if (S.aba === 'equipe' && !S.eu.direcao) S.aba = 'chamada';
     moldura(); ir(S.aba);
@@ -344,16 +402,21 @@ async function telaChamada() {
   document.querySelectorAll('#tc .chip').forEach(b => b.onclick = () => { S.turma = b.dataset.t; telaChamada(); });
   try {
     const r = await api('abrirChamada', S.token, S.data, S.turma);
-    S.salvoHora = ''; S.presentes = new Set(r.presentes); S.emOutra = new Set(r.emOutraTurma); S.feita = r.feita; S.por = r.por;
+    S.salvoHora = ''; S.presentes = new Set(r.presentes); S.emOutra = new Set(r.emOutraTurma); S.feita = r.feita; S.por = r.por; S.kmGrupo = r.km ? String(r.km).replace('.', ',') : '';
     desenharChamada();
   } catch (e) { tratarErro(e); }
 }
+const turmaObj = id => S.turmas.find(t => t.id === id) || {};
+const naTurma = (a, t) => a.turma === t.id || (t.tipo === 'Corrida' && correMod(a.modalidade));
 function desenharChamada() {
-  const al = S.alunos.filter(a => a.turma === S.turma && (a.ativo || S.presentes.has(a.id))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+  const T = turmaObj(S.turma), corrida = T.tipo === 'Corrida';
+  const al = S.alunos.filter(a => naTurma(a, T) && (a.ativo || S.presentes.has(a.id))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
   const faltantes = al.filter(a => !S.presentes.has(a.id) && !S.emOutra.has(a.id));
   const n = al.filter(a => S.presentes.has(a.id)).length;
   $('#cl').innerHTML = !al.length ? `<p class="empty">Nenhum aluno nesta turma. Cadastre na aba Alunos.</p>` : `
     <div class="count"><b>${n}</b><span>de ${al.length} presentes · ${esc(diaExtenso(S.data))}</span></div>
+    ${corrida ? `<label class="field" style="margin:4px 0 10px"><span>Percurso do treino de hoje (km)</span><input id="kmg" type="text" inputmode="decimal" placeholder="Ex.: 8" value="${esc(S.kmGrupo || '')}"></label>
+      <p class="sub" style="margin:-6px 0 10px;font-size:13px">Com o percurso preenchido, quem veio só confirma o treino no app e digita o tempo.</p>` : ''}
     <div class="status" id="st">${S.feita ? 'Chamada salva' + (S.salvoHora ? ' às ' + S.salvoHora : '') + (S.por && S.por !== S.eu.nome ? ' por ' + esc(S.por) : '') + '.' : 'Toque no nome de quem veio. Salva sozinho.'}</div>
     <ul class="list" id="ls">${al.map(a => `
       <li><button class="al${S.presentes.has(a.id) ? ' on' : ''}" data-id="${a.id}" aria-pressed="${S.presentes.has(a.id)}">
@@ -362,6 +425,7 @@ function desenharChamada() {
     ${S.feita || n ? `
     <h2><span class="ci"></span>Faltaram ${esc(diaExtenso(S.data))} (${faltantes.length})</h2>
     ${faltantes.length ? faltantes.map(a => `<div class="item"><span class="nm">${esc(a.nome)}</span>${waBtn(a, S.msg.falta, 'de ' + diaExtenso(S.data), 'Mensagem')}</div>`).join('') : '<p class="empty">Turma completa.</p>'}` : ''}`;
+  const kg = $('#kmg'); if (kg) kg.oninput = () => { S.kmGrupo = kg.value.trim(); agendarSalvar(); };
   document.querySelectorAll('#ls .al').forEach(b => b.onclick = () => {
     const id = b.dataset.id;
     S.presentes.has(id) ? S.presentes.delete(id) : S.presentes.add(id);
@@ -377,9 +441,9 @@ function agendarSalvar() {
 async function salvarAgora() {
   if (salvando) { pendente = true; return; }
   salvando = true;
-  const data = S.data, turma = S.turma, ids = [...S.presentes];
+  const data = S.data, turma = S.turma, ids = [...S.presentes], km = turmaObj(turma).tipo === 'Corrida' ? S.kmGrupo || '' : undefined;
   try {
-    const r = await api('salvarChamada', S.token, data, turma, ids);
+    const r = await api('salvarChamada', S.token, data, turma, ids, km);
     S.feita = true; S.por = S.eu.nome; S.salvoHora = r.hora.slice(-5);
     const st = $('#st'); if (st && S.data === data && S.turma === turma) { st.textContent = `Chamada salva às ${r.hora.slice(-5)} · ${r.total} presentes.`; }
     if (!document.querySelector('#cl h2') && S.aba === 'chamada') desenharChamada();
@@ -405,11 +469,11 @@ function telaAlunos() {
   let filtro = '';
   const desenhar = () => {
     const q = $('#bq').value.trim().toLowerCase();
-    let l = S.alunos.filter(a => filtro === '_inativos' ? !a.ativo : a.ativo && (!filtro || a.turma === filtro));
+    let l = S.alunos.filter(a => filtro === '_inativos' ? !a.ativo : a.ativo && (!filtro || naTurma(a, turmaObj(filtro))));
     if (q) l = l.filter(a => a.nome.toLowerCase().includes(q));
     l.sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
     $('#la').innerHTML = l.length ? `<p class="sub" style="margin:6px 0">${l.length} aluno${l.length > 1 ? 's' : ''}</p>` + l.map(a => `
-      <div class="item"><button class="al" style="padding:0;min-height:44px" data-id="${a.id}"><span class="nm">${esc(a.nome)}<small>${esc(turmaNome(a.turma))}${a.tel ? ' · ' + esc(telFmt(a.tel)) : ''}</small></span></button>
+      <div class="item"><button class="al" style="padding:0;min-height:44px" data-id="${a.id}"><span class="nm">${esc(a.nome)}${a.por === 'autocadastro' && a.desde >= somaDias(hojeISO(), -14) ? ' <span class="tag y">novo</span>' : ''}<small>${esc(turmaNome(a.turma))}${correMod(a.modalidade) ? ' · ' + (a.modalidade === 'Ambos' ? 'funcional e corrida' : 'corrida') : ''}${a.tel ? ' · ' + esc(telFmt(a.tel)) : ''}</small></span></button>
       ${a.tel ? `<a class="wa" href="https://wa.me/${telBR(a.tel)}" target="_blank" rel="noopener" aria-label="WhatsApp de ${esc(a.nome)}">${WA_ICON}</a>` : '<span class="tag">sem telefone</span>'}</div>`).join('')
       : '<p class="empty">Nenhum aluno aqui ainda.</p>';
     document.querySelectorAll('#la .al').forEach(b => b.onclick = () => formAluno(S.alunos.find(a => a.id === b.dataset.id)));
@@ -427,11 +491,13 @@ function folha(html, aoMontar) {
 }
 function opcoesTurma(sel) { return S.turmas.map(t => `<option value="${t.id}"${t.id === sel ? ' selected' : ''}>${esc(t.nome)}${t.horario ? ' · ' + esc(t.horario) : ''}</option>`).join(''); }
 function formAluno(a) {
-  const novo = !a; a = a || { nome: '', tel: '', turma: S.turma || (S.turmas[0] || {}).id, ativo: true };
+  const novo = !a; a = a || { nome: '', tel: '', turma: S.turma || (S.turmas[0] || {}).id, ativo: true, modalidade: turmaObj(S.turma).tipo === 'Corrida' ? 'Corrida' : 'Funcional' };
   folha(`<h3>${novo ? 'Novo aluno' : 'Editar aluno'}</h3>
     <label class="field"><span>Nome completo</span><input id="fn" type="text" value="${esc(a.nome)}" autocomplete="off"></label>
     <label class="field"><span>WhatsApp com DDD</span><input id="fp" type="tel" inputmode="tel" placeholder="(27) 99999-9999" value="${esc(telFmt(a.tel))}"></label>
-    <label class="field"><span>Turma</span><select id="fs">${opcoesTurma(a.turma)}</select></label>
+    <label class="field"><span>Modalidade</span><select id="fmo">${MODAL.map(o => `<option${o === (a.modalidade || 'Funcional') ? ' selected' : ''}>${o}</option>`).join('')}</select></label>
+    <p class="sub" style="margin:-8px 0 14px;font-size:13px">Corrida ou Ambos: o aluno aparece na chamada da corrida e ganha a aba Corrida no app.</p>
+    <label class="field"><span>Turma principal</span><select id="fs">${opcoesTurma(a.turma)}</select></label>
     <div class="g2"><label class="field"><span>Sexo</span><select id="fx">${['', 'Feminino', 'Masculino'].map(o => `<option${o === (a.sexo || '') ? ' selected' : ''}>${o}</option>`).join('')}</select></label>
     <label class="field"><span>Nível</span><select id="fv">${['', 'Iniciante', 'Intermediário', 'Avançado'].map(o => `<option${o === (a.nivel || '') ? ' selected' : ''}>${o}</option>`).join('')}</select></label></div>
     ${novo ? '' : `<button class="btn out full" id="fe" style="margin:0 0 14px">Evolução, avaliações e acesso do aluno</button>`}
@@ -443,12 +509,12 @@ function formAluno(a) {
     if (!novo) d.querySelector('#fe').onclick = () => painelAlunoProf(a);
     d.querySelector('#fo').onclick = async () => {
       const b = d.querySelector('#fo'); b.disabled = true;
-      const dados = { id: a.id, nome: d.querySelector('#fn').value, tel: d.querySelector('#fp').value, turma: d.querySelector('#fs').value, sexo: d.querySelector('#fx').value, nivel: d.querySelector('#fv').value, ativo: novo ? true : d.querySelector('#fa').checked };
+      const dados = { id: a.id, nome: d.querySelector('#fn').value, tel: d.querySelector('#fp').value, turma: d.querySelector('#fs').value, sexo: d.querySelector('#fx').value, nivel: d.querySelector('#fv').value, modalidade: d.querySelector('#fmo').value, ativo: novo ? true : d.querySelector('#fa').checked };
       try {
         const id = await api('salvarAluno', S.token, dados);
         const tel = String(dados.tel).replace(/\D/g, '');
-        if (novo) S.alunos.push({ id, nome: dados.nome.trim(), tel, turma: dados.turma, sexo: dados.sexo, nivel: dados.nivel, ativo: true, desde: hojeISO() });
-        else Object.assign(a, { nome: dados.nome.trim(), tel, turma: dados.turma, sexo: dados.sexo, nivel: dados.nivel, ativo: dados.ativo });
+        if (novo) S.alunos.push({ id, nome: dados.nome.trim(), tel, turma: dados.turma, sexo: dados.sexo, nivel: dados.nivel, modalidade: dados.modalidade, ativo: true, desde: hojeISO() });
+        else Object.assign(a, { nome: dados.nome.trim(), tel, turma: dados.turma, sexo: dados.sexo, nivel: dados.nivel, modalidade: dados.modalidade, ativo: dados.ativo });
         fechar(); toast(novo ? 'Aluno cadastrado' : 'Alterações salvas'); ir(S.aba);
       } catch (e) { d.querySelector('#fm').textContent = erroTxt(e); b.disabled = false; }
     };
@@ -463,7 +529,10 @@ const BIO = [['peso', 'Peso', 'kg'], ['gordura', 'Gordura corporal', '%'], ['mas
 const BIO_GRAF = ['peso', 'gordura', 'massaMuscular'];
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const mesAno = iso => MESES[+iso.slice(5, 7) - 1] + '/' + iso.slice(2, 4);
-const fmtN = (v, u) => v == null ? '—' : String(Math.round(v * 10) / 10).replace('.', ',') + (u ? (u === '%' ? '%' : ' ' + u) : '');
+const fmtN = (v, u) => v == null ? '—' : u === 'tempo' ? tempoPts(v) : String(Math.round(v * 10) / 10).replace('.', ',') + (u ? (u === '%' ? '%' : ' ' + u) : '');
+const kmTxt = v => String(Math.round((v || 0) * 10) / 10).replace('.', ',');
+const MODAL = ['Funcional', 'Corrida', 'Ambos'];
+const correMod = m => m === 'Corrida' || m === 'Ambos';
 
 // Série de um campo ao longo das avaliações (ignora vazios)
 const serie = (lista, k) => lista.filter(x => x[k] != null && !isNaN(x[k])).map(x => ({ d: x.data, v: Number(x[k]) }));
@@ -483,8 +552,34 @@ function deltaBio(s, u) {
 }
 const fig = (s, u) => `<div class="fig" data-u="${u}" data-pts='${esc(JSON.stringify(s))}'></div>`;
 
+// Teste de 3 km: menos tempo = evolução; mais tempo vira "nova referência", sem vermelho
+function deltaTeste(s) {
+  if (s.length < 2) return s.length ? '<span class="dl">primeiro teste</span>' : '';
+  const a = s[0].v, b = s[s.length - 1].v, dif = a - b;
+  if (dif > 0) return `<span class="dl up">${tempoPts(dif)} mais rápido desde ${mesAno(s[0].d)}</span>`;
+  if (dif === 0) return `<span class="dl">mesmo tempo desde ${mesAno(s[0].d)}</span>`;
+  return `<span class="dl">nova referência em ${mesAno(s[s.length - 1].d)}</span>`;
+}
+function testeHTML(testes, ehAluno) {
+  const s = (testes || []).map(t => ({ d: t.data, v: t.seg })), u = s[s.length - 1];
+  return `<h2><span class="sq" style="border-radius:0 0 0 100%"></span>Teste de 3 km</h2>
+    <p class="sub" style="margin-top:-4px">Feito com o professor a cada trimestre. É ele que mostra a evolução do seu pace.</p>
+    ${s.length ? `<div class="cds"><div class="cd"><div class="cdh"><span class="cdn">Tempo nos 3 km</span><b>${tempoPts(u.v)}</b></div>
+      <span class="dl">pace ${tempoPts(u.v / 3)} por km</span>${deltaTeste(s)}${fig(s, 'tempo')}</div></div>`
+      : `<p class="empty">${ehAluno ? 'Seu primeiro teste de 3 km aparece aqui.' : 'Nenhum teste de 3 km ainda.'}</p>`}`;
+}
+function kmMesesHTML(porMes) {
+  const h = hojeISO(), ult = []; let [y, m] = h.split('-').map(Number);
+  for (let i = 0; i < 6; i++) { ult.unshift(`${y}-${String(m).padStart(2, '0')}`); m--; if (!m) { m = 12; y--; } }
+  const max = Math.max(1, ...ult.map(k => (porMes[k] || {}).km || 0));
+  return ult.map(k => `<div class="item"><span class="nm" style="flex:none;width:72px">${mesAno(k + '-01')}</span><span class="barw" style="max-width:none"><i style="width:${((porMes[k] || {}).km || 0) / max * 100}%"></i></span><span class="num" style="min-width:58px">${kmTxt((porMes[k] || {}).km)} km</span></div>`).join('');
+}
 function evolucaoHTML(d, ehAluno) {
   const av = d.avaliacoes || [], bi = d.bios || [];
+  const c = d.corrida, mod = d.modalidade || 'Funcional';
+  const corridaHTML = !ehAluno && c && (correMod(mod) || c.testes.length || c.corridas.length) ? `${testeHTML(c.testes, false)}
+    <h2><span class="sq" style="border-radius:50%"></span>Km lançados por mês</h2>${kmMesesHTML(c.porMes)}` : '';
+  if (mod === 'Corrida') return corridaHTML;
   const forca = EXS.map(([k, n]) => {
     const s = serie(av, k);
     return `<div class="cd"><div class="cdh"><span class="cdn">${n}</span><b>${s.length ? fmtN(s[s.length - 1].v, 'kg') : '—'}</b></div>${deltaForca(s)}${s.length ? fig(s, 'kg') : ''}</div>`;
@@ -503,7 +598,7 @@ function evolucaoHTML(d, ehAluno) {
     <h2><span class="sq" style="border-radius:50%"></span>Composição corporal</h2>
     ${bi.length ? `<div class="cds">${graf}</div>${tabela}
       ${ultima.arquivo ? `<button class="btn out full" data-arq="${ultima.id}" style="margin-top:12px">Ver relatório completo de ${mesAno(ultima.data)}</button>` : ''}`
-      : `<p class="empty">${ehAluno ? 'Sua bioimpedância aparece aqui depois da primeira medição.' : 'Nenhuma bioimpedância ainda.'}</p>`}`;
+      : `<p class="empty">${ehAluno ? 'Sua bioimpedância aparece aqui depois da primeira medição.' : 'Nenhuma bioimpedância ainda.'}</p>`}${corridaHTML}`;
 }
 
 function ligarEvolucao(raiz, token) {
@@ -536,7 +631,7 @@ function desenharFigs(raiz) {
         <line x1="${pl}" x2="${W - pr}" y1="${H - pb}" y2="${H - pb}" stroke="#e2e2e2"/>
         <path d="${path}" fill="none" stroke="#111" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
         ${s.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.v)}" r="${i === s.length - 1 ? 5 : 4}" fill="${i === s.length - 1 ? '#111' : '#fff'}" stroke="#111" stroke-width="2"/>`).join('')}
-        <text x="${x(s.length - 1) + 9}" y="${y(last.v) + 4}" font-size="13" font-weight="600" fill="#111">${fmtN(last.v, '')}</text>
+        <text x="${x(s.length - 1) + 9}" y="${y(last.v) + 4}" font-size="13" font-weight="600" fill="#111">${fmtN(last.v, u === 'tempo' ? u : '')}</text>
         <text x="${pl}" y="${H - 4}" font-size="12" fill="#6e6e6e">${mesAno(s[0].d)}</text>
         ${s.length > 1 ? `<text x="${W - pr}" y="${H - 4}" font-size="12" fill="#6e6e6e" text-anchor="end">${mesAno(last.d)}</text>` : ''}
         <line class="xh" x1="0" x2="0" y1="${pt - 6}" y2="${H - pb}" stroke="#9a9a9a" stroke-width="1" visibility="hidden"/>
@@ -560,12 +655,14 @@ function desenharFigs(raiz) {
 /* ---------- ÁREA DO ALUNO ---------- */
 async function telaAluno() {
   S.abaAluno = S.abaAluno || localStorage.getItem('orla_aba_aluno') || 'mural';
+  S.modAluno = S.modAluno || localStorage.getItem('orla_mod_aluno') || '';
+  if (S.abaAluno === 'corrida' && !correMod(S.modAluno)) S.abaAluno = 'mural';
   $('#app').innerHTML = `
   <div class="wrap">
     <header><img src="${LOGO}" alt="Orla Club Brazil"><div class="who"><b id="an">&nbsp;</b><button class="link" id="out">sair</button></div></header>
     <main id="main"></main>
   </div>
-  <nav><div class="in"><button data-al="mural"><i></i>Mural</button><button data-al="painel"><i></i>Meu Orla</button></div></nav>`;
+  <nav><div class="in"><button data-al="mural"><i></i>Mural</button>${correMod(S.modAluno) ? '<button data-al="corrida"><i></i>Corrida</button>' : ''}<button data-al="painel"><i></i>Meu Orla</button></div></nav>`;
   $('#out').onclick = sairAluno;
   document.querySelectorAll('[data-al]').forEach(b => b.onclick = () => irAluno(b.dataset.al));
   irAluno(S.abaAluno);
@@ -574,7 +671,7 @@ function irAluno(aba) {
   S.abaAluno = aba; localStorage.setItem('orla_aba_aluno', aba);
   document.querySelectorAll('[data-al]').forEach(b => b.setAttribute('aria-current', b.dataset.al === aba ? 'page' : 'false'));
   window.scrollTo(0, 0);
-  if (aba === 'mural') telaMural($('#main')); else painelAluno();
+  if (aba === 'mural') telaMural($('#main')); else if (aba === 'corrida') telaCorrida(); else painelAluno();
   const nm = S.nomeAluno || localStorage.getItem('orla_nome_aluno'); if (nm) $('#an').textContent = primeiroNome(nm);
 }
 async function painelAluno() {
@@ -584,6 +681,7 @@ async function painelAluno() {
   try { d = await api('meuPainel', S.tokenAluno); } catch (e) { if (/SESSAO/.test(erroTxt(e))) return sairAluno(); return tratarErro(e); }
   S.nomeAluno = d.nome; $('#an').textContent = primeiroNome(d.nome);
   if (d.pontos) S.regrasPost = d.pontos.regras.POST;
+  if (modAluno(d.modalidade)) return;
   const h = hojeISO(), mes = h.slice(0, 7), ano = h.slice(0, 4);
   const tm = d.treinosMes || {};
   const noAno = Object.keys(tm).filter(m => m.startsWith(ano)).reduce((s, m) => s + tm[m], 0);
@@ -595,7 +693,7 @@ async function painelAluno() {
     <div class="tiles">
       <div class="tile y"><b>${tm[mes] || 0}</b><span>treinos em ${MESES[+mes.slice(5) - 1]}</span></div>
       <div class="tile"><b>${noAno}</b><span>treinos em ${ano}</span></div>
-      <div class="tile"><b>${(d.avaliacoes || []).length}</b><span>avaliações de força</span></div>
+      ${d.modalidade === 'Corrida' ? `<div class="tile"><b>${pts(d.pontos && d.pontos.ano.eu ? d.pontos.ano.eu.pTeste : 0)}</b><span>pts de evolução no teste de 3 km</span></div>` : `<div class="tile"><b>${(d.avaliacoes || []).length}</b><span>avaliações de força</span></div>`}
     </div>
     ${pontosAlunoHTML(d.pontos)}
     <div id="ev">${evolucaoHTML(d, true)}</div>
@@ -605,21 +703,97 @@ async function painelAluno() {
   desenharPontosAluno();
   ligarEvolucao($('#ev'), S.tokenAluno);
 }
-function sairAluno() { S.tokenAluno = ''; S.nomeAluno = ''; localStorage.removeItem('orla_aluno'); localStorage.removeItem('orla_nome_aluno'); telaLogin(); }
+// Guarda a modalidade; se mudou (ex.: virou aluno de corrida), redesenha a navegação. Devolve true se redesenhou.
+function modAluno(m) {
+  if (!m || m === S.modAluno) return false;
+  S.modAluno = m; localStorage.setItem('orla_mod_aluno', m);
+  telaAluno(); return true;
+}
+async function telaCorrida() {
+  const m = $('#main');
+  m.innerHTML = '<p class="empty" style="margin-top:24px">Carregando…</p>';
+  let c;
+  try { c = await api('minhaCorrida', S.tokenAluno); }
+  catch (e) { const t = erroTxt(e); if (/SESSAO/.test(t)) return sairAluno(); if (/Função inválida/.test(t)) { m.innerHTML = '<h1>Corrida</h1><p class="empty">A área de corrida entra no ar em breve.</p>'; return; } return tratarErro(e); }
+  if (modAluno(c.modalidade)) return;
+  if (S.abaAluno !== 'corrida') return;
+  const mes = hojeISO().slice(0, 7), pm = c.porMes[mes] || { km: 0, seg: 0, n: 0 };
+  m.innerHTML = `
+    <h1>Corrida</h1>
+    <p class="sub">Orla Running Club. Lance km e tempo de cada corrida, que o app calcula o pace.</p>
+    ${c.grupo.map(g => `<div class="grp" data-g="${g.data}" data-km="${g.km}">
+      <b>Treino do grupo · ${esc(diaExtenso(g.data))} · ${kmTxt(g.km)} km</b>
+      <span style="font-size:14px">Você estava lá. Quanto tempo levou?</span>
+      ${campoTempo('g' + g.data.replace(/-/g, ''), '')}
+      <button class="btn full" data-gok="${g.data}">Registrar ${kmTxt(g.km)} km</button>
+      <button class="link" data-gkm="${g.data}" style="margin-top:8px">corri outra distância</button></div>`).join('')}
+    <button class="btn full" id="nc" style="margin:10px 0 4px">+ Registrar corrida</button>
+    <div class="tiles">
+      <div class="tile y"><b>${kmTxt(pm.km)}</b><span>km em ${MESES[+mes.slice(5) - 1]}</span></div>
+      <div class="tile"><b>${pm.n}</b><span>${pm.n === 1 ? 'corrida' : 'corridas'} em ${MESES[+mes.slice(5) - 1]}</span></div>
+      <div class="tile"><b>${pm.km ? tempoPts(pm.seg / pm.km) : '—'}</b><span>pace médio do mês (por km)</span></div>
+    </div>
+    <div id="ev">${testeHTML(c.testes, true)}</div>
+    <h2><span class="sq" style="border-radius:50%"></span>Km por mês</h2>
+    ${kmMesesHTML(c.porMes)}
+    <h2><span class="sq"></span>Suas últimas corridas</h2>
+    ${c.corridas.length ? c.corridas.slice(0, 10).map(r => `<div class="rn"><span class="nm">${br(r.data)}${r.origem === 'grupo' ? ' <span class="tag">grupo</span>' : ''}<small>${tempoPts(r.seg)} · pace ${tempoPts(r.seg / r.km)}</small></span><span class="num">${kmTxt(r.km)} km</span><button class="link" data-del="${esc(r.id)}">apagar</button></div>`).join('') : '<p class="empty">Nenhuma corrida lançada ainda. Leva 10 segundos: km e tempo, direto da tela do relógio.</p>'}
+    <p class="foot">Cada dia com corrida lançada conta como 1 dia de treino para os pontos e o sorteio. Km não vale pontos: o que conta é a constância e a evolução no teste de 3 km. Corra no ritmo que o seu treino prescreve.</p>`;
+  desenharFigs($('#ev'));
+  $('#nc').onclick = () => formCorrida();
+  document.querySelectorAll('[data-gok]').forEach(b => b.onclick = async () => {
+    const box = b.closest('.grp'), p = 'g' + box.dataset.g.replace(/-/g, ''), tempo = lerTempo(box, p);
+    if (!segPts(tempo)) { toast('Digite o tempo (minutos e segundos).'); return; }
+    b.disabled = true;
+    try { const r = await api('registrarCorrida', S.tokenAluno, { data: box.dataset.g, km: box.dataset.km, tempo, origem: 'grupo' }); toast('Corrida registrada · pace ' + r.pace); telaCorrida(); }
+    catch (e) { b.disabled = false; tratarErro(e); }
+  });
+  document.querySelectorAll('[data-gkm]').forEach(b => b.onclick = () => formCorrida({ data: b.dataset.gkm, origem: 'grupo' }));
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { await api('apagarCorrida', S.tokenAluno, b.dataset.del); toast('Corrida apagada'); telaCorrida(); } catch (e) { b.disabled = false; tratarErro(e); }
+  });
+}
+function formCorrida(pre) {
+  pre = pre || {};
+  const h = hojeISO();
+  folha(`<h3>Registrar corrida</h3>
+    <label class="field"><span>Distância (km)</span><input id="ck" type="text" inputmode="decimal" placeholder="Ex.: 8,2" value="${pre.km ? kmTxt(pre.km) : ''}"></label>
+    ${campoTempo('ct', 'Tempo total')}
+    <p class="pace" id="cp"></p>
+    <label class="field"><span>Dia</span><input id="cd" type="date" value="${pre.data || h}" max="${h}" min="${somaDias(h, -30)}"></label>
+    <div class="msg" id="cm"></div>
+    <div class="row"><button class="btn out" id="cc">Cancelar</button><button class="btn" id="cs" style="flex:1">Salvar</button></div>`, (d, fechar) => {
+    const km = () => Number(d.querySelector('#ck').value.replace(',', '.'));
+    const pv = () => { const s = segPts(lerTempo(d, 'ct')), k = km(); d.querySelector('#cp').innerHTML = s && k > 0 ? `Pace: <b>${tempoPts(s / k)}</b> por km` : ''; };
+    d.querySelectorAll('#ck,#ctm,#cts').forEach(i => i.oninput = pv);
+    d.querySelector('#cc').onclick = fechar;
+    d.querySelector('#cs').onclick = async () => {
+      const b = d.querySelector('#cs'); b.disabled = true;
+      try {
+        const r = await api('registrarCorrida', S.tokenAluno, { data: d.querySelector('#cd').value, km: d.querySelector('#ck').value, tempo: lerTempo(d, 'ct'), origem: pre.origem || 'aluno' });
+        fechar(); toast('Corrida registrada · pace ' + r.pace); telaCorrida();
+      } catch (e) { d.querySelector('#cm').textContent = erroTxt(e); b.disabled = false; }
+    };
+    setTimeout(() => d.querySelector(pre.km ? '#ctm' : '#ck').focus(), 50);
+  });
+}
+function sairAluno() { S.tokenAluno = ''; S.nomeAluno = ''; S.modAluno = ''; localStorage.removeItem('orla_mod_aluno'); localStorage.removeItem('orla_aluno'); localStorage.removeItem('orla_nome_aluno'); telaLogin(); }
 
 /* ---------- PROFESSOR: evolução, avaliações e acesso do aluno ---------- */
 async function painelAlunoProf(a) {
   folha(`<h3>${esc(a.nome)}</h3>
     <div class="row" style="flex-wrap:wrap;margin-bottom:6px">
-      <button class="btn sm" id="pxf">+ Força</button><button class="btn sm" id="pxb">+ Bioimpedância</button><button class="btn sm out" id="pxa">Acesso do aluno</button>
+      ${a.modalidade === 'Corrida' ? '' : '<button class="btn sm" id="pxf">+ Força</button><button class="btn sm" id="pxb">+ Bioimpedância</button>'}${correMod(a.modalidade) ? '<button class="btn sm" id="pxt">+ Teste 3 km</button>' : ''}<button class="btn sm out" id="pxa">Acesso do aluno</button>
     </div><div id="ph"><p class="empty">Carregando…</p></div>`, async (d, fechar) => {
     let h = { avaliacoes: [], bios: [] };
     const carregarH = async () => {
       try { h = await api('historicoAluno', S.token, a.id); d.querySelector('#ph').innerHTML = evolucaoHTML(h, false); ligarEvolucao(d.querySelector('#ph'), S.token); }
       catch (e) { tratarErro(e); }
     };
-    d.querySelector('#pxf').onclick = () => formForca(a, h, carregarH);
-    d.querySelector('#pxb').onclick = () => formBio(a, h, carregarH);
+    if (d.querySelector('#pxf')) d.querySelector('#pxf').onclick = () => formForca(a, h, carregarH);
+    if (d.querySelector('#pxb')) d.querySelector('#pxb').onclick = () => formBio(a, h, carregarH);
+    if (d.querySelector('#pxt')) d.querySelector('#pxt').onclick = () => formTeste(a, h, carregarH);
     d.querySelector('#pxa').onclick = () => formAcesso(a);
     carregarH();
   });
@@ -640,6 +814,30 @@ function formForca(a, h, depois) {
       EXS.forEach(([k]) => av[k] = d.querySelector('#e_' + k).value.trim());
       try { await api('salvarAvaliacao', S.token, av); fechar(); toast('Avaliação salva'); depois(); }
       catch (e) { d.querySelector('#am').textContent = erroTxt(e); b.disabled = false; }
+    };
+  });
+}
+// Tempo em dois campos numéricos (minutos e segundos): no celular o teclado numérico não tem ":"
+const campoTempo = (p, rot) => `${rot ? `<span class="sub" style="display:block;font-size:14px;margin:0 0 5px">${rot}</span>` : ''}<div class="tm">
+  <label class="field"><input id="${p}m" type="text" inputmode="numeric" placeholder="min" aria-label="Minutos"></label>
+  <label class="field"><input id="${p}s" type="text" inputmode="numeric" placeholder="seg" aria-label="Segundos"></label></div>`;
+const lerTempo = (raiz, p) => { const m = raiz.querySelector('#' + p + 'm').value.trim(), x = raiz.querySelector('#' + p + 's').value.trim(); return m || x ? (m || '0') + ':' + (x || '0') : ''; };
+function formTeste(a, h, depois) {
+  const ult = ((h.corrida || {}).testes || []).slice(-1)[0];
+  folha(`<h3>Teste de 3 km</h3><p class="sub">${esc(a.nome)} · tempo total nos 3 km.${ult ? ' Último: ' + tempoPts(ult.seg) + ' (' + mesAno(ult.data) + ').' : ''}</p>
+    <label class="field"><span>Data</span><input id="kd" type="date" value="${hojeISO()}" max="${hojeISO()}"></label>
+    ${campoTempo('kt', 'Tempo')}
+    <p class="pace" id="kp"></p>
+    <label class="field"><span>Observação (opcional)</span><input id="ko" type="text" placeholder="Ex.: vento forte, areia fofa"></label>
+    <div class="msg" id="km"></div>
+    <div class="row"><button class="btn out" id="kc">Cancelar</button><button class="btn" id="ks" style="flex:1">Salvar teste</button></div>`, (d, fechar) => {
+    const pv = () => { const s = segPts(lerTempo(d, 'kt')); d.querySelector('#kp').innerHTML = s ? `Pace: <b>${tempoPts(s / 3)}</b> por km` : ''; };
+    d.querySelectorAll('#ktm,#kts').forEach(i => i.oninput = pv);
+    d.querySelector('#kc').onclick = fechar;
+    d.querySelector('#ks').onclick = async () => {
+      const b = d.querySelector('#ks'); b.disabled = true;
+      try { await api('salvarTeste3k', S.token, { alunoId: a.id, data: d.querySelector('#kd').value, tempo: lerTempo(d, 'kt'), obs: d.querySelector('#ko').value }); fechar(); toast('Teste salvo'); depois(); }
+      catch (e) { d.querySelector('#km').textContent = /Função inválida/.test(erroTxt(e)) ? 'A corrida entra no ar em breve.' : erroTxt(e); b.disabled = false; }
     };
   });
 }
@@ -691,7 +889,7 @@ async function formAcesso(a, novo = false) {
     const r = await api('acessoAluno', S.token, a.id, novo);
     a.temAcesso = true;
     const link = APP_LINK ? APP_LINK + '#aluno' : '(link do app)';
-    const txt = `Oi, ${primeiroNome(r.nome)}! Sua área de aluno do Orla já está no ar. Lá você acompanha suas avaliações de força, sua bioimpedância e seus treinos.\n\nLink: ${link}\nEntre com este WhatsApp e o PIN ${r.pin}.\n\nDica: adicione à tela inicial do celular para abrir como app.`;
+    const txt = `Oi, ${primeiroNome(r.nome)}! Sua área de aluno do Orla já está no ar. Lá você acompanha ${a.modalidade === 'Corrida' ? 'suas corridas, seu teste de 3 km e seus treinos' : correMod(a.modalidade) ? 'suas avaliações, suas corridas e seus treinos' : 'suas avaliações de força, sua bioimpedância e seus treinos'}.\n\nLink: ${link}\nEntre com este WhatsApp e o PIN ${r.pin}.\n\nDica: adicione à tela inicial do celular para abrir como app.`;
     folha(`<h3>Acesso do aluno</h3>
       <p class="sub">${esc(r.nome)} entra com o WhatsApp ${esc(telFmt(r.tel))} e o PIN abaixo.</p>
       <div class="box" style="text-align:center"><span class="sub" style="display:block;margin:0">PIN</span><b style="font-size:40px;letter-spacing:.12em">${esc(r.pin)}</b></div>
@@ -749,13 +947,14 @@ function desenharRel() {
     ${aulas ? `<h2><span class="sq"></span>Quem faltou</h2>
       ${falt.length ? falt.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${esc(turmaNome(x.turma))}</small></span><span class="num">${x.faltas}</span><span class="tag">falta${x.faltas > 1 ? 's' : ''}</span>${waBtn(x, S.msg.falta, S.periodo === 'semana' ? 'desta semana' : 'dos últimos dias', '')}</div>`).join('') : '<p class="empty">Ninguém faltou. Ótima semana.</p>'}
     <h2><span class="sq" style="border-radius:50%"></span>Treinos por aluno</h2>
-      ${trein.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${x.treinos} de ${x.aulas} aulas da turma</small></span><span class="barw"><i style="width:${x.treinos / max * 100}%"></i></span><span class="num">${x.treinos}</span></div>`).join('')}
+      <p class="sub" style="margin-top:-4px">Aulas com presença. Atividades extras (corrida lançada ou foto no mural em dia sem aula) aparecem à parte.</p>
+      ${trein.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${x.treinos} de ${x.aulas} aulas da turma${x.extras ? ' · +' + x.extras + ' ' + (x.extras === 1 ? 'atividade extra' : 'atividades extras') : ''}</small></span><span class="barw"><i style="width:${x.treinos / max * 100}%"></i></span><span class="num">${x.treinos}</span></div>`).join('')}
     <div style="margin-top:22px" class="row"><button class="btn out full" id="sh">Compartilhar resumo</button></div>` : ''}`;
   const sh = $('#sh');
   if (sh) sh.onclick = () => {
     const txt = `Chamada Orla · ${rot} (${br(r.ini)} a ${br(r.fim)})${S.relTurma ? ' · ' + turmaNome(S.relTurma) : ''}\nPresença média: ${taxa}%\n\n` +
       (alerta.length ? `Atenção (${S.alertaFaltas}+ faltas seguidas):\n${alerta.map(x => `- ${x.nome}: ${x.seguidas}`).join('\n')}\n\n` : '') +
-      `Faltas:\n${falt.map(x => `- ${x.nome}: ${x.faltas}`).join('\n') || '- ninguém'}\n\nTreinos:\n${trein.map(x => `- ${x.nome}: ${x.treinos}`).join('\n')}`;
+      `Faltas:\n${falt.map(x => `- ${x.nome}: ${x.faltas}`).join('\n') || '- ninguém'}\n\nAulas (+ atividades extras):\n${trein.map(x => `- ${x.nome}: ${x.treinos}${x.extras ? ' (+' + x.extras + ')' : ''}`).join('\n')}`;
     const abrir = () => window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
     if (navigator.share) navigator.share({ text: txt }).catch(e => { if (!e || e.name !== 'AbortError') abrir(); });
     else window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
@@ -821,7 +1020,7 @@ async function carregarFotos(raiz) {
 async function telaMural(m) {
   m.innerHTML = `
     <h1>Mural</h1>
-    <p class="sub">O dia a dia do Orla, só para alunos e equipe.${S.modo === 'aluno' ? ` Postou foto do seu treino? Vale ${(S.regrasPost || 5)} pts (1 por dia), até de uma corrida no domingo.` : ''}</p>
+    <p class="sub">O dia a dia do Orla, só para alunos e equipe.${S.modo === 'aluno' ? ` Postou foto do seu treino? Vale ${(S.regrasPost || 5)} pts (1 por dia) e, em dia sem aula, conta como dia de treino.` : ''}</p>
     <label class="btn full" style="margin:4px 0 6px"><input type="file" accept="image/*" id="mf" class="hidden">+ Postar foto</label>
     <div id="mlist"><p class="empty">Carregando…</p></div>
     <button class="btn out full hidden" id="mmais" style="margin-top:14px">Ver mais</button>`;
@@ -921,15 +1120,18 @@ function pts(n) { return Number(n || 0).toLocaleString('pt-BR'); }
 function nomeMes(m) { return ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][+m.slice(5, 7) - 1]; }
 function regrasHTML(P) {
   return `<ul class="rg">
-    <li><span>Cada treino com presença</span><b>${P.TREINO} pts</b></li>
-    <li><span>Mês com ${P.META_MES} treinos ou mais</span><b>+${P.BONUS_MES} pts</b></li>
+    <li><span>Cada dia de treino: aula com presença, corrida lançada ou foto de atividade no mural</span><b>${P.TREINO} pts</b></li>
+    <li><span>Mês com ${P.META_MES} treinos ou mais (2 por semana)</span><b>+${P.BONUS_MES} pts</b></li>
     <li><span>Avaliação de força feita</span><b>${P.AVALIACAO} pts</b></li>
     <li><span>Bioimpedância feita</span><b>${P.BIO} pts</b></li>
     <li><span>Recorde pessoal em um exercício base</span><b>${P.RECORDE_POR_PCT} pts por 1%, até ${P.RECORDE_MAX}</b></li>
     ${P.POST ? `<li><span>Foto no mural (1 por dia, vale treino fora da aula)</span><b>${P.POST} pts</b></li>` : ''}
+    <li><span>Corrida: recorde pessoal no teste de 3 km</span><b>${P.RECORDE_POR_PCT} pts por 1% mais rápido, até ${P.RECORDE_MAX}</b></li>
+    ${P.TESTE_3K ? `<li><span>Teste de 3 km feito</span><b>${P.TESTE_3K} pts</b></li>` : ''}
   </ul>
+  <p class="sub" style="margin:10px 0 0;font-size:13px">Conta 1 dia de treino por dia, mesmo que você tenha aula, corrida e foto no mesmo dia. Na corrida, contam os dias em que você correu, não a distância. Km lançados não valem pontos: valorizamos constância e evolução, não volume.</p>
   <p class="sub" style="margin:10px 0 0;font-size:13px">Recorde = carga para 4 a 6 repetições acima do seu melhor resultado anterior. Cada pessoa compete com a própria evolução. Os valores da bioimpedância nunca entram na conta.</p>
-  <p class="sub" style="margin:10px 0 0;font-size:13px"><b>Três prêmios:</b> o ranking do ano (prêmio principal), o top 3 de cada trimestre e, todo mês, um sorteio entre quem fizer ${P.META_MES} treinos ou mais. Feminino e masculino têm rankings separados.</p>`;
+  <p class="sub" style="margin:10px 0 0;font-size:13px"><b>Três prêmios:</b> o ranking do ano (prêmio principal), o top 3 de cada trimestre e, todo mês, um sorteio entre quem fizer ${P.META_MES} treinos ou mais (2 por semana). Feminino e masculino têm rankings separados.</p>`;
 }
 function extratoHTML(e, P) {
   e = e || { total: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, pPost: 0, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, posts: 0 };
@@ -940,6 +1142,7 @@ function extratoHTML(e, P) {
       <li><span>${e.recordes} ${e.recordes === 1 ? 'recorde pessoal' : 'recordes pessoais'}</span><b>${pts(e.pRec)}</b></li>
       <li><span>${e.bios} ${e.bios === 1 ? 'bioimpedância' : 'bioimpedâncias'}</span><b>${pts(e.pBio)}</b></li>
       ${P.POST ? `<li><span>${e.posts || 0} ${(e.posts || 0) === 1 ? 'dia' : 'dias'} com foto no mural</span><b>${pts(e.pPost)}</b></li>` : ''}
+      ${e.testes || e.pTeste ? `<li><span>${e.testes} ${e.testes === 1 ? 'teste' : 'testes'} de 3 km · ${e.rec3k || 0} ${(e.rec3k || 0) === 1 ? 'recorde' : 'recordes'}</span><b>${pts(e.pTeste)}</b></li>` : ''}
       <li><span><b>Total</b></span><b>${pts(e.total)}</b></li>
     </ul>`;
 }
@@ -1037,9 +1240,14 @@ function telaEquipe() {
   m.innerHTML = `
     <h1>Equipe</h1>
     <p class="sub">Só a direção vê esta aba.</p>
+    <h2><span class="ci"></span>Cadastro dos alunos pelo link</h2>
+    <p class="sub" style="margin-top:-4px">O aluno abre o link, digita o código do clube e cria o próprio acesso. Sem código, o cadastro fica desligado. Troque o código se ele circular fora do Orla.</p>
+    <div class="row"><input id="cod" type="text" autocapitalize="characters" placeholder="Ex.: CAMBURI26" value="${esc(S.codigo || '')}" aria-label="Código do clube"><button class="btn" id="cods" style="flex:none">Salvar</button></div>
+    <button class="btn out full" id="conv" style="margin-top:10px"${S.codigo ? '' : ' disabled'}>${WA_ICON} Enviar convite pelo WhatsApp</button>
+    <p class="sub" style="margin:8px 0 0;font-size:13px">Quem se cadastra aparece na aba Alunos com a etiqueta "novo". Para tirar alguém, edite e desmarque "Aluno ativo".</p>
     <h2><span class="sq"></span>Turmas e professores</h2>
     <p class="sub" style="margin-top:-4px">Na troca de turmas (a cada 2 meses), mude só o professor. Os alunos e o histórico continuam.</p>
-    ${S.turmas.map(t => `<div class="item"><button class="al" style="padding:0;min-height:44px" data-t="${t.id}"><span class="nm">${esc(t.nome)}${t.ativa ? '' : ' <span class="tag">inativa</span>'}<small>${esc(t.prof || 'sem professor')} · ${esc(t.dias || 'todos os dias')}${t.horario ? ' · ' + esc(t.horario) : ''} · ${S.alunos.filter(a => a.turma === t.id && a.ativo).length} alunos</small></span></button></div>`).join('') || '<p class="empty">Nenhuma turma ainda.</p>'}
+    ${S.turmas.map(t => `<div class="item"><button class="al" style="padding:0;min-height:44px" data-t="${t.id}"><span class="nm">${esc(t.nome)}${t.tipo === 'Corrida' ? ' <span class="tag">corrida</span>' : ''}${t.ativa ? '' : ' <span class="tag">inativa</span>'}<small>${esc(t.prof || 'sem professor')} · ${esc(t.dias || 'todos os dias')}${t.horario ? ' · ' + esc(t.horario) : ''} · ${S.alunos.filter(a => naTurma(a, t) && a.ativo).length} alunos</small></span></button></div>`).join('') || '<p class="empty">Nenhuma turma ainda.</p>'}
     <button class="btn out" id="nt" style="margin-top:12px">+ Nova turma</button>
     <h2><span class="sq" style="border-radius:50%"></span>Professores</h2>
     ${S.equipe.map(p => `<div class="item"><button class="al" style="padding:0;min-height:44px" data-p="${esc(p.nome)}"><span class="nm">${esc(p.nome)}<small>${p.direcao ? 'direção (vê tudo)' : 'professor'}${p.ativo ? '' : ' · inativo'}</small></span></button></div>`).join('')}
@@ -1047,12 +1255,27 @@ function telaEquipe() {
   document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => formTurma(S.turmas.find(t => t.id === b.dataset.t), nomesProf));
   document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => formProf(S.equipe.find(p => p.nome === b.dataset.p)));
   $('#nt').onclick = () => formTurma(null, nomesProf);
+  $('#cods').onclick = async () => {
+    try { S.codigo = await api('salvarCodigo', S.token, $('#cod').value); toast(S.codigo ? 'Código salvo' : 'Cadastro pelo link desligado'); telaEquipe(); }
+    catch (e) { tratarErro(e); }
+  };
+  $('#conv').onclick = () => {
+    const link = (APP_LINK || location.origin + location.pathname) + '#aluno';
+    const txt = `Oi! O Orla agora tem app para os alunos: presença, evolução, ranking, mural e, para quem corre, as corridas e o teste de 3 km.
+
+Faça seu cadastro em 1 minuto: ${link}
+Toque em "Primeiro acesso" e use o código do clube: ${S.codigo}
+
+Dica: adicione à tela inicial do celular para abrir como app.`;
+    if (navigator.share) navigator.share({ text: txt }).catch(() => { }); else window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+  };
   $('#np').onclick = () => formProf(null);
 }
 function formTurma(t, profs) {
-  const novo = !t; t = t || { nome: '', prof: '', dias: 'seg,qua,sex', horario: '06:00', ativa: true };
+  const novo = !t; t = t || { nome: '', prof: '', dias: 'seg,qua,sex', horario: '06:00', ativa: true, tipo: 'Funcional' };
   folha(`<h3>${novo ? 'Nova turma' : 'Editar turma'}</h3>
     <label class="field"><span>Nome da turma</span><input id="tn" type="text" placeholder="Ex.: Manhã 6h" value="${esc(t.nome)}"></label>
+    <label class="field"><span>Tipo</span><select id="tt">${['Funcional', 'Corrida'].map(o => `<option${o === (t.tipo || 'Funcional') ? ' selected' : ''}>${o}</option>`).join('')}</select></label>
     <label class="field"><span>Professor responsável</span><select id="tp"><option value="">Sem professor</option>${profs.map(p => `<option${p === t.prof ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></label>
     <label class="field"><span>Dias (ex.: seg,qua,sex)</span><input id="td" type="text" value="${esc(t.dias)}"></label>
     <label class="field"><span>Horário</span><input id="th" type="text" placeholder="06:00" value="${esc(t.horario)}"></label>
@@ -1061,7 +1284,7 @@ function formTurma(t, profs) {
     <div class="row"><button class="btn out" id="tc">Cancelar</button><button class="btn" id="to" style="flex:1">Salvar</button></div>`, (d, fechar) => {
     d.querySelector('#tc').onclick = fechar;
     d.querySelector('#to').onclick = async () => {
-      const dados = { id: t.id, nome: d.querySelector('#tn').value.trim(), prof: d.querySelector('#tp').value, dias: d.querySelector('#td').value.trim(), horario: d.querySelector('#th').value.trim(), ativa: novo ? true : d.querySelector('#ta').checked };
+      const dados = { id: t.id, nome: d.querySelector('#tn').value.trim(), prof: d.querySelector('#tp').value, dias: d.querySelector('#td').value.trim(), horario: d.querySelector('#th').value.trim(), tipo: d.querySelector('#tt').value, ativa: novo ? true : d.querySelector('#ta').checked };
       try {
         const id = await api('salvarTurma', S.token, dados);
         if (novo) S.turmas.push(Object.assign(dados, { id })); else Object.assign(t, dados);
@@ -1111,9 +1334,9 @@ function sexoPts(s) { s = String(s || '').trim(); return /^f/i.test(s) ? 'F' : /
 function nomeCurtoPts(n) { const p = String(n).trim().split(/\s+/); return p[0] + (p.length > 1 ? ' ' + p[p.length - 1][0] + '.' : ''); }
 
 // Pontos de cada aluno entre ini e fim (datas 'AAAA-MM-DD'). Bioimpedância conta só a participação.
-function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P, posts) {
+function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P, posts, testes) {
   const R = {}, dentro = d => d >= ini && d <= fim;
-  alunos.forEach(a => R[a.id] = { id: a.id, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, posts: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, pPost: 0, total: 0 });
+  alunos.forEach(a => R[a.id] = { id: a.id, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, posts: 0, testes: 0, rec3k: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, pPost: 0, pTeste: 0, total: 0 });
   const dias = {};
   chamadas.forEach(c => { if (!dentro(c.data)) return; c.ids.forEach(i => { if (R[i]) (dias[i] = dias[i] || {})[c.data] = 1; }); });
   Object.keys(dias).forEach(i => {
@@ -1143,17 +1366,33 @@ function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P, posts) {
   const fotoDia = {};                       // 1 foto pontuada por dia (qualquer dia, com ou sem aula)
   (posts || []).forEach(f => { if (R[f.aluno] && dentro(f.data)) fotoDia[f.aluno + '|' + f.data] = 1; });
   Object.keys(fotoDia).forEach(k => R[k.split('|')[0]].posts++);
+  // Teste de 3 km (corrida): recorde = tempo menor que o melhor anterior, 2 pts por 1% mais rápido, mesmo teto da força
+  const porT = {};
+  (testes || []).forEach(t => { if (R[t.aluno] && t.seg > 0) (porT[t.aluno] = porT[t.aluno] || []).push(t); });
+  Object.keys(porT).forEach(i => {
+    const r = R[i]; let melhor = 0;
+    porT[i].sort((a, b) => a.data < b.data ? -1 : 1).forEach(t => {
+      const conta = dentro(t.data);
+      if (conta) r.testes++;
+      if (melhor && t.seg < melhor && conta) {
+        r.rec3k++;
+        r.pTeste += Math.max(1, Math.min(P.RECORDE_MAX, Math.round((melhor - t.seg) / melhor * 100 * P.RECORDE_POR_PCT)));
+      }
+      if (!melhor || t.seg < melhor) melhor = t.seg;
+    });
+  });
   Object.keys(R).forEach(i => {
     const r = R[i];
     r.pTreinos = r.treinos * P.TREINO; r.pConst = r.mesesMeta * P.BONUS_MES; r.pAval = r.avaliacoes * P.AVALIACAO; r.pBio = r.bios * P.BIO;
     r.pPost = r.posts * (P.POST || 0);
-    r.total = r.pTreinos + r.pConst + r.pAval + r.pBio + r.pRec + r.pPost;
+    r.pTeste += r.testes * (P.TESTE_3K || 0);
+    r.total = r.pTreinos + r.pConst + r.pAval + r.pBio + r.pRec + r.pPost + r.pTeste;
   });
   return R;
 }
 // Lista com posição separada por sexo (empate divide a posição). dados = { alunos (ativos), turmas, chamadas, avaliacoes, bios }
 function rankear(dados, per, P) {
-  const R = pontuar(dados.alunos, dados.chamadas, dados.avaliacoes, dados.bios, per.ini, per.fim, P, dados.posts);
+  const R = pontuar(dados.alunos, dados.chamadas, dados.avaliacoes, dados.bios, per.ini, per.fim, P, dados.posts, dados.testes);
   const ts = {}; dados.turmas.forEach(t => ts[t.id] = t.nome);
   const lista = dados.alunos.map(a => Object.assign(R[a.id], { nome: a.nome, sexo: sexoPts(a.sexo), nivel: a.nivel || '', turma: ts[a.turma] || '' }));
   ['F', 'M'].forEach(sx => {
@@ -1188,32 +1427,72 @@ function visaoAluno(a, dados, hoje, P) {
     mes: { mes, treinos: t, meta: P.META_MES, falta: Math.max(0, P.META_MES - t), participantes: s.length }
   };
 }
+
+/* corrida: tempos em segundos; '45:30', '1:02:10' ou '45' (minutos) */
+function segPts(t) {
+  const p = String(t == null ? '' : t).trim().split(':').filter(x => x !== '').map(x => Number(String(x).replace(',', '.')));
+  if (!p.length || p.length > 3 || p.some(x => !isFinite(x) || x < 0)) return 0;
+  return Math.round(p.length === 1 ? p[0] * 60 : p.length === 2 ? p[0] * 60 + p[1] : p[0] * 3600 + p[1] * 60 + p[2]);
+}
+function tempoPts(s) {
+  s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, p2 = n => String(n).padStart(2, '0');
+  return h ? h + ':' + p2(m) + ':' + p2(x) : m + ':' + p2(x);
+}
+// Área de corrida do aluno. dados = { corridas: [{ id, aluno, data, km, seg, origem }], chamadas, turmas, testes: [{ aluno, data, seg }] }
+function resumoCorrida(id, dados, hoje) {
+  const d0 = new Date(Date.UTC(+hoje.slice(0, 4), +hoje.slice(5, 7) - 1, +hoje.slice(8, 10) - 7)), lim = d0.toISOString().slice(0, 10);
+  const mes = hoje.slice(0, 7), r1 = v => Math.round(v * 10) / 10;
+  const minhas = dados.corridas.filter(c => c.aluno === id).sort((a, b) => a.data === b.data ? (a.id < b.id ? 1 : -1) : (a.data < b.data ? 1 : -1));
+  const porMes = {};
+  minhas.forEach(c => { const o = porMes[c.data.slice(0, 7)] = porMes[c.data.slice(0, 7)] || { km: 0, seg: 0, n: 0 }; o.km = r1(o.km + c.km); o.seg += c.seg; o.n++; });
+  const feitos = {}; minhas.forEach(c => { if (c.origem === 'grupo') feitos[c.data] = 1; });
+  const tur = {}; dados.turmas.forEach(t => tur[t.id] = t);
+  const grupo = dados.chamadas.filter(c => c.km > 0 && tur[c.turma] && tur[c.turma].tipo === 'Corrida' && c.data >= lim && c.data <= hoje && c.ids.indexOf(id) >= 0 && !feitos[c.data])
+    .map(c => ({ data: c.data, km: c.km, turma: tur[c.turma].nome })).sort((a, b) => a.data < b.data ? 1 : -1);
+  return {
+    corridas: minhas.slice(0, 30).map(c => ({ id: c.id, data: c.data, km: c.km, seg: c.seg, origem: c.origem })), porMes, grupo,
+    testes: dados.testes.filter(t => t.aluno === id).sort((a, b) => a.data < b.data ? -1 : 1).map(t => ({ data: t.data, seg: t.seg, obs: t.obs || '' }))
+  };
+}
+// Atividade fora da aula conta como dia de treino (Pedro, 10/12): corrida lançada ou foto do aluno no mural.
+// Vira uma "chamada" de um aluno só; o mesmo dia nunca conta duas vezes. O relatório de chamadas dos professores não usa isso.
+function atividadesPts(corridas, posts) {
+  const vistos = {}, out = [];
+  (corridas || []).concat(posts || []).forEach(x => {
+    const k = x.aluno + '|' + x.data;
+    if (!x.aluno || !x.data || vistos[k]) return;
+    vistos[k] = 1; out.push({ data: x.data, turma: '_atividade', ids: [x.aluno] });
+  });
+  return out;
+}
 /* === fim do bloco de pontos === */
 
 const Demo = (() => {
   const h = hojeISO();
-  let db = JSON.parse(localStorage.getItem('orla_demo7') || 'null');
+  let db = JSON.parse(localStorage.getItem('orla_demo13') || 'null');
   if (!db) {
     const turmas = [
       { id: 'T1', nome: 'Manhã 6h', prof: 'Douglas', dias: 'seg,ter,qua,qui,sex', horario: '06:00', ativa: true },
       { id: 'T2', nome: 'Manhã 7h', prof: 'Estagiário', dias: 'seg,ter,qua,qui,sex', horario: '07:00', ativa: true },
-      { id: 'T3', nome: 'Noite 19h', prof: 'Douglas', dias: 'seg,qua,sex', horario: '19:00', ativa: true }];
+      { id: 'T3', nome: 'Noite 19h', prof: 'Douglas', dias: 'seg,qua,sex', horario: '19:00', ativa: true },
+      { id: 'T4', nome: 'Running Club', prof: 'Douglas', dias: 'qui,sáb', horario: '06:00', ativa: false, tipo: 'Corrida' }];
     const nomes = ['Carla Mendes', 'Rafael Souza', 'Juliana Prado', 'Marcos Lima', 'Patrícia Alves', 'Eduardo Reis', 'Fernanda Costa', 'Gustavo Rocha', 'Helena Duarte', 'Igor Martins', 'Larissa Pinto', 'Otávio Neves', 'Renata Faria', 'Sérgio Campos', 'Tatiana Moura', 'Vinícius Lopes', 'Beatriz Saraiva', 'Daniel Couto'];
-    const alunos = nomes.map((n, i) => ({ id: 'A' + i, nome: n, tel: '2799' + String(9000000 + i * 137).slice(0, 7), turma: turmas[i % 3].id, ativo: true, desde: '2026-01-01' }));
+    const alunos = nomes.map((n, i) => ({ id: 'A' + i, nome: n, tel: '2799' + String(9000000 + i * 137).slice(0, 7), turma: turmas[i % 3].id, ativo: true, desde: '2026-01-01', modalidade: i === 0 || i % 5 === 1 ? 'Ambos' : 'Funcional' }));
+    ['Paula Teixeira', 'Ricardo Viana', 'Simone Araújo', 'André Bastos'].forEach((n, i) => alunos.push({ id: 'C' + i, nome: n, tel: '2798' + String(8000000 + i * 211).slice(0, 7), turma: 'T4', ativo: true, desde: '2026-01-01', modalidade: 'Corrida' }));
     const chamadas = [];
     for (let k = 1; k <= 120; k++) {
       const d = somaDias(h, -k), w = diaSemana(d);
       turmas.forEach(t => {
-        if (!t.dias.includes(DIAS[w])) return;
-        const ids = alunos.filter(a => a.turma === t.id && ((a.id.length + k + Number(a.id.slice(1))) % 4 !== 0) && !(a.id === 'A4' && k < 9)).map(a => a.id);
-        chamadas.push({ data: d, turma: t.id, ids, prof: t.prof });
+        if (!t.ativa || !t.dias.includes(DIAS[w])) return;
+        const ids = alunos.filter(a => (a.turma === t.id || (t.tipo === 'Corrida' && a.modalidade !== 'Funcional')) && ((a.id.length + k + Number(a.id.slice(1))) % 4 !== 0) && !(a.id === 'A4' && k < 9)).map(a => a.id);
+        chamadas.push({ data: d, turma: t.id, ids, prof: t.prof, km: t.tipo === 'Corrida' ? (w === 6 ? 10 : 7) : 0 });
       });
     }
-    const fem = ['Carla', 'Juliana', 'Patrícia', 'Fernanda', 'Helena', 'Larissa', 'Renata', 'Tatiana', 'Beatriz'];
+    const fem = ['Carla', 'Juliana', 'Patrícia', 'Fernanda', 'Helena', 'Larissa', 'Renata', 'Tatiana', 'Beatriz', 'Paula', 'Simone'];
     alunos.forEach((a, i) => { a.sexo = fem.includes(a.nome.split(' ')[0]) ? 'Feminino' : 'Masculino'; a.nivel = ['Iniciante', 'Intermediário', 'Avançado'][i % 3]; });
-    alunos[0].pin = '0000';
+    alunos[0].pin = '0000'; alunos.find(x => x.id === 'C0').pin = '0000';
     const avaliacoes = [], bios = [];
-    alunos.forEach((a, i) => {
+    alunos.filter(a => a.modalidade !== 'Corrida').forEach((a, i) => {
       [['2026-03-10', 0], ['2026-06-09', 1], ['2026-09-15', 2]].forEach(([d, k]) => {
         const f = 1 + k * (.06 + (i % 4) * .02);
         avaliacoes.push({ id: 'V' + i + k, aluno: a.id, data: d, terra: Math.round((30 + i * 2) * f), remada: k === 1 && i % 3 === 0 ? null : Math.round((20 + i) * f), agachamento: Math.round((28 + i * 2) * (k === 2 && i % 5 === 0 ? .9 : f)), supino: Math.round((12 + i) * f), hip: Math.round((50 + i * 3) * f) });
@@ -1223,29 +1502,52 @@ const Demo = (() => {
     const legs = ['Treino de hoje na praia', 'Bloco B pago', '', 'Nascer do sol em Camburi', 'Primeira vez no hip thrust com 60', '', 'Turma das 6h firme', 'Café pós-treino'];
     const posts = legs.map((l, i) => { const a = alunos[(i * 5) % alunos.length]; const c = chamadas.filter(x => x.ids.includes(a.id)).map(x => x.data)[i] || somaDias(h, -i); return { id: 'MD' + i, data: c, hora: (6 + i % 3) + ':4' + i + ':00', autor: i === 2 ? 'P:Douglas' : 'A:' + a.id, legenda: l, curtidas: alunos.slice(0, (i * 3) % 7).map(x => 'A:' + x.id) }; });
     const coments = [{ id: 'CD1', post: 'MD0', data: h, hora: '07:10:00', autor: 'P:Douglas', texto: 'Mandou bem hoje!' }, { id: 'CD2', post: 'MD0', data: h, hora: '07:30:00', autor: 'A:A3', texto: 'Bora de novo amanhã' }];
-    db = { coments, posts, avaliacoes, bios, turmas, alunos, chamadas, equipe: [{ nome: 'Pedro', pin: '0000', direcao: true, ativo: true }, { nome: 'Nicolas', pin: '0000', direcao: true, ativo: true }, { nome: 'Douglas', pin: '0000', direcao: false, ativo: true }, { nome: 'Estagiário', pin: '0000', direcao: false, ativo: true }] };
+    // corridas lançadas (últimos 60 dias) e testes de 3 km trimestrais de quem corre
+    const corridas = [], testes = [];
+    alunos.filter(a => a.modalidade !== 'Funcional').forEach((a, i) => {
+      const base = 330 + i * 17;
+      chamadas.filter(c => c.turma === 'T4' && c.ids.includes(a.id) && c.data >= somaDias(h, -60) && c.data < somaDias(h, -7)).forEach((c, j) => corridas.push({ id: 'R' + a.id + j, aluno: a.id, data: c.data, km: c.km, seg: Math.round(c.km * (base - j)), origem: 'grupo' }));
+      for (let j = 1; j < 60; j += 2 + (i + j) % 2) corridas.push({ id: 'RS' + a.id + j, aluno: a.id, data: somaDias(h, -j), km: 5 + (j % 4), seg: Math.round((5 + (j % 4)) * (base + 12)), origem: 'aluno' });
+      [['2026-03-12', 0], ['2026-06-11', 1], ['2026-09-17', 2]].forEach(([d, k]) => testes.push({ aluno: a.id, data: d, seg: Math.round(3 * (base - 8) * (1 - k * (.025 + (i % 3) * .01))) }));
+    });
+    db = { codigo: 'ORLA2027', corridas, testes, coments, posts, avaliacoes, bios, turmas, alunos, chamadas, equipe: [{ nome: 'Pedro', pin: '0000', direcao: true, ativo: true }, { nome: 'Nicolas', pin: '0000', direcao: true, ativo: true }, { nome: 'Douglas', pin: '0000', direcao: false, ativo: true }, { nome: 'Estagiário', pin: '0000', direcao: false, ativo: true }] };
   }
-  const REGRAS_DEMO = { TREINO: 10, META_MES: 8, BONUS_MES: 30, AVALIACAO: 20, BIO: 10, RECORDE_POR_PCT: 2, RECORDE_MAX: 20, POST: 5 };
-  const dadosDemo = () => ({ alunos: db.alunos.filter(a => a.ativo), turmas: db.turmas, chamadas: db.chamadas, avaliacoes: db.avaliacoes, bios: db.bios, posts: (db.posts || []).filter(x => !x.oculto && x.autor.startsWith('A:')).map(x => ({ aluno: x.autor.slice(2), data: x.data })) });
+  const REGRAS_DEMO = { TREINO: 10, META_MES: 8, BONUS_MES: 30, AVALIACAO: 20, BIO: 10, RECORDE_POR_PCT: 2, RECORDE_MAX: 20, POST: 5, TESTE_3K: 0 };
+  const corDemo = () => ({ corridas: (db.corridas || []).filter(x => !x.apagada), chamadas: db.chamadas, turmas: db.turmas.map(t => Object.assign({ tipo: 'Funcional' }, t)), testes: db.testes || [] });
+  const aDemo = tk => { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); return a; };
+  const dadosDemo = () => ({ alunos: db.alunos.filter(a => a.ativo), turmas: db.turmas, chamadas: db.chamadas.concat(atividadesPts((db.corridas || []).filter(x => !x.apagada), (db.posts || []).filter(x => !x.oculto && x.autor.startsWith('A:')).map(x => ({ aluno: x.autor.slice(2), data: x.data })))), avaliacoes: db.avaliacoes, bios: db.bios, testes: db.testes || [], posts: (db.posts || []).filter(x => !x.oculto && x.autor.startsWith('A:')).map(x => ({ aluno: x.autor.slice(2), data: x.data })) });
   const FOTOS_DEMO = {};
   const quem = tk => { if (String(tk).startsWith('AL:')) { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); return { chave: 'A:' + a.id, equipe: false }; } const p = eu(tk); return { chave: 'P:' + p.nome, equipe: true }; };
-  const grava = () => { try { localStorage.setItem('orla_demo7', JSON.stringify(db)); } catch (e) { } };
+  const grava = () => { try { localStorage.setItem('orla_demo13', JSON.stringify(db)); } catch (e) { } };
   const eu = tk => { const p = db.equipe.find(x => x.nome === tk); if (!p) throw new Error('SESSAO'); return p; };
   const vis = p => p.direcao ? db.turmas : db.turmas.filter(t => t.prof === p.nome);
   const F = {
     entrar(n, pin) { const p = db.equipe.find(x => x.nome.toLowerCase() === String(n).trim().toLowerCase() && x.ativo); if (!p || p.pin !== String(pin).trim()) throw new Error('Nome ou PIN não conferem.'); return { token: p.nome, nome: p.nome, direcao: p.direcao }; },
-    carregar(tk) { const p = eu(tk), t = vis(p), ids = t.map(x => x.id); return { eu: { nome: p.nome, direcao: p.direcao }, turmas: t, alunos: db.alunos.filter(a => ids.includes(a.turma)).map(a => Object.assign({}, a, { temAcesso: !!a.pin })), msg: { falta: 'Oi, {nome}! Aqui é {prof}, do Orla. Sentimos sua falta no treino {dia}. Está tudo bem por aí? Quando quiser, te esperamos na praia.', alerta: 'Oi, {nome}! Aqui é {prof}, do Orla. Faz alguns treinos que a gente não se vê e queria saber como você está. Se a rotina apertou, me conta que a gente ajusta horário ou treino com você.' }, alertaFaltas: 3, equipe: p.direcao ? db.equipe.map(x => ({ nome: x.nome, direcao: x.direcao, ativo: x.ativo })) : [] }; },
-    abrirChamada(tk, d, t) { eu(tk); const c = db.chamadas.find(x => x.data === d && x.turma === t); const o = new Set(); db.chamadas.filter(x => x.data === d && x.turma !== t).forEach(x => x.ids.forEach(i => o.add(i))); return { presentes: c ? c.ids : [], feita: !!c, por: c ? c.prof : '', emOutraTurma: [...o] }; },
-    salvarChamada(tk, d, t, ids) { const p = eu(tk); let c = db.chamadas.find(x => x.data === d && x.turma === t); if (!c) db.chamadas.push(c = { data: d, turma: t }); Object.assign(c, { ids, prof: p.nome }); grava(); const hr = new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date()); return { ok: true, total: ids.length, hora: hr }; },
-    salvarAluno(tk, a) { eu(tk); if (!a.nome.trim()) throw new Error('Informe o nome.'); const tel = String(a.tel).replace(/\D/g, ''); if (a.id) { Object.assign(db.alunos.find(x => x.id === a.id), { nome: a.nome.trim(), tel, turma: a.turma, ativo: a.ativo, sexo: a.sexo, nivel: a.nivel }); grava(); return a.id; } const id = 'A' + Date.now(); db.alunos.push({ id, nome: a.nome.trim(), tel, turma: a.turma, ativo: true, desde: h, sexo: a.sexo, nivel: a.nivel }); grava(); return id; },
+    carregar(tk) { const p = eu(tk), t = vis(p), ids = t.map(x => x.id); return { eu: { nome: p.nome, direcao: p.direcao }, turmas: t.map(x => Object.assign({ tipo: 'Funcional' }, x)), alunos: db.alunos.filter(a => ids.includes(a.turma) || (t.some(x => x.tipo === 'Corrida') && a.modalidade !== 'Funcional')).map(a => Object.assign({}, a, { temAcesso: !!a.pin })), msg: { falta: 'Oi, {nome}! Aqui é {prof}, do Orla. Sentimos sua falta no treino {dia}. Está tudo bem por aí? Quando quiser, te esperamos na praia.', alerta: 'Oi, {nome}! Aqui é {prof}, do Orla. Faz alguns treinos que a gente não se vê e queria saber como você está. Se a rotina apertou, me conta que a gente ajusta horário ou treino com você.' }, alertaFaltas: 3, equipe: p.direcao ? db.equipe.map(x => ({ nome: x.nome, direcao: x.direcao, ativo: x.ativo })) : [], codigo: p.direcao ? db.codigo || '' : '' }; },
+    abrirChamada(tk, d, t) { eu(tk); const c = db.chamadas.find(x => x.data === d && x.turma === t); const o = new Set(); db.chamadas.filter(x => x.data === d && x.turma !== t).forEach(x => x.ids.forEach(i => o.add(i))); return { presentes: c ? c.ids : [], feita: !!c, por: c ? c.prof : '', emOutraTurma: [...o], km: c ? c.km || 0 : 0 }; },
+    salvarChamada(tk, d, t, ids, km) { const p = eu(tk); let c = db.chamadas.find(x => x.data === d && x.turma === t); if (!c) db.chamadas.push(c = { data: d, turma: t }); Object.assign(c, { ids, prof: p.nome, km: Number(String(km || 0).replace(',', '.')) || 0 }); grava(); const hr = new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date()); return { ok: true, total: ids.length, hora: hr }; },
+    salvarAluno(tk, a) { eu(tk); if (!a.nome.trim()) throw new Error('Informe o nome.'); const tel = String(a.tel).replace(/\D/g, ''); if (a.id) { Object.assign(db.alunos.find(x => x.id === a.id), { nome: a.nome.trim(), tel, turma: a.turma, ativo: a.ativo, sexo: a.sexo, nivel: a.nivel, modalidade: a.modalidade }); grava(); return a.id; } const id = 'A' + Date.now(); db.alunos.push({ id, nome: a.nome.trim(), tel, turma: a.turma, ativo: true, desde: h, sexo: a.sexo, nivel: a.nivel, modalidade: a.modalidade }); grava(); return id; },
     salvarTurma(tk, t) { if (!eu(tk).direcao) throw new Error('Só a direção.'); if (t.id) Object.assign(db.turmas.find(x => x.id === t.id), t); else { t.id = 'T' + Date.now(); db.turmas.push(t); } grava(); return t.id; },
+    turmasCadastro() { return { aberto: !!db.codigo, turmas: db.turmas.filter(t => t.ativa).map(t => ({ id: t.id, nome: t.nome, horario: t.horario, dias: t.dias, tipo: t.tipo || 'Funcional' })) }; },
+    salvarCodigo(tk, c) { if (!eu(tk).direcao) throw new Error('Só a direção.'); db.codigo = String(c || '').trim().toUpperCase().replace(/\s+/g, ''); grava(); return db.codigo; },
+    cadastrarAluno(d) {
+      if (String(d.codigo || '').trim().toUpperCase() !== db.codigo) throw new Error('Código do clube não confere. Ele está na mensagem que a equipe te enviou.');
+      const t = String(d.tel).replace(/\D/g, ''); if (String(d.nome).trim().split(/\s+/).length < 2) throw new Error('Escreva nome e sobrenome.'); if (t.length < 10) throw new Error('WhatsApp com DDD.'); if (!/^\d{4}$/.test(d.pin)) throw new Error('Crie um PIN de 4 números.'); if (!d.turma) throw new Error('Escolha sua turma.');
+      const ex = db.alunos.find(a => a.tel === t); if (ex && ex.pin) throw new Error('Este WhatsApp já tem acesso. Use "Já tenho cadastro" ou peça um novo PIN ao professor.');
+      const a = ex || { id: 'A' + Date.now(), nome: String(d.nome).trim(), tel: t, turma: d.turma, ativo: true, desde: h, por: 'autocadastro' }; Object.assign(a, { pin: d.pin, sexo: a.sexo || d.sexo, modalidade: d.modalidade, ativo: true }); if (!ex) db.alunos.push(a); grava();
+      return { token: 'AL:' + a.id, nome: a.nome, modalidade: a.modalidade };
+    },
     salvarProfessor(tk, x) { if (!eu(tk).direcao) throw new Error('Só a direção.'); const p = db.equipe.find(e => e.nome === x.nome); if (p) { if (x.pin) p.pin = x.pin; p.direcao = x.direcao; p.ativo = x.ativo; } else { if (!x.pin) throw new Error('Defina um PIN.'); db.equipe.push({ nome: x.nome, pin: x.pin, direcao: x.direcao, ativo: true }); } grava(); return true; },
-    historicoAluno(tk, id) { eu(tk); return { avaliacoes: db.avaliacoes.filter(x => x.aluno === id), bios: db.bios.filter(x => x.aluno === id) }; },
+    historicoAluno(tk, id) { eu(tk); return { avaliacoes: db.avaliacoes.filter(x => x.aluno === id), bios: db.bios.filter(x => x.aluno === id), modalidade: db.alunos.find(x => x.id === id).modalidade || 'Funcional', corrida: resumoCorrida(id, corDemo(), h) }; },
+    minhaCorrida(tk) { const a = aDemo(tk); return Object.assign(resumoCorrida(a.id, corDemo(), h), { modalidade: a.modalidade || 'Funcional' }); },
+    registrarCorrida(tk, c) { const a = aDemo(tk), km = Number(String(c.km).replace(',', '.')), seg = segPts(c.tempo); if (!(km >= .5 && km <= 100)) throw new Error('Distância entre 0,5 e 100 km.'); if (!seg) throw new Error('Informe o tempo da corrida.'); const pace = seg / km; if (pace < 150 || pace > 1200) throw new Error('Confira os números: o pace ficou ' + tempoPts(pace) + ' por km.'); (db.corridas = db.corridas || []).push({ id: 'R' + Date.now(), aluno: a.id, data: c.data, km, seg, origem: c.origem === 'grupo' ? 'grupo' : 'aluno' }); grava(); return { pace: tempoPts(pace) }; },
+    apagarCorrida(tk, id) { const a = aDemo(tk), r = db.corridas.find(x => x.id === id && x.aluno === a.id); if (!r) throw new Error('Corrida não encontrada.'); r.apagada = true; grava(); return true; },
+    salvarTeste3k(tk, t) { eu(tk); const seg = segPts(t.tempo); if (seg < 360 || seg > 2700) throw new Error('Tempo do teste entre 6 e 45 minutos.'); (db.testes = db.testes || []).push({ aluno: t.alunoId, data: t.data, seg, obs: t.obs }); grava(); return true; },
     salvarAvaliacao(tk, av) { const p = eu(tk); const o = { id: 'V' + Date.now(), aluno: av.alunoId, data: av.data }; EXS.forEach(([k]) => o[k] = av[k] === '' ? null : Number(String(av[k]).replace(',', '.'))); db.avaliacoes.push(o); db.avaliacoes.sort((a, b) => a.data < b.data ? -1 : 1); grava(); return o.id; },
     salvarBio(tk, b) { eu(tk); const o = { id: 'B' + Date.now(), aluno: b.alunoId, data: b.data, arquivo: false }; BIO.forEach(([k]) => o[k] = b[k] === '' ? null : Number(String(b[k]).replace(',', '.'))); db.bios.push(o); db.bios.sort((a, b) => a.data < b.data ? -1 : 1); grava(); return o.id; },
     acessoAluno(tk, id, novo) { eu(tk); const a = db.alunos.find(x => x.id === id); if (!a.pin || novo) a.pin = String(1000 + Math.floor(Math.random() * 9000)); grava(); return { pin: a.pin, tel: a.tel, nome: a.nome }; },
-    entrarAluno(tel, pin) { const t = String(tel).replace(/\D/g, ''); const a = db.alunos.find(x => x.pin && x.tel === t); if (!a || a.pin !== String(pin).trim()) throw new Error('WhatsApp ou PIN não conferem. Peça seu PIN ao professor.'); return { token: 'AL:' + a.id, nome: a.nome }; },
-    meuPainel(tk) { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); const tm = {}; const dias = {}; db.chamadas.forEach(c => { if (c.ids.includes(a.id)) dias[c.data] = 1; }); Object.keys(dias).forEach(d => tm[d.slice(0, 7)] = (tm[d.slice(0, 7)] || 0) + 1); const t = db.turmas.find(x => x.id === a.turma); return { nome: a.nome, turma: t ? t.nome : '', treinosMes: tm, avaliacoes: db.avaliacoes.filter(x => x.aluno === a.id), bios: db.bios.filter(x => x.aluno === a.id), pontos: visaoAluno(a, dadosDemo(), h, REGRAS_DEMO) }; },
+    entrarAluno(tel, pin) { const t = String(tel).replace(/\D/g, ''); const a = db.alunos.find(x => x.pin && x.tel === t); if (!a || a.pin !== String(pin).trim()) throw new Error('WhatsApp ou PIN não conferem. Peça seu PIN ao professor.'); return { token: 'AL:' + a.id, nome: a.nome, modalidade: a.modalidade || 'Funcional' }; },
+    meuPainel(tk) { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); const tm = {}; const dias = {}; dadosDemo().chamadas.forEach(c => { if (c.ids.includes(a.id)) dias[c.data] = 1; }); Object.keys(dias).forEach(d => tm[d.slice(0, 7)] = (tm[d.slice(0, 7)] || 0) + 1); const t = db.turmas.find(x => x.id === a.turma); return { nome: a.nome, modalidade: a.modalidade || 'Funcional', turma: t ? t.nome : '', treinosMes: tm, avaliacoes: db.avaliacoes.filter(x => x.aluno === a.id), bios: db.bios.filter(x => x.aluno === a.id), pontos: visaoAluno(a, dadosDemo(), h, REGRAS_DEMO) }; },
     ranking(tk, cod) {
       eu(tk); const d = dadosDemo(), per = periodoPts(cod, h), mes = h.slice(0, 7), ant = mesAnteriorPts(mes);
       return { per, regras: REGRAS_DEMO, lista: rankear(d, per, REGRAS_DEMO), sorteio: { atual: { mes, lista: sorteioMes(d, mes, REGRAS_DEMO) }, anterior: { mes: ant, lista: sorteioMes(d, ant, REGRAS_DEMO) } } };
@@ -1270,12 +1572,13 @@ const Demo = (() => {
     relatorio(tk, ini, fim) {
       const p = eu(tk), ids = vis(p).map(t => t.id), pd = {}, dt = {};
       db.chamadas.forEach(c => { c.ids.forEach(i => pd[i + '|' + c.data] = 1); (dt[c.turma] = dt[c.turma] || []).push(c.data); });
-      const linhas = db.alunos.filter(a => a.ativo && ids.includes(a.turma)).map(a => {
+      const linhas = db.alunos.filter(a => a.ativo && (ids.includes(a.turma) || (!a.turma && p.direcao))).map(a => {
         const dias = [...new Set(dt[a.turma] || [])].filter(d => d >= (a.desde || '')).sort();
         let faltas = 0, aulas = 0, seg = 0; dias.forEach(d => { if (d < ini || d > fim) return; aulas++; if (!pd[a.id + '|' + d]) faltas++; });
         for (let i = dias.length - 1; i >= 0 && dias[i] <= h; i--) { if (pd[a.id + '|' + dias[i]]) break; seg++; }
         const meus = new Set(); let ult = ''; db.chamadas.forEach(c => { if (!c.ids.includes(a.id)) return; if (c.data >= ini && c.data <= fim) meus.add(c.data); if (c.data > ult) ult = c.data; });
-        return { id: a.id, nome: a.nome, tel: a.tel, turma: a.turma, treinos: meus.size, aulas, faltas, seguidas: seg, ultima: ult };
+        const ex = atividadesPts((db.corridas || []).filter(x => !x.apagada && x.aluno === a.id), (db.posts || []).filter(x => !x.oculto && x.autor === 'A:' + a.id).map(x => ({ aluno: a.id, data: x.data }))).filter(x => x.data >= ini && x.data <= fim && !meus.has(x.data)).length;
+        return { id: a.id, nome: a.nome, tel: a.tel, turma: a.turma, treinos: meus.size, extras: ex, aulas, faltas, seguidas: seg, ultima: ult };
       });
       return { ini, fim, linhas, chamadas: 0 };
     }
