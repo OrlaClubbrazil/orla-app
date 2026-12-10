@@ -64,7 +64,7 @@ function doGet() {
 /* API para a tela hospedada fora do Google (fetch POST com texto JSON) */
 const API = ['entrar', 'carregar', 'abrirChamada', 'salvarChamada', 'salvarAluno', 'salvarTurma', 'salvarProfessor', 'relatorio',
   'historicoAluno', 'salvarAvaliacao', 'salvarBio', 'acessoAluno', 'entrarAluno', 'meuPainel', 'verArquivo', 'ranking', 'mural', 'fotoMural', 'postar', 'curtir', 'moderarPost', 'comentarios', 'comentar', 'apagarComentario',
-  'minhaCorrida', 'registrarCorrida', 'apagarCorrida', 'salvarTeste3k'];
+  'minhaCorrida', 'registrarCorrida', 'apagarCorrida', 'salvarTeste3k', 'turmasCadastro', 'cadastrarAluno', 'salvarCodigo'];
 function doPost(e) {
   let out;
   try {
@@ -169,7 +169,7 @@ function turmas_() {
   return linhas_('Turmas').filter(r => r[0]).map(r => ({ id: r[0], nome: r[1], prof: String(r[2]).trim(), dias: r[3], horario: r[4], ativa: sim_(r[5]), tipo: tipo_(r[6]) }));
 }
 function alunos_() {
-  return linhas_('Alunos').filter(r => r[0]).map(r => ({ id: r[0], nome: r[1], tel: r[2], turma: r[3], ativo: sim_(r[4]), desde: r[5], pin: String(r[7] || '').trim(), sexo: r[8], nivel: r[9], modalidade: modalidade_(r[10]) }));
+  return linhas_('Alunos').filter(r => r[0]).map(r => ({ id: r[0], nome: r[1], tel: r[2], turma: r[3], ativo: sim_(r[4]), desde: r[5], por: r[6], pin: String(r[7] || '').trim(), sexo: r[8], nivel: r[9], modalidade: modalidade_(r[10]) }));
 }
 function chamadas_() {
   return linhas_('Chamadas').filter(r => r[0]).map(r => ({ data: r[0], turma: r[1], ids: String(r[2]).split(',').filter(Boolean), prof: r[4], km: lerNum_(r[6]) || 0 }));
@@ -195,7 +195,7 @@ function carregar(token) {
   const ids = new Set(turmas.map(t => t.id));
   const alunos = alunos_().filter(a => ids.has(a.turma) || (!a.turma && p.direcao) || turmas.some(t => alunoNaTurma_(a, t))).map(a => Object.assign({}, a, { pin: undefined, temAcesso: !!a.pin }));
   const out = { eu: { nome: p.nome, direcao: p.direcao }, turmas, alunos, msg: { falta: CONFIG.MSG_FALTA, alerta: CONFIG.MSG_ALERTA }, alertaFaltas: CONFIG.FALTAS_ALERTA };
-  if (p.direcao) out.equipe = professores_().map(x => ({ nome: x.nome, direcao: x.direcao, ativo: x.ativo }));
+  if (p.direcao) { out.equipe = professores_().map(x => ({ nome: x.nome, direcao: x.direcao, ativo: x.ativo })); out.codigo = codigoClube_(); }
   return out;
 }
 
@@ -877,5 +877,68 @@ function salvarTeste3k(token, t) {
     const id = 'K' + Utilities.getUuid().slice(0, 6).toUpperCase();
     abaMural_('Testes3km').appendRow([id, dataOk_(t.data), t.alunoId, tempoPts(seg), limpo_(t.obs), p.nome]);
     return id;
+  });
+}
+
+/* ---------- autocadastro do aluno (link + código do clube, sem aprovação) ---------- */
+
+function codigoClube_() { return PropertiesService.getScriptProperties().getProperty('CODIGO_CLUBE') || ''; }
+
+/** Direção define o código que vai na mensagem de convite. Vazio = autocadastro desligado. */
+function salvarCodigo(token, codigo) {
+  const p = sessao_(token);
+  if (!p.direcao) throw new Error('Só a direção muda o código.');
+  const c = String(codigo || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (c && !/^[A-Z0-9]{4,20}$/.test(c)) throw new Error('Código de 4 a 20 letras ou números, sem espaço.');
+  PropertiesService.getScriptProperties().setProperty('CODIGO_CLUBE', c);
+  return c;
+}
+
+/** Turmas ativas para o aluno escolher no cadastro (só nome, horário e tipo). */
+function turmasCadastro() {
+  if (!codigoClube_()) return { aberto: false, turmas: [] };
+  return { aberto: true, turmas: turmas_().filter(t => t.ativa).map(t => ({ id: t.id, nome: t.nome, horario: t.horario, dias: t.dias, tipo: t.tipo })) };
+}
+
+/** d = { codigo, nome, tel, modalidade, sexo, turma, pin }. Cria o aluno (ou ativa o acesso de quem o professor já cadastrou) e já entra. */
+function cadastrarAluno(d) {
+  d = d || {};
+  const t = soDigitos_(d.tel);
+  const cache = CacheService.getScriptCache(), chave = 'cad_' + t;
+  const tent = Number(cache.get(chave) || 0);
+  if (tent >= 5) throw new Error('Muitas tentativas. Espere 10 minutos.');
+  const cod = codigoClube_();
+  if (!cod) throw new Error('O cadastro pelo app ainda não foi liberado. Fale com a equipe.');
+  if (String(d.codigo || '').trim().toUpperCase().replace(/\s+/g, '') !== cod) {
+    cache.put(chave, String(tent + 1), 600);
+    throw new Error('Código do clube não confere. Ele está na mensagem que a equipe te enviou.');
+  }
+  const nome = limpo_(d.nome);
+  if (nome.split(/\s+/).length < 2) throw new Error('Escreva nome e sobrenome.');
+  if (t.length < 10 || t.length > 11) throw new Error('WhatsApp com DDD, ex.: 27 99999-9999.');
+  const pin = String(d.pin || '').trim();
+  if (!/^\d{4}$/.test(pin)) throw new Error('Crie um PIN de 4 números.');
+  if (/^(\d)\1{3}$/.test(pin) || pin === '1234') throw new Error('Esse PIN é fácil de adivinhar. Escolha outro.');
+  const mod = modalidade_(d.modalidade), sexo = /^f/i.test(d.sexo) ? 'Feminino' : /^m/i.test(d.sexo) ? 'Masculino' : '';
+  const tur = turmas_().find(x => x.id === d.turma && x.ativa);
+  if (!tur) throw new Error('Escolha sua turma.');
+  return comTrava_(() => {
+    const a = aba_('Alunos');
+    const ex = alunos_().find(x => soDigitos_(x.tel) === t);
+    let id;
+    if (ex) {
+      if (ex.pin) throw new Error('Este WhatsApp já tem acesso. Use "Já tenho cadastro" ou peça um novo PIN ao professor.');
+      const ids = a.getRange(2, 1, a.getLastRow() - 1, 1).getDisplayValues().map(r => r[0]);
+      const r = ids.indexOf(ex.id) + 2;
+      a.getRange(r, 5).setValue('Sim');
+      a.getRange(r, 8, 1, 4).setValues([[pin, ex.sexo || sexo, ex.nivel || '', mod]]);
+      id = ex.id;
+    } else {
+      id = 'A' + Utilities.getUuid().slice(0, 6).toUpperCase();
+      a.appendRow([id, nome, t, tur.id, 'Sim', Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd'), 'autocadastro', pin, sexo, '', mod]);
+    }
+    cache.remove(chave);
+    const base = 'ALUNO:' + id + '|' + (Date.now() + 24 * 90 * 3600e3);
+    return { token: Utilities.base64EncodeWebSafe(base) + '.' + assinar_(base), nome: ex ? ex.nome : nome, modalidade: mod };
   });
 }

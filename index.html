@@ -271,7 +271,8 @@ function telaLogin(msg = '') {
     <label class="field"><span>PIN</span><input id="lp" type="password" inputmode="numeric" autocomplete="current-password"></label>
     <div class="msg" id="lm">${esc(msg)}</div>
     <button class="btn full" id="lb">Entrar</button>
-    <p class="foot">Dados dos alunos são confidenciais e de uso exclusivo da equipe Orla e do próprio aluno.${DEMO ? '<br><b>Demonstração:</b> professor Pedro (direção) ou Douglas, PIN 0000. Aluna: (27) 99900-0000, PIN 0000. Só corrida: (27) 98800-0000, PIN 0000.' : ''}</p>
+    ${al ? '<button class="btn out full" id="lcad" style="margin-top:10px">Primeiro acesso? Fazer meu cadastro</button>' : ''}
+    <p class="foot">Dados dos alunos são confidenciais e de uso exclusivo da equipe Orla e do próprio aluno.${DEMO ? '<br><b>Demonstração:</b> professor Pedro (direção) ou Douglas, PIN 0000. Aluna: (27) 99900-0000, PIN 0000. Só corrida: (27) 98800-0000, PIN 0000. Código do clube para cadastro: ORLA2027.' : ''}</p>
   </div>`;
   document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { S.modo = b.dataset.m; localStorage.setItem('orla_modo', S.modo); telaLogin(); });
   const go = async () => {
@@ -288,7 +289,52 @@ function telaLogin(msg = '') {
     } catch (e) { $('#lm').textContent = erroTxt(e); $('#lb').disabled = false; }
   };
   $('#lb').onclick = go;
+  if ($('#lcad')) $('#lcad').onclick = telaCadastro;
   $('#lp').onkeydown = e => { if (e.key === 'Enter') go(); };
+}
+/* ---------- autocadastro do aluno: link + código do clube enviado pela equipe ---------- */
+async function telaCadastro() {
+  $('#app').innerHTML = `<div class="login"><img src="${LOGO}" alt="Orla Club Brazil"><h1 style="margin-top:0">Meu cadastro</h1><div id="cad"><p class="sub">Carregando…</p></div></div>`;
+  let r;
+  try { r = await api('turmasCadastro'); } catch (e) { r = { aberto: false, turmas: [] }; }
+  const box = $('#cad'); if (!box) return;
+  if (!r.aberto) { box.innerHTML = `<p class="sub">O cadastro pelo app ainda não foi liberado. Peça seu acesso ao professor.</p><button class="btn out full" id="cv">Voltar</button>`; $('#cv').onclick = () => telaLogin(); return; }
+  const T = r.turmas;
+  box.innerHTML = `
+    <p class="sub">Leva 1 minuto. Depois você entra sempre com seu WhatsApp e o PIN que criar aqui.</p>
+    <label class="field"><span>Código do clube (está na mensagem da equipe)</span><input id="cc" type="text" autocapitalize="characters" autocomplete="off"></label>
+    <label class="field"><span>Nome e sobrenome</span><input id="cn" type="text" autocomplete="name"></label>
+    <label class="field"><span>WhatsApp com DDD</span><input id="ct" type="tel" inputmode="tel" autocomplete="tel" placeholder="(27) 99999-9999"></label>
+    <label class="field"><span>O que você faz no Orla?</span><select id="cm"><option value="Funcional">Treino integrado (funcional)</option><option value="Corrida">Running Club (corrida)</option><option value="Ambos">Os dois</option></select></label>
+    <label class="field"><span id="ctl">Sua turma</span><select id="cu"></select></label>
+    <label class="field"><span>Sexo (para o ranking)</span><select id="cx"><option value="">Escolha</option><option>Feminino</option><option>Masculino</option></select></label>
+    <div class="g2"><label class="field"><span>Crie um PIN (4 números)</span><input id="cp" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
+    <label class="field"><span>Repita o PIN</span><input id="cp2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label></div>
+    <div class="msg" id="cmg"></div>
+    <button class="btn full" id="cok">Criar meu acesso</button>
+    <button class="btn out full" id="cv" style="margin-top:10px">Já tenho cadastro</button>
+    <p class="foot">Seus dados ficam só com a equipe Orla. Guarde seu PIN: se esquecer, o professor gera um novo.</p>`;
+  const turmasDe = () => {
+    const m = $('#cm').value, corr = T.filter(t => t.tipo === 'Corrida'), func = T.filter(t => t.tipo !== 'Corrida');
+    const L = m === 'Corrida' ? (corr.length ? corr : T) : (func.length ? func : T);
+    $('#ctl').textContent = m === 'Ambos' ? 'Sua turma do treino integrado (a corrida entra junto)' : 'Sua turma';
+    $('#cu').innerHTML = `<option value="">Escolha</option>` + L.map(t => `<option value="${esc(t.id)}">${esc(t.nome)}${t.horario ? ' · ' + esc(t.horario) : ''}${t.dias ? ' · ' + esc(t.dias) : ''}</option>`).join('');
+    if (L.length === 1) $('#cu').value = L[0].id;
+  };
+  $('#cm').onchange = turmasDe; turmasDe();
+  $('#cv').onclick = () => telaLogin();
+  $('#cok').onclick = async () => {
+    const msg = $('#cmg'); msg.textContent = '';
+    if ($('#cp').value !== $('#cp2').value) { msg.textContent = 'Os dois PINs não são iguais.'; return; }
+    if (!$('#cx').value) { msg.textContent = 'Escolha o sexo para entrar no ranking.'; return; }
+    const b = $('#cok'); b.disabled = true; b.textContent = 'Criando…';
+    try {
+      const r = await api('cadastrarAluno', { codigo: $('#cc').value, nome: $('#cn').value, tel: $('#ct').value, modalidade: $('#cm').value, turma: $('#cu').value, sexo: $('#cx').value, pin: $('#cp').value });
+      S.tokenAluno = r.token; S.nomeAluno = r.nome; S.modAluno = r.modalidade || ''; S.abaAluno = correMod(S.modAluno) ? 'corrida' : 'painel';
+      localStorage.setItem('orla_mod_aluno', S.modAluno); localStorage.setItem('orla_aluno', r.token); localStorage.setItem('orla_nome_aluno', r.nome); localStorage.setItem('orla_tel', $('#ct').value);
+      iniciar(); toast('Cadastro feito. Bem-vindo ao app do Orla!');
+    } catch (e) { msg.textContent = erroTxt(e); b.disabled = false; b.textContent = 'Criar meu acesso'; }
+  };
 }
 function sair() { S.token = ''; S.aba = 'chamada'; S.turma = ''; S.relTurma = ''; localStorage.removeItem('orla_token'); telaLogin(); }
 
@@ -298,7 +344,7 @@ async function iniciar() {
   $('#app').innerHTML = '<div class="login"><img src="' + LOGO + '" alt="Orla Club Brazil"><p class="sub">Carregando…</p></div>';
   try {
     const d = await api('carregar', S.token);
-    Object.assign(S, { eu: d.eu, turmas: d.turmas, alunos: d.alunos, msg: d.msg, alertaFaltas: d.alertaFaltas, equipe: d.equipe || [] });
+    Object.assign(S, { eu: d.eu, turmas: d.turmas, alunos: d.alunos, msg: d.msg, alertaFaltas: d.alertaFaltas, equipe: d.equipe || [], codigo: d.codigo || '' });
     if (!S.turma || !S.turmas.some(t => t.id === S.turma)) S.turma = turmaSugerida();
     if (S.aba === 'equipe' && !S.eu.direcao) S.aba = 'chamada';
     moldura(); ir(S.aba);
@@ -426,7 +472,7 @@ function telaAlunos() {
     if (q) l = l.filter(a => a.nome.toLowerCase().includes(q));
     l.sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
     $('#la').innerHTML = l.length ? `<p class="sub" style="margin:6px 0">${l.length} aluno${l.length > 1 ? 's' : ''}</p>` + l.map(a => `
-      <div class="item"><button class="al" style="padding:0;min-height:44px" data-id="${a.id}"><span class="nm">${esc(a.nome)}<small>${esc(turmaNome(a.turma))}${correMod(a.modalidade) ? ' · ' + (a.modalidade === 'Ambos' ? 'funcional e corrida' : 'corrida') : ''}${a.tel ? ' · ' + esc(telFmt(a.tel)) : ''}</small></span></button>
+      <div class="item"><button class="al" style="padding:0;min-height:44px" data-id="${a.id}"><span class="nm">${esc(a.nome)}${a.por === 'autocadastro' && a.desde >= somaDias(hojeISO(), -14) ? ' <span class="tag y">novo</span>' : ''}<small>${esc(turmaNome(a.turma))}${correMod(a.modalidade) ? ' · ' + (a.modalidade === 'Ambos' ? 'funcional e corrida' : 'corrida') : ''}${a.tel ? ' · ' + esc(telFmt(a.tel)) : ''}</small></span></button>
       ${a.tel ? `<a class="wa" href="https://wa.me/${telBR(a.tel)}" target="_blank" rel="noopener" aria-label="WhatsApp de ${esc(a.nome)}">${WA_ICON}</a>` : '<span class="tag">sem telefone</span>'}</div>`).join('')
       : '<p class="empty">Nenhum aluno aqui ainda.</p>';
     document.querySelectorAll('#la .al').forEach(b => b.onclick = () => formAluno(S.alunos.find(a => a.id === b.dataset.id)));
@@ -1192,6 +1238,11 @@ function telaEquipe() {
   m.innerHTML = `
     <h1>Equipe</h1>
     <p class="sub">Só a direção vê esta aba.</p>
+    <h2><span class="ci"></span>Cadastro dos alunos pelo link</h2>
+    <p class="sub" style="margin-top:-4px">O aluno abre o link, digita o código do clube e cria o próprio acesso. Sem código, o cadastro fica desligado. Troque o código se ele circular fora do Orla.</p>
+    <div class="row"><input id="cod" type="text" autocapitalize="characters" placeholder="Ex.: CAMBURI26" value="${esc(S.codigo || '')}" aria-label="Código do clube"><button class="btn" id="cods" style="flex:none">Salvar</button></div>
+    <button class="btn out full" id="conv" style="margin-top:10px"${S.codigo ? '' : ' disabled'}>${WA_ICON} Enviar convite pelo WhatsApp</button>
+    <p class="sub" style="margin:8px 0 0;font-size:13px">Quem se cadastra aparece na aba Alunos com a etiqueta "novo". Para tirar alguém, edite e desmarque "Aluno ativo".</p>
     <h2><span class="sq"></span>Turmas e professores</h2>
     <p class="sub" style="margin-top:-4px">Na troca de turmas (a cada 2 meses), mude só o professor. Os alunos e o histórico continuam.</p>
     ${S.turmas.map(t => `<div class="item"><button class="al" style="padding:0;min-height:44px" data-t="${t.id}"><span class="nm">${esc(t.nome)}${t.tipo === 'Corrida' ? ' <span class="tag">corrida</span>' : ''}${t.ativa ? '' : ' <span class="tag">inativa</span>'}<small>${esc(t.prof || 'sem professor')} · ${esc(t.dias || 'todos os dias')}${t.horario ? ' · ' + esc(t.horario) : ''} · ${S.alunos.filter(a => naTurma(a, t) && a.ativo).length} alunos</small></span></button></div>`).join('') || '<p class="empty">Nenhuma turma ainda.</p>'}
@@ -1202,6 +1253,20 @@ function telaEquipe() {
   document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => formTurma(S.turmas.find(t => t.id === b.dataset.t), nomesProf));
   document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => formProf(S.equipe.find(p => p.nome === b.dataset.p)));
   $('#nt').onclick = () => formTurma(null, nomesProf);
+  $('#cods').onclick = async () => {
+    try { S.codigo = await api('salvarCodigo', S.token, $('#cod').value); toast(S.codigo ? 'Código salvo' : 'Cadastro pelo link desligado'); telaEquipe(); }
+    catch (e) { tratarErro(e); }
+  };
+  $('#conv').onclick = () => {
+    const link = (APP_LINK || location.origin + location.pathname) + '#aluno';
+    const txt = `Oi! O Orla agora tem app para os alunos: presença, evolução, ranking, mural e, para quem corre, as corridas e o teste de 3 km.
+
+Faça seu cadastro em 1 minuto: ${link}
+Toque em "Primeiro acesso" e use o código do clube: ${S.codigo}
+
+Dica: adicione à tela inicial do celular para abrir como app.`;
+    if (navigator.share) navigator.share({ text: txt }).catch(() => { }); else window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+  };
   $('#np').onclick = () => formProf(null);
 }
 function formTurma(t, profs) {
@@ -1391,7 +1456,7 @@ function resumoCorrida(id, dados, hoje) {
 
 const Demo = (() => {
   const h = hojeISO();
-  let db = JSON.parse(localStorage.getItem('orla_demo8') || 'null');
+  let db = JSON.parse(localStorage.getItem('orla_demo9') || 'null');
   if (!db) {
     const turmas = [
       { id: 'T1', nome: 'Manhã 6h', prof: 'Douglas', dias: 'seg,ter,qua,qui,sex', horario: '06:00', ativa: true },
@@ -1432,7 +1497,7 @@ const Demo = (() => {
       for (let j = 3; j < 60; j += 7 + i % 3) corridas.push({ id: 'RS' + a.id + j, aluno: a.id, data: somaDias(h, -j), km: 5 + (j % 4), seg: Math.round((5 + (j % 4)) * (base + 12)), origem: 'aluno' });
       [['2026-03-12', 0], ['2026-06-11', 1], ['2026-09-17', 2]].forEach(([d, k]) => testes.push({ aluno: a.id, data: d, seg: Math.round(3 * (base - 8) * (1 - k * (.025 + (i % 3) * .01))) }));
     });
-    db = { corridas, testes, coments, posts, avaliacoes, bios, turmas, alunos, chamadas, equipe: [{ nome: 'Pedro', pin: '0000', direcao: true, ativo: true }, { nome: 'Nicolas', pin: '0000', direcao: true, ativo: true }, { nome: 'Douglas', pin: '0000', direcao: false, ativo: true }, { nome: 'Estagiário', pin: '0000', direcao: false, ativo: true }] };
+    db = { codigo: 'ORLA2027', corridas, testes, coments, posts, avaliacoes, bios, turmas, alunos, chamadas, equipe: [{ nome: 'Pedro', pin: '0000', direcao: true, ativo: true }, { nome: 'Nicolas', pin: '0000', direcao: true, ativo: true }, { nome: 'Douglas', pin: '0000', direcao: false, ativo: true }, { nome: 'Estagiário', pin: '0000', direcao: false, ativo: true }] };
   }
   const REGRAS_DEMO = { TREINO: 10, META_MES: 8, BONUS_MES: 30, AVALIACAO: 20, BIO: 10, RECORDE_POR_PCT: 2, RECORDE_MAX: 20, POST: 5, TESTE_3K: 0 };
   const corDemo = () => ({ corridas: (db.corridas || []).filter(x => !x.apagada), chamadas: db.chamadas, turmas: db.turmas.map(t => Object.assign({ tipo: 'Funcional' }, t)), testes: db.testes || [] });
@@ -1440,16 +1505,25 @@ const Demo = (() => {
   const dadosDemo = () => ({ alunos: db.alunos.filter(a => a.ativo), turmas: db.turmas, chamadas: db.chamadas, avaliacoes: db.avaliacoes, bios: db.bios, testes: db.testes || [], posts: (db.posts || []).filter(x => !x.oculto && x.autor.startsWith('A:')).map(x => ({ aluno: x.autor.slice(2), data: x.data })) });
   const FOTOS_DEMO = {};
   const quem = tk => { if (String(tk).startsWith('AL:')) { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); return { chave: 'A:' + a.id, equipe: false }; } const p = eu(tk); return { chave: 'P:' + p.nome, equipe: true }; };
-  const grava = () => { try { localStorage.setItem('orla_demo8', JSON.stringify(db)); } catch (e) { } };
+  const grava = () => { try { localStorage.setItem('orla_demo9', JSON.stringify(db)); } catch (e) { } };
   const eu = tk => { const p = db.equipe.find(x => x.nome === tk); if (!p) throw new Error('SESSAO'); return p; };
   const vis = p => p.direcao ? db.turmas : db.turmas.filter(t => t.prof === p.nome);
   const F = {
     entrar(n, pin) { const p = db.equipe.find(x => x.nome.toLowerCase() === String(n).trim().toLowerCase() && x.ativo); if (!p || p.pin !== String(pin).trim()) throw new Error('Nome ou PIN não conferem.'); return { token: p.nome, nome: p.nome, direcao: p.direcao }; },
-    carregar(tk) { const p = eu(tk), t = vis(p), ids = t.map(x => x.id); return { eu: { nome: p.nome, direcao: p.direcao }, turmas: t.map(x => Object.assign({ tipo: 'Funcional' }, x)), alunos: db.alunos.filter(a => ids.includes(a.turma) || (t.some(x => x.tipo === 'Corrida') && a.modalidade !== 'Funcional')).map(a => Object.assign({}, a, { temAcesso: !!a.pin })), msg: { falta: 'Oi, {nome}! Aqui é {prof}, do Orla. Sentimos sua falta no treino {dia}. Está tudo bem por aí? Quando quiser, te esperamos na praia.', alerta: 'Oi, {nome}! Aqui é {prof}, do Orla. Faz alguns treinos que a gente não se vê e queria saber como você está. Se a rotina apertou, me conta que a gente ajusta horário ou treino com você.' }, alertaFaltas: 3, equipe: p.direcao ? db.equipe.map(x => ({ nome: x.nome, direcao: x.direcao, ativo: x.ativo })) : [] }; },
+    carregar(tk) { const p = eu(tk), t = vis(p), ids = t.map(x => x.id); return { eu: { nome: p.nome, direcao: p.direcao }, turmas: t.map(x => Object.assign({ tipo: 'Funcional' }, x)), alunos: db.alunos.filter(a => ids.includes(a.turma) || (t.some(x => x.tipo === 'Corrida') && a.modalidade !== 'Funcional')).map(a => Object.assign({}, a, { temAcesso: !!a.pin })), msg: { falta: 'Oi, {nome}! Aqui é {prof}, do Orla. Sentimos sua falta no treino {dia}. Está tudo bem por aí? Quando quiser, te esperamos na praia.', alerta: 'Oi, {nome}! Aqui é {prof}, do Orla. Faz alguns treinos que a gente não se vê e queria saber como você está. Se a rotina apertou, me conta que a gente ajusta horário ou treino com você.' }, alertaFaltas: 3, equipe: p.direcao ? db.equipe.map(x => ({ nome: x.nome, direcao: x.direcao, ativo: x.ativo })) : [], codigo: p.direcao ? db.codigo || '' : '' }; },
     abrirChamada(tk, d, t) { eu(tk); const c = db.chamadas.find(x => x.data === d && x.turma === t); const o = new Set(); db.chamadas.filter(x => x.data === d && x.turma !== t).forEach(x => x.ids.forEach(i => o.add(i))); return { presentes: c ? c.ids : [], feita: !!c, por: c ? c.prof : '', emOutraTurma: [...o], km: c ? c.km || 0 : 0 }; },
     salvarChamada(tk, d, t, ids, km) { const p = eu(tk); let c = db.chamadas.find(x => x.data === d && x.turma === t); if (!c) db.chamadas.push(c = { data: d, turma: t }); Object.assign(c, { ids, prof: p.nome, km: Number(String(km || 0).replace(',', '.')) || 0 }); grava(); const hr = new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date()); return { ok: true, total: ids.length, hora: hr }; },
     salvarAluno(tk, a) { eu(tk); if (!a.nome.trim()) throw new Error('Informe o nome.'); const tel = String(a.tel).replace(/\D/g, ''); if (a.id) { Object.assign(db.alunos.find(x => x.id === a.id), { nome: a.nome.trim(), tel, turma: a.turma, ativo: a.ativo, sexo: a.sexo, nivel: a.nivel, modalidade: a.modalidade }); grava(); return a.id; } const id = 'A' + Date.now(); db.alunos.push({ id, nome: a.nome.trim(), tel, turma: a.turma, ativo: true, desde: h, sexo: a.sexo, nivel: a.nivel, modalidade: a.modalidade }); grava(); return id; },
     salvarTurma(tk, t) { if (!eu(tk).direcao) throw new Error('Só a direção.'); if (t.id) Object.assign(db.turmas.find(x => x.id === t.id), t); else { t.id = 'T' + Date.now(); db.turmas.push(t); } grava(); return t.id; },
+    turmasCadastro() { return { aberto: !!db.codigo, turmas: db.turmas.filter(t => t.ativa).map(t => ({ id: t.id, nome: t.nome, horario: t.horario, dias: t.dias, tipo: t.tipo || 'Funcional' })) }; },
+    salvarCodigo(tk, c) { if (!eu(tk).direcao) throw new Error('Só a direção.'); db.codigo = String(c || '').trim().toUpperCase().replace(/\s+/g, ''); grava(); return db.codigo; },
+    cadastrarAluno(d) {
+      if (String(d.codigo || '').trim().toUpperCase() !== db.codigo) throw new Error('Código do clube não confere. Ele está na mensagem que a equipe te enviou.');
+      const t = String(d.tel).replace(/\D/g, ''); if (String(d.nome).trim().split(/\s+/).length < 2) throw new Error('Escreva nome e sobrenome.'); if (t.length < 10) throw new Error('WhatsApp com DDD.'); if (!/^\d{4}$/.test(d.pin)) throw new Error('Crie um PIN de 4 números.'); if (!d.turma) throw new Error('Escolha sua turma.');
+      const ex = db.alunos.find(a => a.tel === t); if (ex && ex.pin) throw new Error('Este WhatsApp já tem acesso. Use "Já tenho cadastro" ou peça um novo PIN ao professor.');
+      const a = ex || { id: 'A' + Date.now(), nome: String(d.nome).trim(), tel: t, turma: d.turma, ativo: true, desde: h, por: 'autocadastro' }; Object.assign(a, { pin: d.pin, sexo: a.sexo || d.sexo, modalidade: d.modalidade, ativo: true }); if (!ex) db.alunos.push(a); grava();
+      return { token: 'AL:' + a.id, nome: a.nome, modalidade: a.modalidade };
+    },
     salvarProfessor(tk, x) { if (!eu(tk).direcao) throw new Error('Só a direção.'); const p = db.equipe.find(e => e.nome === x.nome); if (p) { if (x.pin) p.pin = x.pin; p.direcao = x.direcao; p.ativo = x.ativo; } else { if (!x.pin) throw new Error('Defina um PIN.'); db.equipe.push({ nome: x.nome, pin: x.pin, direcao: x.direcao, ativo: true }); } grava(); return true; },
     historicoAluno(tk, id) { eu(tk); return { avaliacoes: db.avaliacoes.filter(x => x.aluno === id), bios: db.bios.filter(x => x.aluno === id), modalidade: db.alunos.find(x => x.id === id).modalidade || 'Funcional', corrida: resumoCorrida(id, corDemo(), h) }; },
     minhaCorrida(tk) { const a = aDemo(tk); return Object.assign(resumoCorrida(a.id, corDemo(), h), { modalidade: a.modalidade || 'Funcional' }); },
