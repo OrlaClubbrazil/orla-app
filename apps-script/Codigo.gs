@@ -25,7 +25,6 @@ const CONFIG = {
     POST: 5,               // foto no mural: 1 por dia pontuada (qualquer dia, inclusive fora da aula)
     TESTE_3K: 0            // corrida: pontos só por fazer o teste de 3 km (Pedro, 10/12: só presença e evolução pontuam)
   },
-  META_KM_CLUBE: 1000,     // desafio coletivo do Running Club: km somados por todos no mês (ajuste aqui)
   CORRIDAS_DIA: 3,         // limite de corridas lançadas por aluno por dia
   POSTS_DIA: 5,            // limite de fotos por pessoa por dia (antispam)
   MSG_ALERTA: 'Oi, {nome}! Aqui é {prof}, do Orla. Faz alguns treinos que a gente não se vê e queria saber como você está. Se a rotina apertou, me conta que a gente ajusta horário ou treino com você.'
@@ -404,7 +403,7 @@ function historicoAluno(token, alunoId) {
   const p = sessao_(token);
   alunoVisivel_(p, alunoId);
   const a = alunos_().find(x => x.id === alunoId);
-  return { avaliacoes: avaliacoes_(alunoId), bios: bios_(alunoId), modalidade: a.modalidade, corrida: resumoCorrida(alunoId, dadosCorrida_(), hojePts_(), CONFIG.META_KM_CLUBE) };
+  return { avaliacoes: avaliacoes_(alunoId), bios: bios_(alunoId), modalidade: a.modalidade, corrida: resumoCorrida(alunoId, dadosCorrida_(), hojePts_()) };
 }
 
 function salvarAvaliacao(token, av) {
@@ -634,7 +633,7 @@ function tempoPts(s) {
   return h ? h + ':' + p2(m) + ':' + p2(x) : m + ':' + p2(x);
 }
 // Área de corrida do aluno. dados = { corridas: [{ id, aluno, data, km, seg, origem }], chamadas, turmas, testes: [{ aluno, data, seg }] }
-function resumoCorrida(id, dados, hoje, meta) {
+function resumoCorrida(id, dados, hoje) {
   const d0 = new Date(Date.UTC(+hoje.slice(0, 4), +hoje.slice(5, 7) - 1, +hoje.slice(8, 10) - 7)), lim = d0.toISOString().slice(0, 10);
   const mes = hoje.slice(0, 7), r1 = v => Math.round(v * 10) / 10;
   const minhas = dados.corridas.filter(c => c.aluno === id).sort((a, b) => a.data === b.data ? (a.id < b.id ? 1 : -1) : (a.data < b.data ? 1 : -1));
@@ -644,12 +643,9 @@ function resumoCorrida(id, dados, hoje, meta) {
   const tur = {}; dados.turmas.forEach(t => tur[t.id] = t);
   const grupo = dados.chamadas.filter(c => c.km > 0 && tur[c.turma] && tur[c.turma].tipo === 'Corrida' && c.data >= lim && c.data <= hoje && c.ids.indexOf(id) >= 0 && !feitos[c.data])
     .map(c => ({ data: c.data, km: c.km, turma: tur[c.turma].nome })).sort((a, b) => a.data < b.data ? 1 : -1);
-  let km = 0; const quem = {};
-  dados.corridas.forEach(c => { if (c.data.slice(0, 7) === mes) { km += c.km; quem[c.aluno] = 1; } });
   return {
     corridas: minhas.slice(0, 30).map(c => ({ id: c.id, data: c.data, km: c.km, seg: c.seg, origem: c.origem })), porMes, grupo,
-    testes: dados.testes.filter(t => t.aluno === id).sort((a, b) => a.data < b.data ? -1 : 1).map(t => ({ data: t.data, seg: t.seg, obs: t.obs || '' })),
-    clube: { mes, km: Math.round(km), corredores: Object.keys(quem).length, meta: meta || 0 }
+    testes: dados.testes.filter(t => t.aluno === id).sort((a, b) => a.data < b.data ? -1 : 1).map(t => ({ data: t.data, seg: t.seg, obs: t.obs || '' }))
   };
 }
 /* === fim do bloco de pontos === */
@@ -831,10 +827,10 @@ function testes3k_() {
 }
 function dadosCorrida_() { return { corridas: corridas_(), chamadas: chamadas_(), turmas: turmas_(), testes: testes3k_() }; }
 
-/** Tela Corrida do aluno: corridas, km por mês, treinos do grupo para confirmar, teste de 3 km e km do clube no mês. */
+/** Tela Corrida do aluno: corridas, km por mês, treinos do grupo para confirmar, e teste de 3 km. */
 function minhaCorrida(token) {
   const a = sessaoAluno_(token);
-  return Object.assign(resumoCorrida(a.id, dadosCorrida_(), hojePts_(), CONFIG.META_KM_CLUBE), { modalidade: a.modalidade });
+  return Object.assign(resumoCorrida(a.id, dadosCorrida_(), hojePts_()), { modalidade: a.modalidade });
 }
 
 /** Aluno lança uma corrida: c = { data, km, tempo ('45:30'), origem ('aluno' ou 'grupo') }. Km não pontua. */

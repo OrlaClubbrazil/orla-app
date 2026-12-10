@@ -664,7 +664,7 @@ async function telaCorrida() {
   catch (e) { const t = erroTxt(e); if (/SESSAO/.test(t)) return sairAluno(); if (/Função inválida/.test(t)) { m.innerHTML = '<h1>Corrida</h1><p class="empty">A área de corrida entra no ar em breve.</p>'; return; } return tratarErro(e); }
   if (modAluno(c.modalidade)) return;
   if (S.abaAluno !== 'corrida') return;
-  const mes = hojeISO().slice(0, 7), pm = c.porMes[mes] || { km: 0, seg: 0, n: 0 }, cl = c.clube;
+  const mes = hojeISO().slice(0, 7), pm = c.porMes[mes] || { km: 0, seg: 0, n: 0 };
   m.innerHTML = `
     <h1>Corrida</h1>
     <p class="sub">Orla Running Club. Lance km e tempo de cada corrida, que o app calcula o pace.</p>
@@ -679,12 +679,6 @@ async function telaCorrida() {
       <div class="tile y"><b>${kmTxt(pm.km)}</b><span>km em ${MESES[+mes.slice(5) - 1]}</span></div>
       <div class="tile"><b>${pm.n}</b><span>${pm.n === 1 ? 'corrida' : 'corridas'} em ${MESES[+mes.slice(5) - 1]}</span></div>
       <div class="tile"><b>${pm.km ? tempoPts(pm.seg / pm.km) : '—'}</b><span>pace médio do mês (por km)</span></div>
-    </div>
-    <h2><span class="ci"></span>Desafio do clube em ${nomeMes(mes)}</h2>
-    <div class="box">
-      <b style="font-size:18px">O Orla já correu ${pts(cl.km)} km${cl.meta ? ' de ' + pts(cl.meta) : ''}.</b>
-      ${cl.meta ? `<div class="barw" style="max-width:none;margin:10px 0 8px;height:10px;background:#e4e4e1"><i style="width:${Math.min(100, cl.km / cl.meta * 100)}%"></i></div>` : ''}
-      <span class="sub" style="margin:0;font-size:14px;color:#333">${cl.corredores} ${cl.corredores === 1 ? 'pessoa lançou' : 'pessoas lançaram'} corridas este mês. Cada km conta para a meta de todo mundo.</span>
     </div>
     <div id="ev">${testeHTML(c.testes, true)}</div>
     <h2><span class="sq" style="border-radius:50%"></span>Km por mês</h2>
@@ -1073,7 +1067,7 @@ function nomeMes(m) { return ['janeiro', 'fevereiro', 'março', 'abril', 'maio',
 function regrasHTML(P) {
   return `<ul class="rg">
     <li><span>Cada treino com presença</span><b>${P.TREINO} pts</b></li>
-    <li><span>Mês com ${P.META_MES} treinos ou mais</span><b>+${P.BONUS_MES} pts</b></li>
+    <li><span>Mês com ${P.META_MES} treinos ou mais (2 por semana)</span><b>+${P.BONUS_MES} pts</b></li>
     <li><span>Avaliação de força feita</span><b>${P.AVALIACAO} pts</b></li>
     <li><span>Bioimpedância feita</span><b>${P.BIO} pts</b></li>
     <li><span>Recorde pessoal em um exercício base</span><b>${P.RECORDE_POR_PCT} pts por 1%, até ${P.RECORDE_MAX}</b></li>
@@ -1083,7 +1077,7 @@ function regrasHTML(P) {
   </ul>
   <p class="sub" style="margin:10px 0 0;font-size:13px">Na corrida, os treinos do grupo contam como presença. Km lançados no app não valem pontos: valorizamos constância e evolução, não volume.</p>
   <p class="sub" style="margin:10px 0 0;font-size:13px">Recorde = carga para 4 a 6 repetições acima do seu melhor resultado anterior. Cada pessoa compete com a própria evolução. Os valores da bioimpedância nunca entram na conta.</p>
-  <p class="sub" style="margin:10px 0 0;font-size:13px"><b>Três prêmios:</b> o ranking do ano (prêmio principal), o top 3 de cada trimestre e, todo mês, um sorteio entre quem fizer ${P.META_MES} treinos ou mais. Feminino e masculino têm rankings separados.</p>`;
+  <p class="sub" style="margin:10px 0 0;font-size:13px"><b>Três prêmios:</b> o ranking do ano (prêmio principal), o top 3 de cada trimestre e, todo mês, um sorteio entre quem fizer ${P.META_MES} treinos ou mais (2 por semana). Feminino e masculino têm rankings separados.</p>`;
 }
 function extratoHTML(e, P) {
   e = e || { total: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, pPost: 0, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, posts: 0 };
@@ -1372,7 +1366,7 @@ function tempoPts(s) {
   return h ? h + ':' + p2(m) + ':' + p2(x) : m + ':' + p2(x);
 }
 // Área de corrida do aluno. dados = { corridas: [{ id, aluno, data, km, seg, origem }], chamadas, turmas, testes: [{ aluno, data, seg }] }
-function resumoCorrida(id, dados, hoje, meta) {
+function resumoCorrida(id, dados, hoje) {
   const d0 = new Date(Date.UTC(+hoje.slice(0, 4), +hoje.slice(5, 7) - 1, +hoje.slice(8, 10) - 7)), lim = d0.toISOString().slice(0, 10);
   const mes = hoje.slice(0, 7), r1 = v => Math.round(v * 10) / 10;
   const minhas = dados.corridas.filter(c => c.aluno === id).sort((a, b) => a.data === b.data ? (a.id < b.id ? 1 : -1) : (a.data < b.data ? 1 : -1));
@@ -1382,12 +1376,9 @@ function resumoCorrida(id, dados, hoje, meta) {
   const tur = {}; dados.turmas.forEach(t => tur[t.id] = t);
   const grupo = dados.chamadas.filter(c => c.km > 0 && tur[c.turma] && tur[c.turma].tipo === 'Corrida' && c.data >= lim && c.data <= hoje && c.ids.indexOf(id) >= 0 && !feitos[c.data])
     .map(c => ({ data: c.data, km: c.km, turma: tur[c.turma].nome })).sort((a, b) => a.data < b.data ? 1 : -1);
-  let km = 0; const quem = {};
-  dados.corridas.forEach(c => { if (c.data.slice(0, 7) === mes) { km += c.km; quem[c.aluno] = 1; } });
   return {
     corridas: minhas.slice(0, 30).map(c => ({ id: c.id, data: c.data, km: c.km, seg: c.seg, origem: c.origem })), porMes, grupo,
-    testes: dados.testes.filter(t => t.aluno === id).sort((a, b) => a.data < b.data ? -1 : 1).map(t => ({ data: t.data, seg: t.seg, obs: t.obs || '' })),
-    clube: { mes, km: Math.round(km), corredores: Object.keys(quem).length, meta: meta || 0 }
+    testes: dados.testes.filter(t => t.aluno === id).sort((a, b) => a.data < b.data ? -1 : 1).map(t => ({ data: t.data, seg: t.seg, obs: t.obs || '' }))
   };
 }
 /* === fim do bloco de pontos === */
@@ -1454,8 +1445,8 @@ const Demo = (() => {
     salvarAluno(tk, a) { eu(tk); if (!a.nome.trim()) throw new Error('Informe o nome.'); const tel = String(a.tel).replace(/\D/g, ''); if (a.id) { Object.assign(db.alunos.find(x => x.id === a.id), { nome: a.nome.trim(), tel, turma: a.turma, ativo: a.ativo, sexo: a.sexo, nivel: a.nivel, modalidade: a.modalidade }); grava(); return a.id; } const id = 'A' + Date.now(); db.alunos.push({ id, nome: a.nome.trim(), tel, turma: a.turma, ativo: true, desde: h, sexo: a.sexo, nivel: a.nivel, modalidade: a.modalidade }); grava(); return id; },
     salvarTurma(tk, t) { if (!eu(tk).direcao) throw new Error('Só a direção.'); if (t.id) Object.assign(db.turmas.find(x => x.id === t.id), t); else { t.id = 'T' + Date.now(); db.turmas.push(t); } grava(); return t.id; },
     salvarProfessor(tk, x) { if (!eu(tk).direcao) throw new Error('Só a direção.'); const p = db.equipe.find(e => e.nome === x.nome); if (p) { if (x.pin) p.pin = x.pin; p.direcao = x.direcao; p.ativo = x.ativo; } else { if (!x.pin) throw new Error('Defina um PIN.'); db.equipe.push({ nome: x.nome, pin: x.pin, direcao: x.direcao, ativo: true }); } grava(); return true; },
-    historicoAluno(tk, id) { eu(tk); return { avaliacoes: db.avaliacoes.filter(x => x.aluno === id), bios: db.bios.filter(x => x.aluno === id), modalidade: db.alunos.find(x => x.id === id).modalidade || 'Funcional', corrida: resumoCorrida(id, corDemo(), h, 1000) }; },
-    minhaCorrida(tk) { const a = aDemo(tk); return Object.assign(resumoCorrida(a.id, corDemo(), h, 1000), { modalidade: a.modalidade || 'Funcional' }); },
+    historicoAluno(tk, id) { eu(tk); return { avaliacoes: db.avaliacoes.filter(x => x.aluno === id), bios: db.bios.filter(x => x.aluno === id), modalidade: db.alunos.find(x => x.id === id).modalidade || 'Funcional', corrida: resumoCorrida(id, corDemo(), h) }; },
+    minhaCorrida(tk) { const a = aDemo(tk); return Object.assign(resumoCorrida(a.id, corDemo(), h), { modalidade: a.modalidade || 'Funcional' }); },
     registrarCorrida(tk, c) { const a = aDemo(tk), km = Number(String(c.km).replace(',', '.')), seg = segPts(c.tempo); if (!(km >= .5 && km <= 100)) throw new Error('Distância entre 0,5 e 100 km.'); if (!seg) throw new Error('Informe o tempo da corrida.'); const pace = seg / km; if (pace < 150 || pace > 1200) throw new Error('Confira os números: o pace ficou ' + tempoPts(pace) + ' por km.'); (db.corridas = db.corridas || []).push({ id: 'R' + Date.now(), aluno: a.id, data: c.data, km, seg, origem: c.origem === 'grupo' ? 'grupo' : 'aluno' }); grava(); return { pace: tempoPts(pace) }; },
     apagarCorrida(tk, id) { const a = aDemo(tk), r = db.corridas.find(x => x.id === id && x.aluno === a.id); if (!r) throw new Error('Corrida não encontrada.'); r.apagada = true; grava(); return true; },
     salvarTeste3k(tk, t) { eu(tk); const seg = segPts(t.tempo); if (seg < 360 || seg > 2700) throw new Error('Tempo do teste entre 6 e 45 minutos.'); (db.testes = db.testes || []).push({ aluno: t.alunoId, data: t.data, seg, obs: t.obs }); grava(); return true; },
