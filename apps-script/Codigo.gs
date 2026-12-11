@@ -27,6 +27,10 @@ const CONFIG = {
     RECORDE_POR_PCT: 2,    // por exercício: 2 pontos por 1% acima do melhor resultado anterior
     RECORDE_MAX: 20,       // teto por exercício em cada avaliação
     POST: 5,               // foto no mural: 1 por dia pontuada (qualquer dia, inclusive fora da aula)
+    INDICACAO: 5,          // Chame um amigo: cada convite enviado pelo app (até INDICACAO_MES por mês; não dá para conferir o envio)
+    INDICACAO_MES: 3,
+    EXPERIMENTAL: 50,      // amigo indicado fez aula experimental (a equipe confirma)
+    MATRICULA: 100,        // amigo indicado fechou matrícula (a equipe confirma)
     INICIO: '2027-01-01',  // início da temporada (Pedro, 11/12: lançamento em janeiro/2027; antes disso é teste e não pontua)
     TESTE_3K: 0            // corrida: pontos só por fazer o teste de 3 km (Pedro, 10/12: só presença e evolução pontuam)
   },
@@ -55,6 +59,7 @@ const ABAS = {
   Testes3km: ['ID', 'Data', 'Aluno', 'Tempo', 'Observação', 'Professor'],
   // Check-in da aula de sábado: uma linha por aluno e sábado. Resposta = Vou / Não vou. Por = aluno ou nome do professor.
   Recados: ['ID', 'Publicado em', 'Por', 'Recado', 'Fixado até', 'Apagado'],
+  Indicacoes: ['ID', 'Data', 'Aluno', 'Tipo', 'Amigo', 'Registrado por'],
   Sorteios: ['Mês', 'Sorteado em', 'Vencedor (ID)', 'Vencedor', 'Treinos no mês', 'Participantes', 'Lista de participantes'],
   Sabado: ['Data do sábado', 'Aluno', 'Nome', 'Resposta', 'Atualizado em', 'Por'],
   Bio: ['ID', 'Data', 'Aluno', 'Peso (kg)', 'Gordura (%)', 'Massa gorda (kg)', 'Massa muscular (kg)', 'Músculo esquelético (kg)', 'Água (%)', 'Gordura visceral', 'Taxa metabólica (kcal)', 'Arquivo', 'Professor']
@@ -79,7 +84,7 @@ function doGet() {
 const API = ['entrar', 'carregar', 'abrirChamada', 'salvarChamada', 'salvarAluno', 'salvarTurma', 'salvarProfessor', 'relatorio',
   'historicoAluno', 'salvarAvaliacao', 'salvarBio', 'acessoAluno', 'entrarAluno', 'meuPainel', 'verArquivo', 'ranking', 'mural', 'fotoMural', 'postar', 'curtir', 'moderarPost', 'comentarios', 'comentar', 'apagarComentario',
   'minhaCorrida', 'registrarCorrida', 'apagarCorrida', 'salvarTeste3k', 'turmasCadastro', 'cadastrarAluno', 'salvarCodigo',
-  'sabadoAluno', 'responderSabado', 'listaSabado', 'marcarSabado', 'assumirAluno', 'lerBio', 'moverBloco', 'recados', 'publicarRecado', 'apagarRecado', 'salvarNascimento'];
+  'sabadoAluno', 'responderSabado', 'listaSabado', 'marcarSabado', 'assumirAluno', 'lerBio', 'moverBloco', 'recados', 'publicarRecado', 'apagarRecado', 'salvarNascimento', 'registrarConvite', 'registrarIndicacao', 'indicacoesAluno'];
 function doPost(e) {
   let out;
   try {
@@ -713,9 +718,10 @@ function sexoPts(s) { s = String(s || '').trim(); return /^f/i.test(s) ? 'F' : /
 function nomeCurtoPts(n) { const p = String(n).trim().split(/\s+/); return p[0] + (p.length > 1 ? ' ' + p[p.length - 1][0] + '.' : ''); }
 
 // Pontos de cada aluno entre ini e fim (datas 'AAAA-MM-DD'). Bioimpedância conta só a participação.
-function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P, posts, testes) {
+// indic = [{ aluno, data, tipo: 'convite' | 'experimental' | 'matricula' }] (Chame um amigo; convites com limite por mês)
+function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P, posts, testes, indic) {
   const R = {}, ini0 = P.INICIO && P.INICIO > ini ? P.INICIO : ini, dentro = d => d >= ini0 && d <= fim;
-  alunos.forEach(a => R[a.id] = { id: a.id, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, posts: 0, testes: 0, rec3k: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, pPost: 0, pTeste: 0, total: 0 });
+  alunos.forEach(a => R[a.id] = { id: a.id, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, posts: 0, testes: 0, rec3k: 0, convites: 0, experimentais: 0, matriculas: 0, pIndic: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, pPost: 0, pTeste: 0, total: 0 });
   const dias = {};
   chamadas.forEach(c => { if (!dentro(c.data)) return; c.ids.forEach(i => { if (R[i]) (dias[i] = dias[i] || {})[c.data] = 1; }); });
   Object.keys(dias).forEach(i => {
@@ -760,18 +766,26 @@ function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P, posts, testes)
       if (!melhor || t.seg < melhor) melhor = t.seg;
     });
   });
+  const convMes = {};
+  (indic || []).forEach(x => {
+    const r = R[x.aluno]; if (!r || !dentro(x.data)) return;
+    if (x.tipo === 'experimental') r.experimentais++;
+    else if (x.tipo === 'matricula') r.matriculas++;
+    else if (x.tipo === 'convite') { const k = x.aluno + '|' + x.data.slice(0, 7); convMes[k] = (convMes[k] || 0) + 1; if (convMes[k] <= (P.INDICACAO_MES || 0)) r.convites++; }
+  });
   Object.keys(R).forEach(i => {
     const r = R[i];
+    r.pIndic = r.convites * (P.INDICACAO || 0) + r.experimentais * (P.EXPERIMENTAL || 0) + r.matriculas * (P.MATRICULA || 0);
     r.pTreinos = r.treinos * P.TREINO; r.pConst = r.mesesMeta * P.BONUS_MES; r.pAval = r.avaliacoes * P.AVALIACAO; r.pBio = r.bios * P.BIO;
     r.pPost = r.posts * (P.POST || 0);
     r.pTeste += r.testes * (P.TESTE_3K || 0);
-    r.total = r.pTreinos + r.pConst + r.pAval + r.pBio + r.pRec + r.pPost + r.pTeste;
+    r.total = r.pTreinos + r.pConst + r.pAval + r.pBio + r.pRec + r.pPost + r.pTeste + r.pIndic;
   });
   return R;
 }
 // Lista com posição separada por sexo (empate divide a posição). dados = { alunos (ativos), turmas, chamadas, avaliacoes, bios }
 function rankear(dados, per, P) {
-  const R = pontuar(dados.alunos, dados.chamadas, dados.avaliacoes, dados.bios, per.ini, per.fim, P, dados.posts, dados.testes);
+  const R = pontuar(dados.alunos, dados.chamadas, dados.avaliacoes, dados.bios, per.ini, per.fim, P, dados.posts, dados.testes, dados.indicacoes);
   const ts = {}; dados.turmas.forEach(t => ts[t.id] = t.nome);
   const lista = dados.alunos.map(a => Object.assign(R[a.id], { nome: a.nome, sexo: sexoPts(a.sexo), nivel: a.nivel || '', turma: ts[a.turma] || '' }));
   ['F', 'M'].forEach(sx => {
@@ -852,7 +866,7 @@ function dadosPts_() {
   const avs = linhas_('Avaliacoes').filter(r => r[0]).map(r => { const o = { aluno: r[2], data: r[1] }; EXERCICIOS.forEach(([k], i) => o[k] = lerNum_(r[3 + i])); return o; });
   const posts = postsVisiveis_().filter(r => r[3].indexOf('A:') === 0).map(r => ({ aluno: r[3].slice(2), data: r[1] }));
   return { alunos: alunos_().filter(a => a.ativo), turmas: turmas_(), chamadas: chamadas_().concat(atividadesPts(corridas_(), posts)), avaliacoes: avs, bios: linhas_('Bio').filter(r => r[0]).map(r => ({ aluno: r[2], data: r[1] })),
-    posts,
+    posts, indicacoes: indicacoes_().map(x => ({ aluno: x.aluno, data: x.data, tipo: x.tipo })),
     testes: testes3k_().map(t => ({ aluno: t.aluno, data: t.data, seg: t.seg })) };
 }
 function hojePts_() { return Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd'); }
@@ -908,6 +922,33 @@ function vencedor_(mes, curto) {
   const o = { mes, id: s.id, nome: s.nome ? (curto ? nomeCurtoPts(s.nome) : s.nome) : '', treinos: s.treinos, participantes: s.participantes, em: s.em };
   if (!curto && s.id) { const a = alunos_().find(x => x.id === s.id); o.tel = a ? a.tel : ''; }
   return o;
+}
+
+/* ---------- Chame um amigo (Pedro, 11/12) ---------- */
+// O aluno envia o convite pelo WhatsApp (pontua até INDICACAO_MES por mês). Aula experimental e matrícula do amigo
+// são confirmadas pela equipe em 1 toque na aba Alunos e pontuam mais.
+const ORLA_WHATS = '5527999886423';
+function indicacoes_() {
+  return aba_('Indicacoes') ? linhas_('Indicacoes').filter(r => r[0]).map(r => ({ id: r[0], data: String(r[1]).slice(0, 10), aluno: r[2], tipo: r[3], amigo: r[4], por: r[5] })) : [];
+}
+function registrarConvite(token) {
+  const a = sessaoAluno_(token), hoje = hojePts_();
+  return comTrava_(() => {
+    const n = indicacoes_().filter(x => x.aluno === a.id && x.tipo === 'convite' && x.data === hoje).length;
+    if (n < 5) abaMural_('Indicacoes').appendRow(['I' + Date.now(), hoje, a.id, 'convite', '', 'aluno']);
+    return { whats: ORLA_WHATS };
+  });
+}
+function registrarIndicacao(token, alunoId, tipo, amigo) {
+  const p = sessao_(token);
+  if (tipo !== 'experimental' && tipo !== 'matricula') throw new Error('Tipo inválido.');
+  const a = alunos_().find(x => x.id === alunoId); if (!a) throw new Error('Aluno não encontrado.');
+  abaMural_('Indicacoes').appendRow(['I' + Date.now(), hojePts_(), a.id, tipo, limpo_(amigo).slice(0, 80), p.nome]);
+  return indicacoesAluno(token, alunoId);
+}
+function indicacoesAluno(token, alunoId) {
+  sessao_(token);
+  return indicacoes_().filter(x => x.aluno === alunoId && x.tipo !== 'convite').reverse();
 }
 
 /* ---------- mural de recados (Pedro, 11/12) ---------- */

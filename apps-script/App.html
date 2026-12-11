@@ -258,6 +258,9 @@ h2 .vtm{margin-left:auto;font-size:13px;font-weight:500;color:var(--g)}
 /* === fim VIAGEM CSS === */
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 textarea{font:inherit;resize:vertical}
+.convite{display:flex;gap:12px;align-items:center;border:1.5px solid var(--line);border-radius:18px;padding:14px 14px 14px 16px;margin:14px 0 4px}
+.convite b{display:block;font-size:17px}.convite span{display:block;font-size:14px;color:var(--g);margin-top:2px}
+.convite .btn{flex:none;min-height:46px;padding:0 16px}
 .recado{border:2px solid var(--ink);border-radius:18px;padding:14px 16px;margin:12px 0 4px;position:relative}
 .recado:before{content:"";position:absolute;right:14px;top:14px;width:12px;height:12px;border-radius:50%;background:var(--y)}
 .recado small{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;color:var(--g)}
@@ -672,10 +675,12 @@ function telaAlunos() {
     $('#la').innerHTML = l.length ? `<p class="sub" style="margin:6px 0">${l.length} aluno${l.length > 1 ? 's' : ''}</p>` + l.map(a => `
       <div class="item"><button class="al" style="padding:0;min-height:44px" data-id="${a.id}"><span class="nm">${esc(a.nome)}${a.por === 'autocadastro' && a.desde >= somaDias(hojeISO(), -14) ? ' <span class="tag y">novo</span>' : ''}<small>${esc(profTxt(a))}${correMod(a.modalidade) ? ' · ' + (a.modalidade === 'Ambos' ? 'funcional e corrida' : 'corrida') : ''}${a.tel ? ' · ' + esc(telFmt(a.tel)) : ''}</small></span></button>
       ${a.ativo && !a.professor ? `<button class="btn sm" data-as="${a.id}">+ Meu bloco</button>` : a.tel ? `<a class="wa" href="https://wa.me/${telBR(a.tel)}" target="_blank" rel="noopener" aria-label="WhatsApp de ${esc(a.nome)}">${WA_ICON}</a>` : '<span class="tag">sem telefone</span>'}
+      ${a.ativo ? `<button class="lx" data-ind="${a.id}" aria-label="Indicações de ${esc(a.nome)}" title="Indicação: aula experimental ou matrícula">${AMIGO_ICON}</button>` : ''}
       ${a.ativo ? `<button class="lx" data-x="${a.id}" aria-label="Excluir ${esc(a.nome)}" title="Excluir aluno">${LIXO_ICON}</button>` : `<button class="wa" data-r="${a.id}">Reativar</button>`}</div>`).join('')
       : '<p class="empty">Nenhum aluno aqui ainda.</p>';
     document.querySelectorAll('#la .al').forEach(b => b.onclick = () => formAluno(S.alunos.find(a => a.id === b.dataset.id)));
     document.querySelectorAll('#la [data-as]').forEach(b => b.onclick = () => assumir(S.alunos.find(a => a.id === b.dataset.as), b, desenhar));
+    document.querySelectorAll('#la [data-ind]').forEach(b => b.onclick = () => folhaIndicacao(S.alunos.find(a => a.id === b.dataset.ind)));
     document.querySelectorAll('#la [data-x]').forEach(b => b.onclick = () => excluirAluno(S.alunos.find(a => a.id === b.dataset.x), desenhar));
     document.querySelectorAll('#la [data-r]').forEach(b => b.onclick = async () => {
       const a = S.alunos.find(x => x.id === b.dataset.r); b.disabled = true;
@@ -688,6 +693,7 @@ function telaAlunos() {
   $('#na').onclick = () => formAluno(null);
   desenhar();
 }
+const AMIGO_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M19 8v6M16 11h6"/></svg>';
 const LIXO_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 // "Excluir" = desativar: some das listas, da chamada e do ranking; o histórico fica guardado e dá para reativar em Inativos.
 function excluirAluno(a, depois) {
@@ -704,6 +710,41 @@ function excluirAluno(a, depois) {
   });
 }
 // Aviso do sorteio automático (dia 1º) para a equipe: aparece uma vez por mês, ao abrir o app.
+/* ---------- Chame um amigo ---------- */
+function textoConvite() {
+  const nome = (S.nomeAluno || '').trim();
+  const paraOrla = 'https://wa.me/' + ORLA_WA + '?text=' + encodeURIComponent(`Olá! Vim pela indicação de ${nome} e quero agendar uma aula experimental no Orla.`);
+  return `Oi! Eu treino no Orla Club Brazil, na Praia de Camburi, e queria te chamar para uma aula experimental comigo. É só mandar uma mensagem para a equipe por este link:\n${paraOrla}`;
+}
+function cartaoConvite(el) {
+  if (!el) return;
+  const P = S.regrasPts || { EXPERIMENTAL: 50, MATRICULA: 100 };
+  el.innerHTML = `<div class="convite"><div><b>Chame um amigo</b><span>Convide alguém para uma aula experimental. ${P.EXPERIMENTAL ? `Se ele fizer a aula, você ganha ${P.EXPERIMENTAL} pts. Se ele se matricular, mais ${P.MATRICULA} pts.` : ''}</span></div><button class="btn" id="cvt">${WA_ICON}Convidar</button></div>`;
+  $('#cvt').onclick = () => {
+    window.open('https://wa.me/?text=' + encodeURIComponent(textoConvite()), '_blank');
+    api('registrarConvite', S.tokenAluno).catch(() => { });
+  };
+}
+function folhaIndicacao(a) {
+  const P = S.regrasPts || { EXPERIMENTAL: 50, MATRICULA: 100 };
+  folha(`<h3>Indicações de ${esc(primeiroNome(a.nome))}</h3><p class="sub">Alguém chegou pela indicação de ${esc(a.nome)}? Registre aqui e ${esc(primeiroNome(a.nome))} ganha os pontos.</p>
+    <label class="field"><span>Nome do amigo (opcional)</span><input id="ian" type="text" autocomplete="off"></label>
+    <div class="row" style="gap:10px;flex-wrap:wrap"><button class="btn out" id="iex" style="flex:1;flex-direction:column;gap:0;min-height:58px">Fez aula experimental<small style="display:block;font-weight:400">+${P.EXPERIMENTAL} pts</small></button><button class="btn" id="imt" style="flex:1;flex-direction:column;gap:0;min-height:58px">Fechou matrícula<small style="display:block;font-weight:400">+${P.MATRICULA} pts</small></button></div>
+    <div id="ihi" style="margin-top:14px"><p class="empty">Carregando…</p></div><div class="msg" id="ims"></div>
+    <button class="btn out full" id="ifc" style="margin-top:12px">Fechar</button>`, (d, fechar) => {
+    d.querySelector('#ifc').onclick = fechar;
+    const hist = L => d.querySelector('#ihi').innerHTML = L.length ? '<p class="sub" style="margin:0 0 4px">Já registrado:</p>' + L.map(x => `<div class="item"><span class="nm">${x.tipo === 'matricula' ? 'Matrícula' : 'Aula experimental'}${x.amigo ? ' · ' + esc(x.amigo) : ''}<small>${br(x.data)}${x.por ? ' · por ' + esc(x.por) : ''}</small></span></div>`).join('') : '<p class="sub" style="margin:0">Nenhuma indicação registrada ainda.</p>';
+    api('indicacoesAluno', S.token, a.id).then(hist).catch(() => hist([]));
+    const reg = async (tipo, b) => {
+      b.disabled = true;
+      try { hist(await api('registrarIndicacao', S.token, a.id, tipo, d.querySelector('#ian').value)); d.querySelector('#ian').value = ''; toast(tipo === 'matricula' ? 'Matrícula registrada' : 'Aula experimental registrada'); }
+      catch (e) { d.querySelector('#ims').textContent = erroTxt(e); }
+      b.disabled = false;
+    };
+    d.querySelector('#iex').onclick = e => reg('experimental', e.currentTarget);
+    d.querySelector('#imt').onclick = e => reg('matricula', e.currentTarget);
+  });
+}
 function avisoSorteio() {
   const s = S.sorteio, k = 'orla_sorteio_visto_' + S.eu.nome;
   if (!s || !s.nome || localStorage.getItem(k) === s.mes) return;
@@ -1365,7 +1406,7 @@ async function painelAluno() {
   let d;
   try { d = await api('meuPainel', S.tokenAluno); } catch (e) { if (/SESSAO/.test(erroTxt(e))) return sairAluno(); return tratarErro(e); }
   S.nomeAluno = d.nome; $('#an').textContent = primeiroNome(d.nome);
-  if (d.pontos) S.regrasPost = d.pontos.regras.POST;
+  if (d.pontos) { S.regrasPost = d.pontos.regras.POST; S.regrasPts = d.pontos.regras; }
   if (modAluno(d.modalidade)) return;
   const ini = (d.pontos && d.pontos.regras.INICIO) || '', h = temporadaPts(hojeISO(), { INICIO: ini }), mes = h.slice(0, 7), ano = h.slice(0, 4);
   const tm = d.treinosMes || {};
@@ -1378,6 +1419,7 @@ async function painelAluno() {
     <p class="sub">Sua evolução no Orla.</p>
     <div class="meuprof"><span class="ci"></span>${d.professor ? `Seu professor: <b>${esc(d.professor)}</b>` : 'Em breve um professor do Orla vai acompanhar você.'}</div>
     <div id="sabc"></div>
+    <div id="cvc"></div>
     <div class="tiles">
       <div class="tile y"><b>${tm[mes] || 0}</b><span>treinos em ${MESES[+mes.slice(5) - 1]}</span></div>
       <div class="tile"><b>${noAno}</b><span>treinos em ${ano}</span></div>
@@ -1390,6 +1432,7 @@ async function painelAluno() {
     <p class="foot">Seus dados são confidenciais: só você e a equipe técnica do Orla têm acesso. Dúvidas sobre os números? Fale com seu professor.</p>`;
   desenharPontosAluno();
   cartaoSabado($('#sabc'));
+  cartaoConvite($('#cvc'));
   ligarEvolucao($('#ev'), S.tokenAluno);
 }
 // Guarda a modalidade; se mudou (ex.: virou aluno de corrida), redesenha a navegação. Devolve true se redesenhou.
@@ -1771,13 +1814,13 @@ async function telaMural(m) {
     <h1>Mural</h1>
     <p class="sub">O dia a dia do Orla, só para alunos e equipe.${S.modo === 'aluno' ? ` Postou foto do seu treino? Vale ${(S.regrasPost || 5)} pts (1 por dia) e, em dia sem aula, conta como dia de treino.` : ''}</p>
     <div id="rec"></div>
-    ${S.modo === 'aluno' ? '<div id="sabc"></div>' : ''}
+    ${S.modo === 'aluno' ? '<div id="sabc"></div><div id="cvc"></div>' : ''}
     <label class="btn full" style="margin:4px 0 6px"><input type="file" accept="image/*" id="mf" class="hidden">+ Postar foto</label>
     <div id="mlist"><p class="empty">Carregando…</p></div>
     <button class="btn out full hidden" id="mmais" style="margin-top:14px">Ver mais</button>`;
   $('#mf').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) formPost(f); };
   carregarRecados();
-  if (S.modo === 'aluno') cartaoSabado($('#sabc'));
+  if (S.modo === 'aluno') { cartaoSabado($('#sabc')); cartaoConvite($('#cvc')); }
   S.mural = { posts: [], fim: false, equipe: false };
   await maisMural(true);
   $('#mmais').onclick = () => maisMural(false);
@@ -1920,6 +1963,9 @@ function regrasHTML(P) {
     ${P.POST ? `<li><span>Foto no mural (1 por dia, vale treino fora da aula)</span><b>${P.POST} pts</b></li>` : ''}
     <li><span>Corrida: recorde pessoal no teste de 3 km</span><b>${P.RECORDE_POR_PCT} pts por 1% mais rápido, até ${P.RECORDE_MAX}</b></li>
     ${P.TESTE_3K ? `<li><span>Teste de 3 km feito</span><b>${P.TESTE_3K} pts</b></li>` : ''}
+    ${P.EXPERIMENTAL ? `<li><span>Chame um amigo: convite enviado pelo app (até ${P.INDICACAO_MES} por mês)</span><b>${P.INDICACAO} pts</b></li>
+    <li><span>Amigo que você chamou fez aula experimental</span><b>${P.EXPERIMENTAL} pts</b></li>
+    <li><span>Amigo que você chamou se matriculou</span><b>${P.MATRICULA} pts</b></li>` : ''}
   </ul>
   <p class="sub" style="margin:10px 0 0;font-size:13px">Conta 1 dia de treino por dia, mesmo que você tenha aula, corrida e foto no mesmo dia. Na corrida, contam os dias em que você correu, não a distância. Km lançados não valem pontos: valorizamos constância e evolução, não volume.</p>
   <p class="sub" style="margin:10px 0 0;font-size:13px">Recorde = carga para 4 a 6 repetições acima do seu melhor resultado anterior. Cada pessoa compete com a própria evolução. Os valores da bioimpedância nunca entram na conta.</p>
@@ -1935,6 +1981,7 @@ function extratoHTML(e, P) {
       <li><span>${e.bios} ${e.bios === 1 ? 'bioimpedância' : 'bioimpedâncias'}</span><b>${pts(e.pBio)}</b></li>
       ${P.POST ? `<li><span>${e.posts || 0} ${(e.posts || 0) === 1 ? 'dia' : 'dias'} com foto no mural</span><b>${pts(e.pPost)}</b></li>` : ''}
       ${e.testes || e.pTeste ? `<li><span>${e.testes} ${e.testes === 1 ? 'teste' : 'testes'} de 3 km · ${e.rec3k || 0} ${(e.rec3k || 0) === 1 ? 'recorde' : 'recordes'}</span><b>${pts(e.pTeste)}</b></li>` : ''}
+      ${e.pIndic ? `<li><span>Chame um amigo: ${e.convites || 0} ${(e.convites || 0) === 1 ? 'convite' : 'convites'} · ${e.experimentais || 0} ${(e.experimentais || 0) === 1 ? 'aula experimental' : 'aulas experimentais'} · ${e.matriculas || 0} ${(e.matriculas || 0) === 1 ? 'matrícula' : 'matrículas'}</span><b>${pts(e.pIndic)}</b></li>` : ''}
       <li><span><b>Total</b></span><b>${pts(e.total)}</b></li>
     </ul>`;
 }
@@ -2175,9 +2222,10 @@ function sexoPts(s) { s = String(s || '').trim(); return /^f/i.test(s) ? 'F' : /
 function nomeCurtoPts(n) { const p = String(n).trim().split(/\s+/); return p[0] + (p.length > 1 ? ' ' + p[p.length - 1][0] + '.' : ''); }
 
 // Pontos de cada aluno entre ini e fim (datas 'AAAA-MM-DD'). Bioimpedância conta só a participação.
-function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P, posts, testes) {
+// indic = [{ aluno, data, tipo: 'convite' | 'experimental' | 'matricula' }] (Chame um amigo; convites com limite por mês)
+function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P, posts, testes, indic) {
   const R = {}, ini0 = P.INICIO && P.INICIO > ini ? P.INICIO : ini, dentro = d => d >= ini0 && d <= fim;
-  alunos.forEach(a => R[a.id] = { id: a.id, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, posts: 0, testes: 0, rec3k: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, pPost: 0, pTeste: 0, total: 0 });
+  alunos.forEach(a => R[a.id] = { id: a.id, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, posts: 0, testes: 0, rec3k: 0, convites: 0, experimentais: 0, matriculas: 0, pIndic: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, pPost: 0, pTeste: 0, total: 0 });
   const dias = {};
   chamadas.forEach(c => { if (!dentro(c.data)) return; c.ids.forEach(i => { if (R[i]) (dias[i] = dias[i] || {})[c.data] = 1; }); });
   Object.keys(dias).forEach(i => {
@@ -2222,18 +2270,26 @@ function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P, posts, testes)
       if (!melhor || t.seg < melhor) melhor = t.seg;
     });
   });
+  const convMes = {};
+  (indic || []).forEach(x => {
+    const r = R[x.aluno]; if (!r || !dentro(x.data)) return;
+    if (x.tipo === 'experimental') r.experimentais++;
+    else if (x.tipo === 'matricula') r.matriculas++;
+    else if (x.tipo === 'convite') { const k = x.aluno + '|' + x.data.slice(0, 7); convMes[k] = (convMes[k] || 0) + 1; if (convMes[k] <= (P.INDICACAO_MES || 0)) r.convites++; }
+  });
   Object.keys(R).forEach(i => {
     const r = R[i];
+    r.pIndic = r.convites * (P.INDICACAO || 0) + r.experimentais * (P.EXPERIMENTAL || 0) + r.matriculas * (P.MATRICULA || 0);
     r.pTreinos = r.treinos * P.TREINO; r.pConst = r.mesesMeta * P.BONUS_MES; r.pAval = r.avaliacoes * P.AVALIACAO; r.pBio = r.bios * P.BIO;
     r.pPost = r.posts * (P.POST || 0);
     r.pTeste += r.testes * (P.TESTE_3K || 0);
-    r.total = r.pTreinos + r.pConst + r.pAval + r.pBio + r.pRec + r.pPost + r.pTeste;
+    r.total = r.pTreinos + r.pConst + r.pAval + r.pBio + r.pRec + r.pPost + r.pTeste + r.pIndic;
   });
   return R;
 }
 // Lista com posição separada por sexo (empate divide a posição). dados = { alunos (ativos), turmas, chamadas, avaliacoes, bios }
 function rankear(dados, per, P) {
-  const R = pontuar(dados.alunos, dados.chamadas, dados.avaliacoes, dados.bios, per.ini, per.fim, P, dados.posts, dados.testes);
+  const R = pontuar(dados.alunos, dados.chamadas, dados.avaliacoes, dados.bios, per.ini, per.fim, P, dados.posts, dados.testes, dados.indicacoes);
   const ts = {}; dados.turmas.forEach(t => ts[t.id] = t.nome);
   const lista = dados.alunos.map(a => Object.assign(R[a.id], { nome: a.nome, sexo: sexoPts(a.sexo), nivel: a.nivel || '', turma: ts[a.turma] || '' }));
   ['F', 'M'].forEach(sx => {
@@ -2362,7 +2418,7 @@ const Demo = (() => {
     [prox, ant].forEach((s, k) => { db.sabado[s] = {}; db.alunos.filter((a, i) => i % 2 === k).slice(0, 9).forEach((a, i) => db.sabado[s][a.id] = { resposta: i === 8 ? 'Não vou' : 'Vou', por: i === 7 ? 'Douglas' : 'aluno' }); });
     db.chamadas.push({ data: ant, turma: 'T5', prof: 'Douglas', km: 0, ids: Object.keys(db.sabado[ant]).filter(id => db.sabado[ant][id].resposta === 'Vou').slice(1).concat('A0') });
   }
-  const REGRAS_DEMO = { TREINO: 10, META_MES: 8, BONUS_MES: 30, AVALIACAO: 20, BIO: 10, RECORDE_POR_PCT: 2, RECORDE_MAX: 20, POST: 5, TESTE_3K: 0, INICIO: '2027-01-01' };
+  const REGRAS_DEMO = { TREINO: 10, META_MES: 8, BONUS_MES: 30, AVALIACAO: 20, BIO: 10, RECORDE_POR_PCT: 2, RECORDE_MAX: 20, POST: 5, TESTE_3K: 0, INDICACAO: 5, INDICACAO_MES: 3, EXPERIMENTAL: 50, MATRICULA: 100, INICIO: '2027-01-01' };
   // Demonstração do sorteio automático: cada mês fechado da temporada tem um sorteado (escolha fixa por mês)
   const sorteioDemo = (mes, curto) => {
     if (mes < REGRAS_DEMO.INICIO.slice(0, 7) || mes >= h.slice(0, 7)) return null;
@@ -2373,7 +2429,7 @@ const Demo = (() => {
   const sorteadosDemo = () => { const out = []; let m = mesAnteriorPts(h.slice(0, 7)); for (let i = 0; i < 12; i++) { const s = sorteioDemo(m); if (!s) break; out.push(s); m = mesAnteriorPts(m); } return out; };
   const corDemo = () => ({ corridas: (db.corridas || []).filter(x => !x.apagada), chamadas: db.chamadas, turmas: db.turmas.map(t => Object.assign({ tipo: 'Funcional' }, t)), testes: db.testes || [] });
   const aDemo = tk => { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); return a; };
-  const dadosDemo = () => ({ alunos: db.alunos.filter(a => a.ativo), turmas: db.turmas, chamadas: db.chamadas.concat(atividadesPts((db.corridas || []).filter(x => !x.apagada), (db.posts || []).filter(x => !x.oculto && x.autor.startsWith('A:')).map(x => ({ aluno: x.autor.slice(2), data: x.data })))), avaliacoes: db.avaliacoes, bios: db.bios, testes: db.testes || [], posts: (db.posts || []).filter(x => !x.oculto && x.autor.startsWith('A:')).map(x => ({ aluno: x.autor.slice(2), data: x.data })) });
+  const dadosDemo = () => ({ alunos: db.alunos.filter(a => a.ativo), turmas: db.turmas, chamadas: db.chamadas.concat(atividadesPts((db.corridas || []).filter(x => !x.apagada), (db.posts || []).filter(x => !x.oculto && x.autor.startsWith('A:')).map(x => ({ aluno: x.autor.slice(2), data: x.data })))), avaliacoes: db.avaliacoes, bios: db.bios, testes: db.testes || [], indicacoes: db.indicacoes || [], posts: (db.posts || []).filter(x => !x.oculto && x.autor.startsWith('A:')).map(x => ({ aluno: x.autor.slice(2), data: x.data })) });
   const FOTOS_DEMO = {};
   const quem = tk => { if (String(tk).startsWith('AL:')) { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); return { chave: 'A:' + a.id, equipe: false }; } const p = eu(tk); return { chave: 'P:' + p.nome, equipe: true }; };
   const grava = () => { try { localStorage.setItem('orla_demo13', JSON.stringify(db)); } catch (e) { } };
@@ -2427,6 +2483,9 @@ const Demo = (() => {
       return { recados: out, podePublicar: q.equipe && eu(tk).direcao, pedirNasc: !q.equipe && !(db.alunos.find(x => x.id === aid2) || {}).nasc };
     },
     salvarNascimento(tk, d) { const a = aDemo(tk); if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) throw new Error('Data inválida.'); a.nasc = d; grava(); return true; },
+    registrarConvite(tk) { const a = aDemo(tk); (db.indicacoes = db.indicacoes || []).push({ id: 'I' + Date.now(), data: h, aluno: a.id, tipo: 'convite' }); grava(); return { whats: '5527999886423' }; },
+    registrarIndicacao(tk, id, tipo, amigo) { const p = eu(tk); (db.indicacoes = db.indicacoes || []).push({ id: 'I' + Date.now(), data: h, aluno: id, tipo, amigo: String(amigo || '').trim(), por: p.nome }); grava(); return this.indicacoesAluno(tk, id); },
+    indicacoesAluno(tk, id) { eu(tk); return (db.indicacoes || []).filter(x => x.aluno === id && x.tipo !== 'convite').slice().reverse(); },
     publicarRecado(tk, texto, dias) { const p = eu(tk); if (!p.direcao) throw new Error('Só a direção publica recados.'); texto = String(texto || '').trim(); if (!texto) throw new Error('Escreva o recado.'); const d = new Date(h + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + Math.max(1, +dias || 7) - 1); (db.recados = db.recados || []).push({ id: 'R' + Date.now(), em: h, por: p.nome, texto, ate: d.toISOString().slice(0, 10) }); grava(); return this.recados(tk); },
     apagarRecado(tk, id) { const p = eu(tk); if (!p.direcao) throw new Error('Só a direção apaga recados.'); const r = (db.recados || []).find(x => x.id === id); if (r) r.apagado = true; grava(); return this.recados(tk); },
     mural(tk, antes) {
@@ -2477,7 +2536,7 @@ const Demo = (() => {
 /* ---------- atualização automática (versão hospedada) ----------
    A cada publicação, VERSAO aqui e o arquivo version.json mudam juntos. Ao abrir o app ou voltar para ele,
    compara com o version.json publicado e recarrega sozinho (o login fica salvo no aparelho). */
-const VERSAO = '202612111337';
+const VERSAO = '202612111405';
 let versaoT = 0;
 async function checarVersao() {
   if (!API_URL || Date.now() - versaoT < 60000) return;
