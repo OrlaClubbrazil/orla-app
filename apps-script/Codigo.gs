@@ -30,6 +30,9 @@ const CONFIG = {
     INICIO: '2027-01-01',  // início da temporada (Pedro, 11/12: lançamento em janeiro/2027; antes disso é teste e não pontua)
     TESTE_3K: 0            // corrida: pontos só por fazer o teste de 3 km (Pedro, 10/12: só presença e evolução pontuam)
   },
+  SORTEIO_HORA: 8,         // sorteio automático no dia 1º de cada mês, por volta desta hora (Pedro, 11/12)
+  SORTEIO_ALUNOS_VEEM: true, // vencedor aparece para os alunos no app (nome curto)
+  SORTEIO_RECADO_DIAS: 10,  // anúncio do sorteado fica no mural de recados até este dia do mês
   SABADO_FECHA: 20,        // check-in da aula de sábado fecha na sexta a partir desta hora (Pedro, 11/12: 20h, sem limite de vagas)
   CORRIDAS_DIA: 3,         // limite de corridas lançadas por aluno por dia
   POSTS_DIA: 5,            // limite de fotos por pessoa por dia (antispam)
@@ -39,7 +42,7 @@ const CONFIG = {
 const ABAS = {
   Professores: ['Nome', 'PIN', 'Perfil', 'Ativo'],
   Turmas: ['ID', 'Turma', 'Professor', 'Dias', 'Horário', 'Ativa', 'Tipo'],
-  Alunos: ['ID', 'Nome', 'Telefone', 'Turma', 'Ativo', 'Desde', 'Cadastrado por', 'PIN aluno', 'Sexo', 'Nível', 'Modalidade', 'Professor'],
+  Alunos: ['ID', 'Nome', 'Telefone', 'Turma', 'Ativo', 'Desde', 'Cadastrado por', 'PIN aluno', 'Sexo', 'Nível', 'Modalidade', 'Professor', 'Nascimento'],
   // Períodos: id:M (manhã, antes das 12h), id:T (tarde, 12h-17h59) ou id:N (noite), pela hora em que o professor marcou
   Chamadas: ['Data', 'Turma', 'IDs presentes', 'Presentes', 'Professor', 'Atualizado em', 'Km do grupo', 'Períodos'],
   // Carga (kg) para 4 a 6 repetições nos 5 exercícios base
@@ -51,6 +54,8 @@ const ABAS = {
   Corridas: ['ID', 'Data', 'Aluno', 'Km', 'Tempo', 'Pace (min/km)', 'Origem', 'Situação', 'Registrado em'],
   Testes3km: ['ID', 'Data', 'Aluno', 'Tempo', 'Observação', 'Professor'],
   // Check-in da aula de sábado: uma linha por aluno e sábado. Resposta = Vou / Não vou. Por = aluno ou nome do professor.
+  Recados: ['ID', 'Publicado em', 'Por', 'Recado', 'Fixado até', 'Apagado'],
+  Sorteios: ['Mês', 'Sorteado em', 'Vencedor (ID)', 'Vencedor', 'Treinos no mês', 'Participantes', 'Lista de participantes'],
   Sabado: ['Data do sábado', 'Aluno', 'Nome', 'Resposta', 'Atualizado em', 'Por'],
   Bio: ['ID', 'Data', 'Aluno', 'Peso (kg)', 'Gordura (%)', 'Massa gorda (kg)', 'Massa muscular (kg)', 'Músculo esquelético (kg)', 'Água (%)', 'Gordura visceral', 'Taxa metabólica (kcal)', 'Arquivo', 'Professor']
 };
@@ -74,7 +79,7 @@ function doGet() {
 const API = ['entrar', 'carregar', 'abrirChamada', 'salvarChamada', 'salvarAluno', 'salvarTurma', 'salvarProfessor', 'relatorio',
   'historicoAluno', 'salvarAvaliacao', 'salvarBio', 'acessoAluno', 'entrarAluno', 'meuPainel', 'verArquivo', 'ranking', 'mural', 'fotoMural', 'postar', 'curtir', 'moderarPost', 'comentarios', 'comentar', 'apagarComentario',
   'minhaCorrida', 'registrarCorrida', 'apagarCorrida', 'salvarTeste3k', 'turmasCadastro', 'cadastrarAluno', 'salvarCodigo',
-  'sabadoAluno', 'responderSabado', 'listaSabado', 'marcarSabado', 'assumirAluno', 'lerBio', 'moverBloco'];
+  'sabadoAluno', 'responderSabado', 'listaSabado', 'marcarSabado', 'assumirAluno', 'lerBio', 'moverBloco', 'recados', 'publicarRecado', 'apagarRecado', 'salvarNascimento'];
 function doPost(e) {
   let out;
   try {
@@ -116,6 +121,7 @@ function instalar() {
   const padrao = ss.getSheetByName('Sheet1') || ss.getSheetByName('Página1') || ss.getSheetByName('Folha1');
   if (padrao && ss.getSheets().length > 1 && padrao.getLastRow() === 0) ss.deleteSheet(padrao);
   segredo_();
+  ligarSorteioAutomatico();
   return 'Pronto. Os PINs provisórios estão na aba Professores: troque todos no primeiro acesso (aba Equipe do app).';
 }
 
@@ -182,7 +188,7 @@ function turmas_() {
   return linhas_('Turmas').filter(r => r[0]).map(r => ({ id: r[0], nome: r[1], prof: String(r[2]).trim(), dias: r[3], horario: r[4], ativa: sim_(r[5]), tipo: tipo_(r[6]) }));
 }
 function alunos_() {
-  return linhas_('Alunos').filter(r => r[0]).map(r => ({ id: r[0], nome: r[1], tel: r[2], turma: r[3], ativo: sim_(r[4]), desde: r[5], por: r[6], pin: String(r[7] || '').trim(), sexo: r[8], nivel: r[9], modalidade: modalidade_(r[10]), professor: String(r[11] || '').trim() }));
+  return linhas_('Alunos').filter(r => r[0]).map(r => ({ id: r[0], nome: r[1], tel: r[2], turma: r[3], ativo: sim_(r[4]), desde: r[5], por: r[6], pin: String(r[7] || '').trim(), sexo: r[8], nivel: r[9], modalidade: modalidade_(r[10]), professor: String(r[11] || '').trim(), nasc: nasc_(r[12]) }));
 }
 // Período pela hora (fuso de São Paulo): M manhã (<12h), T tarde (12h-17h59), N noite
 function periodoHora_(h) { h = Number(h); return h < 12 ? 'M' : h < 18 ? 'T' : 'N'; }
@@ -220,6 +226,7 @@ function carregar(token) {
   // Dos outros blocos só o necessário para marcar presença (aluno pode treinar com qualquer professor)
   const outros = todos.filter(a => !vejo_(p, a)).map(a => ({ id: a.id, nome: a.nome, professor: a.professor, modalidade: a.modalidade, ativo: a.ativo, turma: a.turma }));
   const out = { eu: { nome: p.nome, direcao: p.direcao }, turmas, alunos, outros, msg: { falta: CONFIG.MSG_FALTA, alerta: CONFIG.MSG_ALERTA, bloco: CONFIG.MSG_BLOCO }, alertaFaltas: CONFIG.FALTAS_ALERTA, alertaDias: CONFIG.DIAS_ALERTA, metaSemana: CONFIG.META_SEMANA };
+  try { out.sorteio = vencedor_(mesAnteriorPts(hojePts_().slice(0, 7)), false); } catch (e) { }   // aviso do último sorteio para a equipe
   out.professores = professores_().filter(x => x.ativo).map(x => x.nome);
   if (p.direcao) { out.equipe = professores_().map(x => ({ nome: x.nome, direcao: x.direcao, ativo: x.ativo })); out.codigo = codigoClube_(); }
   return out;
@@ -288,6 +295,16 @@ function salvarChamada(token, data, turmaId, ids, km, lista) {
   });
 }
 
+// Data de nascimento: guarda 'AAAA-MM-DD' (aceita também DD/MM/AAAA). Vazio ou inválido = ''.
+function nasc_(v) {
+  v = String(v == null ? '' : v).trim(); let m;
+  if ((m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) v = [m[1], m[2], m[3]];
+  else if ((m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) v = [m[3], m[2], m[1]];
+  else return '';
+  const [y, mo, d] = v.map(Number), ano = +Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy');
+  if (y < ano - 100 || y > ano - 5 || mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+  return y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+}
 function salvarAluno(token, al) {
   const p = sessao_(token);
   const nome = limpo_(al.nome);
@@ -308,12 +325,12 @@ function salvarAluno(token, al) {
       const ids = a.getRange(2, 1, a.getLastRow() - 1, 1).getDisplayValues().map(r => r[0]);
       const i = ids.indexOf(al.id);
       a.getRange(i + 2, 2, 1, 4).setValues([[nome, tel, al.turma || '', al.ativo === false ? 'Não' : 'Sim']]);
-      a.getRange(i + 2, 9, 1, 4).setValues([[limpo_(al.sexo), limpo_(al.nivel), modalidade_(al.modalidade), prof]]);
+      a.getRange(i + 2, 9, 1, 5).setValues([[limpo_(al.sexo), limpo_(al.nivel), modalidade_(al.modalidade), prof, nasc_(al.nasc) || ex.nasc || '']]);
       return al.id;
     }
     const prof = p.direcao ? (profs.indexOf(pedido) >= 0 ? pedido : '') : p.nome;
     const id = 'A' + Utilities.getUuid().slice(0, 6).toUpperCase();
-    a.appendRow([id, nome, tel, al.turma || '', 'Sim', Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd'), p.nome, '', limpo_(al.sexo), limpo_(al.nivel), modalidade_(al.modalidade), prof]);
+    a.appendRow([id, nome, tel, al.turma || '', 'Sim', Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd'), p.nome, '', limpo_(al.sexo), limpo_(al.nivel), modalidade_(al.modalidade), prof, nasc_(al.nasc)]);
     return id;
   });
 }
@@ -839,7 +856,11 @@ function dadosPts_() {
     testes: testes3k_().map(t => ({ aluno: t.aluno, data: t.data, seg: t.seg })) };
 }
 function hojePts_() { return Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd'); }
-function pontosAluno_(a) { return visaoAluno(a, dadosPts_(), hojePts_(), CONFIG.PONTOS); }
+function pontosAluno_(a) {
+  const v = visaoAluno(a, dadosPts_(), hojePts_(), CONFIG.PONTOS), ant = mesAnteriorPts(v.mes.mes);
+  if (CONFIG.SORTEIO_ALUNOS_VEEM) { const w = vencedor_(ant, true); if (w && w.nome) v.ganhador = { mes: ant, nome: w.nome, eu: w.id === a.id }; }
+  return v;
+}
 
 /** Ranking para a equipe (todos os professores veem; só nomes e pontos). cod = 'AAAA' ou 'AAAA-T1'..'T4'. */
 function ranking(token, cod) {
@@ -847,8 +868,88 @@ function ranking(token, cod) {
   const P = CONFIG.PONTOS, d = dadosPts_(), hoje = temporadaPts(hojePts_(), P), per = periodoPts(cod, hoje), mes = hoje.slice(0, 7), ant = mesAnteriorPts(mes);
   return {
     per, regras: P, lista: rankear(d, per, P), preTemporada: hojePts_() < hoje,
-    sorteio: { atual: { mes, lista: sorteioMes(d, mes, P) }, anterior: P.INICIO && ant < P.INICIO.slice(0, 7) ? null : { mes: ant, lista: sorteioMes(d, ant, P) } }
+    sorteio: { atual: { mes, lista: sorteioMes(d, mes, P) }, anterior: P.INICIO && ant < P.INICIO.slice(0, 7) ? null : { mes: ant, lista: sorteioMes(d, ant, P), vencedor: vencedor_(ant, false) } },
+    sorteados: sorteios_().filter(s => s.nome).reverse().slice(0, 12)
   };
+}
+
+/* ---------- sorteio automático do mês ---------- */
+// Todo dia 1º, por volta de CONFIG.SORTEIO_HORA: sorteia entre quem fez META_MES+ treinos no mês anterior,
+// grava na aba Sorteios (com a lista de participantes, para conferência). Pedro (11/12): aviso dentro do app, sem e-mail;
+// a equipe vê o resultado ao abrir o app e o vencedor recebe parabéns na tela dele.
+// Meses antes do início da temporada (teste) não têm sorteio. Cada mês é sorteado uma vez só.
+function ligarSorteioAutomatico() {
+  if (ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'sorteioAutomatico')) return 'Sorteio automático já estava ligado.';
+  ScriptApp.newTrigger('sorteioAutomatico').timeBased().onMonthDay(1).atHour(CONFIG.SORTEIO_HORA).inTimezone(CONFIG.FUSO).create();
+  return 'Sorteio automático ligado: todo dia 1º.';
+}
+function sorteioAutomatico() { return sortearMes_(mesAnteriorPts(hojePts_().slice(0, 7))); }
+function sorteios_() {
+  return aba_('Sorteios') ? linhas_('Sorteios').filter(r => r[0]).map(r => ({ mes: String(r[0]), em: r[1], id: r[2], nome: r[3], treinos: +r[4] || 0, participantes: +r[5] || 0 })) : [];
+}
+function sortearMes_(mes) {
+  const P = CONFIG.PONTOS;
+  if (P.INICIO && mes < P.INICIO.slice(0, 7)) return 'Mês de teste (antes da temporada): sem sorteio.';
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const ja = sorteios_().find(s => s.mes === mes);
+    if (ja) return 'Sorteio de ' + mes + ' já feito: ' + (ja.nome || 'sem participantes');
+    const lista = sorteioMes(dadosPts_(), mes, P);
+    const v = lista.length ? lista[Math.floor(Math.random() * lista.length)] : null;
+    const agora = Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd HH:mm');
+    abaMural_('Sorteios').appendRow([mes, agora, v ? v.id : '', v ? v.nome : '', v ? v.treinos : '', lista.length, lista.map(x => x.nome + ' (' + x.treinos + ')').join(', ')]);
+    return v ? 'Sorteio de ' + nomeMesTxt_(mes) + ': ' + v.nome + ' (' + lista.length + ' participantes).' : 'Sorteio de ' + nomeMesTxt_(mes) + ': sem participantes.';
+  } finally { lock.releaseLock(); }
+}
+function nomeMesTxt_(mes) { return ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][+mes.slice(5, 7) - 1] + ' de ' + mes.slice(0, 4); }
+function vencedor_(mes, curto) {
+  const s = sorteios_().find(x => x.mes === mes);
+  if (!s) return null;
+  const o = { mes, id: s.id, nome: s.nome ? (curto ? nomeCurtoPts(s.nome) : s.nome) : '', treinos: s.treinos, participantes: s.participantes, em: s.em };
+  if (!curto && s.id) { const a = alunos_().find(x => x.id === s.id); o.tel = a ? a.tel : ''; }
+  return o;
+}
+
+/* ---------- mural de recados (Pedro, 11/12) ---------- */
+// Recados fixados no topo do Mural para alunos e equipe, por um prazo; somem sozinhos depois. Só a direção publica.
+// O sorteado do mês entra sozinho como recado nos primeiros dias do mês (o vencedor vê um parabéns pessoal).
+function recados(token) {
+  const q = quem_(token), hoje = hojePts_(), out = [];
+  const ant = mesAnteriorPts(hoje.slice(0, 7)), w = +hoje.slice(8, 10) <= CONFIG.SORTEIO_RECADO_DIAS && CONFIG.SORTEIO_ALUNOS_VEEM ? vencedor_(ant, q.aluno ? true : false) : null;
+  if (w && w.nome) out.push({ id: '_sorteio', tipo: 'sorteio', mes: ant, nome: w.nome, participantes: w.participantes, eu: !!(q.aluno && q.aluno.id === w.id) });
+  // Aniversariantes do dia (Pedro, 11/12): parabéns automático para o aluno; os outros veem só o primeiro nome; a equipe tem o WhatsApp.
+  const md = hoje.slice(5), bis = md === '02-28' && !/^\d{2}(?:[02468][048]|[13579][26])/.test(hoje.slice(0, 4));
+  const niver = alunos_().filter(x => x.ativo && x.nasc && (x.nasc.slice(5) === md || (bis && x.nasc.slice(5) === '02-29')));
+  if (q.aluno && niver.some(x => x.id === q.aluno.id)) out.push({ id: '_niver', tipo: 'niver', eu: true });
+  const outros = niver.filter(x => !q.aluno || x.id !== q.aluno.id);
+  if (outros.length) out.push({ id: '_nivers', tipo: 'aniversarios', lista: outros.map(x => q.equipe ? { nome: x.nome, tel: x.tel, professor: x.professor } : { nome: String(x.nome).trim().split(/\s+/)[0] }) });
+  if (aba_('Recados')) linhas_('Recados').filter(r => r[0] && !r[5] && String(r[4]) >= hoje).reverse()
+    .forEach(r => out.push({ id: r[0], tipo: 'recado', em: String(r[1]).slice(0, 10), por: r[2], texto: r[3], ate: String(r[4]) }));
+  return { recados: out, podePublicar: !!q.direcao, pedirNasc: !!(q.aluno && !q.aluno.nasc) };
+}
+/** Aluno informa a data de nascimento (quem se cadastrou antes de existir o campo). */
+function salvarNascimento(token, data) {
+  const a = sessaoAluno_(token), n = nasc_(data);
+  if (!n) throw new Error('Data inválida.');
+  return comTrava_(() => {
+    const ab = aba_('Alunos'), ids = ab.getRange(2, 1, ab.getLastRow() - 1, 1).getDisplayValues().map(r => r[0]), i = ids.indexOf(a.id);
+    if (i >= 0) ab.getRange(i + 2, 13).setValue(n);
+    return true;
+  });
+}
+function publicarRecado(token, texto, dias) {
+  const p = sessao_(token); if (!p.direcao) throw new Error('Só a direção publica recados.');
+  texto = String(texto || '').trim().slice(0, 600); if (!texto) throw new Error('Escreva o recado.');
+  dias = Math.max(1, Math.min(60, Math.round(+dias || 7)));
+  const ate = Utilities.formatDate(new Date(Date.now() + (dias - 1) * 864e5), CONFIG.FUSO, 'yyyy-MM-dd');
+  abaMural_('Recados').appendRow(['R' + Date.now(), Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd HH:mm'), p.nome, texto, ate, '']);
+  return recados(token);
+}
+function apagarRecado(token, id) {
+  const p = sessao_(token); if (!p.direcao) throw new Error('Só a direção apaga recados.');
+  const a = aba_('Recados'), L = a ? linhas_('Recados') : [], i = L.findIndex(r => r[0] === id);
+  if (i >= 0) a.getRange(i + 2, 6).setValue('Sim');
+  return recados(token);
 }
 
 /* ---------- mural de fotos (alunos e equipe) ---------- */
@@ -1102,6 +1203,8 @@ function cadastrarAluno(d) {
   if (!/^\d{4}$/.test(pin)) throw new Error('Crie um PIN de 4 números.');
   if (/^(\d)\1{3}$/.test(pin) || pin === '1234') throw new Error('Esse PIN é fácil de adivinhar. Escolha outro.');
   const mod = modalidade_(d.modalidade), sexo = /^f/i.test(d.sexo) ? 'Feminino' : /^m/i.test(d.sexo) ? 'Masculino' : '';
+  const nasc = nasc_(d.nasc);
+  if (!nasc) throw new Error('Informe sua data de nascimento.');
   // Horário é livre: o aluno não escolhe turma. Entra em "Novos, sem professor" até um professor colocá-lo no seu bloco.
   const tur = { id: '' };
   return comTrava_(() => {
@@ -1114,10 +1217,11 @@ function cadastrarAluno(d) {
       const r = ids.indexOf(ex.id) + 2;
       a.getRange(r, 5).setValue('Sim');
       a.getRange(r, 8, 1, 4).setValues([[pin, ex.sexo || sexo, ex.nivel || '', mod]]);
+      a.getRange(r, 13).setValue(nasc);
       id = ex.id;
     } else {
       id = 'A' + Utilities.getUuid().slice(0, 6).toUpperCase();
-      a.appendRow([id, nome, t, tur.id, 'Sim', Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd'), 'autocadastro', pin, sexo, '', mod, '']);
+      a.appendRow([id, nome, t, tur.id, 'Sim', Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd'), 'autocadastro', pin, sexo, '', mod, '', nasc]);
     }
     cache.remove(chave);
     const base = 'ALUNO:' + id + '|' + (Date.now() + 24 * 90 * 3600e3);
