@@ -9,7 +9,8 @@
 const CONFIG = {
   FUSO: 'America/Sao_Paulo',
   FALTAS_ALERTA: 3,          // (turmas especiais) faltas seguidas que acendem o alerta
-  DIAS_ALERTA: 7,            // dias sem treinar que acendem o alerta no relatório do bloco (horário é livre)
+  DIAS_ALERTA: 7,
+  META_SEMANA: 2,            // treinos por semana esperados: abaixo disso o aluno entra em "precisam de contato" no resumo semanal            // dias sem treinar que acendem o alerta no relatório do bloco (horário é livre)
   HORAS_SESSAO: 24 * 30,     // professor fica logado por 30 dias no celular
   // Mensagem para quem faltou. {nome} = primeiro nome do aluno, {prof} = professor, {dia} = 'de hoje', 'de ontem', 'de segunda (07/12)'...
   MSG_FALTA: 'Oi, {nome}! Aqui é {prof}, do Orla. Sentimos sua falta no treino {dia}. Está tudo bem por aí? Quando quiser, te esperamos na praia.',
@@ -38,7 +39,8 @@ const ABAS = {
   Professores: ['Nome', 'PIN', 'Perfil', 'Ativo'],
   Turmas: ['ID', 'Turma', 'Professor', 'Dias', 'Horário', 'Ativa', 'Tipo'],
   Alunos: ['ID', 'Nome', 'Telefone', 'Turma', 'Ativo', 'Desde', 'Cadastrado por', 'PIN aluno', 'Sexo', 'Nível', 'Modalidade', 'Professor'],
-  Chamadas: ['Data', 'Turma', 'IDs presentes', 'Presentes', 'Professor', 'Atualizado em', 'Km do grupo'],
+  // Períodos: id:M (manhã, antes das 12h), id:T (tarde, 12h-17h59) ou id:N (noite), pela hora em que o professor marcou
+  Chamadas: ['Data', 'Turma', 'IDs presentes', 'Presentes', 'Professor', 'Atualizado em', 'Km do grupo', 'Períodos'],
   // Carga (kg) para 4 a 6 repetições nos 5 exercícios base
   Avaliacoes: ['ID', 'Data', 'Aluno', 'Terra', 'Remada curvada', 'Agachamento', 'Supino', 'Hip thrust', 'Observação', 'Professor'],
   // Mural de fotos. Autor = A:<id do aluno> ou P:<professor>. Curtidas = autores separados por vírgula.
@@ -189,8 +191,17 @@ function turmas_() {
 function alunos_() {
   return linhas_('Alunos').filter(r => r[0]).map(r => ({ id: r[0], nome: r[1], tel: r[2], turma: r[3], ativo: sim_(r[4]), desde: r[5], por: r[6], pin: String(r[7] || '').trim(), sexo: r[8], nivel: r[9], modalidade: modalidade_(r[10]), professor: String(r[11] || '').trim() }));
 }
+// Período pela hora (fuso de São Paulo): M manhã (<12h), T tarde (12h-17h59), N noite
+function periodoHora_(h) { h = Number(h); return h < 12 ? 'M' : h < 18 ? 'T' : 'N'; }
+function lerPer_(txt) { const m = {}; String(txt || '').split(/[;,]/).forEach(x => { const [i, v] = x.split(':'); if (i && v) m[i.trim()] = v.trim(); }); return m; }
 function chamadas_() {
-  return linhas_('Chamadas').filter(r => r[0]).map(r => ({ data: r[0], turma: r[1], ids: String(r[2]).split(',').filter(Boolean), prof: r[4], km: lerNum_(r[6]) || 0 }));
+  const hor = {};
+  turmas_().forEach(t => { const h = String(t.horario || '').match(/^(\d{1,2})/); if (h) hor[t.id] = periodoHora_(h[1]); });
+  return linhas_('Chamadas').filter(r => r[0]).map(r => {
+    const per = lerPer_(r[7]), ids = String(r[2]).split(',').filter(Boolean);
+    ids.forEach(i => { if (!per[i] && hor[r[1]]) per[i] = hor[r[1]]; });   // chamadas antigas: período da turma
+    return { data: r[0], turma: r[1], ids, prof: r[4], km: lerNum_(r[6]) || 0, per };
+  });
 }
 // Funcional (padrão), Corrida ou Ambos
 function modalidade_(v) { v = String(v || '').trim(); return /^amb/i.test(v) ? 'Ambos' : /^corr/i.test(v) ? 'Corrida' : 'Funcional'; }
@@ -215,7 +226,7 @@ function carregar(token) {
   const alunos = todos.filter(a => vejo_(p, a)).map(a => Object.assign({}, a, { pin: undefined, temAcesso: !!a.pin }));
   // Dos outros blocos só o necessário para marcar presença (aluno pode treinar com qualquer professor)
   const outros = todos.filter(a => !vejo_(p, a)).map(a => ({ id: a.id, nome: a.nome, professor: a.professor, modalidade: a.modalidade, ativo: a.ativo, turma: a.turma }));
-  const out = { eu: { nome: p.nome, direcao: p.direcao }, turmas, alunos, outros, msg: { falta: CONFIG.MSG_FALTA, alerta: CONFIG.MSG_ALERTA, bloco: CONFIG.MSG_BLOCO }, alertaFaltas: CONFIG.FALTAS_ALERTA, alertaDias: CONFIG.DIAS_ALERTA };
+  const out = { eu: { nome: p.nome, direcao: p.direcao }, turmas, alunos, outros, msg: { falta: CONFIG.MSG_FALTA, alerta: CONFIG.MSG_ALERTA, bloco: CONFIG.MSG_BLOCO }, alertaFaltas: CONFIG.FALTAS_ALERTA, alertaDias: CONFIG.DIAS_ALERTA, metaSemana: CONFIG.META_SEMANA };
   out.professores = professores_().filter(x => x.ativo).map(x => x.nome);
   if (p.direcao) { out.equipe = professores_().map(x => ({ nome: x.nome, direcao: x.direcao, ativo: x.ativo })); out.codigo = codigoClube_(); }
   return out;
@@ -255,12 +266,15 @@ function salvarChamada(token, data, turmaId, ids, km, lista) {
   const agora = Utilities.formatDate(new Date(), CONFIG.FUSO, 'dd/MM/yyyy HH:mm');
   const kmG = km == null || km === '' ? '' : num_(km);
   if (kmG !== '' && Number(kmG) > 60) throw new Error('Percurso do grupo acima de 60 km?');
-  const linha = [data, turmaId, ids.join(','), ids.map(i => nomes[i]).join(', '), p.nome, agora, kmG];
+  const hoje = Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd');
+  const perAgora = data === hoje ? periodoHora_(Utilities.formatDate(new Date(), CONFIG.FUSO, 'H')) : '';
+  const perTxt = (lista_, antes) => lista_.map(i => i + ':' + (antes[i] || perAgora)).filter(x => !/:$/.test(x)).join(';');
+  const linha = [data, turmaId, ids.join(','), ids.map(i => nomes[i]).join(', '), p.nome, agora, kmG, perTxt(ids, {})];
   return comTrava_(() => {
     const a = aba_('Chamadas');
     const n = a.getLastRow() - 1;
     if (n > 0) {
-      const chaves = a.getRange(2, 1, n, 5).getDisplayValues();
+      const chaves = a.getRange(2, 1, n, 8).getDisplayValues();
       for (let i = chaves.length - 1; i >= 0; i--) {
         if (chaves[i][0] === data && chaves[i][1] === turmaId) {
           if (Array.isArray(lista)) {
@@ -270,6 +284,7 @@ function salvarChamada(token, data, turmaId, ids, km, lista) {
             linha.splice(2, 3, final.join(','), final.map(x => nomes[x]).join(', '), profs);
             ids = final;
           }
+          linha[7] = perTxt(ids, lerPer_(chaves[i][7]));
           a.getRange(i + 2, 1, 1, linha.length).setValues([linha]);
           return { ok: true, total: ids.length, hora: agora };
         }
@@ -388,30 +403,31 @@ function relatorio(token, ini, fim) {
   const hoje = Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd');
   const diasEntre = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5);
   const linhas = alunos.map(a => {
-    const meus = new Set();
+    const meus = new Set(), perDia = {};
     let ultima = '';
     ch.forEach(c => {
       if (c.ids.indexOf(a.id) < 0) return;
-      if (c.data >= ini && c.data <= fim) meus.add(c.data);
+      if (c.data >= ini && c.data <= fim) { meus.add(c.data); if (c.per[a.id] && !perDia[c.data]) perDia[c.data] = c.per[a.id]; }
       if (c.data > ultima && c.data <= hoje) ultima = c.data;
     });
     const ex = (extra[a.id] || []);
     const extras = [...new Set(ex.filter(d => d >= ini && d <= fim && !meus.has(d)))].length;
     ex.forEach(d => { if (d > ultima && d <= hoje) ultima = d; });
     const desde = ultima || (dataOk2_(a.desde) ? a.desde : '');
-    return { id: a.id, nome: a.nome, tel: a.tel, professor: a.professor, treinos: meus.size, extras, ultima, semTreino: desde ? diasEntre(desde, hoje) : null };
+    return { id: a.id, nome: a.nome, tel: a.tel, professor: a.professor, treinos: meus.size, extras, ultima, semTreino: desde ? diasEntre(desde, hoje) : null,
+      dias: [...meus].sort().map(d => ({ data: d, per: perDia[d] || '' })) };
   });
   // Dia a dia: une as listas do dia (bloco, sábado, corrida); quem é do relatório fica marcado
   const dia = {};
   ch.filter(c => c.data >= ini && c.data <= fim).forEach(c => {
-    const d = dia[c.data] = dia[c.data] || { data: c.data, ids: new Set(), profs: new Set(), naoVieram: [] };
-    c.ids.forEach(i => d.ids.add(i));
+    const d = dia[c.data] = dia[c.data] || { data: c.data, ids: new Set(), per: {}, profs: new Set(), naoVieram: [] };
+    c.ids.forEach(i => { d.ids.add(i); if (c.per[i] && !d.per[i]) d.per[i] = c.per[i]; });
     String(c.prof).split(',').map(x => x.trim()).filter(Boolean).forEach(x => d.profs.add(x));
     if (tipoT[c.turma] === 'Sábado') confirmados_(c.data).forEach(i => { if (c.ids.indexOf(i) < 0 && porId[i] && porId[i].ativo) d.naoVieram.push({ id: i, nome: porId[i].nome, tel: porId[i].tel, professor: porId[i].professor }); });
   });
   const dias = Object.keys(dia).sort().map(k => {
     const d = dia[k];
-    return { data: k, profs: [...d.profs], foram: [...d.ids].filter(i => porId[i]).map(i => ({ id: i, nome: porId[i].nome, professor: porId[i].professor })).sort((x, y) => x.nome.localeCompare(y.nome, 'pt')), naoVieram: d.naoVieram };
+    return { data: k, profs: [...d.profs], foram: [...d.ids].filter(i => porId[i]).map(i => ({ id: i, nome: porId[i].nome, professor: porId[i].professor, per: d.per[i] || '' })).sort((x, y) => x.nome.localeCompare(y.nome, 'pt')), naoVieram: d.naoVieram };
   });
   return { ini, fim, linhas, dias, chamadas: dias.length };
 }

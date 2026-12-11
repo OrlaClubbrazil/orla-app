@@ -401,7 +401,7 @@ async function iniciar() {
   $('#app').innerHTML = '<div class="login"><img src="' + LOGO + '" alt="Orla Club Brazil"><p class="sub">Carregando…</p></div>';
   try {
     const d = await api('carregar', S.token);
-    Object.assign(S, { eu: d.eu, turmas: d.turmas, alunos: d.alunos, outros: d.outros || [], professores: d.professores || [], msg: d.msg, alertaFaltas: d.alertaFaltas, alertaDias: d.alertaDias || 7, equipe: d.equipe || [], codigo: d.codigo || '' });
+    Object.assign(S, { eu: d.eu, turmas: d.turmas, alunos: d.alunos, outros: d.outros || [], professores: d.professores || [], msg: d.msg, alertaFaltas: d.alertaFaltas, alertaDias: d.alertaDias || 7, metaSemana: d.metaSemana || 2, equipe: d.equipe || [], codigo: d.codigo || '' });
     if (!S.msg.bloco) S.msg.bloco = 'Oi, {nome}! Aqui é {prof}, do Orla. A partir de agora eu acompanho seu treino no clube. Qualquer dúvida, é só me chamar por aqui.';
     if (!S.turma || (S.turma !== GERAL && !S.turmas.some(t => t.id === S.turma))) S.turma = turmaSugerida();
     if (S.aba === 'equipe' && !S.eu.direcao) S.aba = 'chamada';
@@ -1571,6 +1571,8 @@ async function telaRelatorio() {
   const [ini, fim] = periodo(S.periodo);
   try { S.rel = await api('relatorio', S.token, ini, fim); desenharRel(); } catch (e) { tratarErro(e); }
 }
+const PER = { M: 'manhã', T: 'tarde', N: 'noite' };
+const diaPer = x => DIAS[diaSemana(x.data)] + (x.per ? ' ' + PER[x.per] : '');
 function desenharRel() {
   const r = S.rel; if (!r) return;
   const [, , rot] = periodo(S.periodo);
@@ -1578,46 +1580,53 @@ function desenharRel() {
   const doFiltro = x => !S.relTurma || (S.relTurma === '_novos' ? !x.professor : x.professor === S.relTurma);
   const L = r.linhas.filter(doFiltro), ids = new Set(L.map(x => x.id));
   const semana = S.periodo === 'semana' || S.periodo === 'passada';
-  const treinaram = L.filter(x => x.treinos + x.extras > 0).length;
+  const meta = semana ? (S.metaSemana || 2) : 1;      // semana: quem veio menos que a meta; período longo: quem não veio
+  const treinaram = L.filter(x => x.treinos > 0).length;
   const total = L.reduce((s, x) => s + x.treinos, 0);
   const media = L.length ? (total / L.length).toFixed(1).replace('.', ',') : '0';
   const alerta = L.filter(x => x.semTreino != null && x.semTreino >= S.alertaDias).sort((a, b) => b.semTreino - a.semTreino);
-  const nao = L.filter(x => !x.treinos && !x.extras).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+  const contato = L.filter(x => x.treinos < meta).sort((a, b) => a.treinos - b.treinos || (b.semTreino || 0) - (a.semTreino || 0) || a.nome.localeCompare(b.nome, 'pt'));
   const trein = [...L].sort((a, b) => b.treinos - a.treinos || a.nome.localeCompare(b.nome, 'pt'));
-  const max = Math.max(1, ...trein.map(x => x.treinos));
   const D = (r.dias || []).map(x => Object.assign({}, x, { foram: x.foram.filter(a => ids.has(a.id)), naoVieram: (x.naoVieram || []).filter(a => ids.has(a.id)) })).filter(x => x.foram.length || x.naoVieram.length);
+  const porPer = { M: 0, T: 0, N: 0 }; D.forEach(x => x.foram.forEach(a => { if (a.per) porPer[a.per]++; }));
+  const perResumo = ['M', 'T', 'N'].filter(k => porPer[k]).map(k => `${porPer[k]} de ${PER[k]}`).join(' · ');
   const ultTxt = x => x.ultima ? 'último treino ' + br(x.ultima) : 'ainda sem treino registrado';
+  const veio = x => x.treinos ? `veio ${x.treinos}x: ${(x.dias || []).map(diaPer).join(', ')}` : 'não veio';
+  const diaTxt = S.periodo === 'semana' ? 'desta semana' : S.periodo === 'passada' ? 'da semana passada' : 'dos últimos dias';
+  const grupoDia = x => ['M', 'T', 'N', ''].map(k => { const g = x.foram.filter(a => (a.per || '') === k); return g.length ? `<p class="lbl">${k ? PER[k] : 'sem horário'} (${g.length})</p><p class="nomes">${g.map(a => esc(a.nome)).join(', ')}</p>` : ''; }).join('');
   $('#rc').innerHTML = `
     <p class="sub" style="margin:8px 0 0">${rot}: ${br(r.ini)} a ${br(r.fim)}</p>
     <div class="tiles">
-      <div class="tile"><b>${treinaram}<small style="font-size:16px;font-weight:500"> de ${L.length}</small></b><span>treinaram</span></div>
+      <div class="tile"><b>${treinaram}<small style="font-size:16px;font-weight:500"> de ${L.length}</small></b><span>vieram</span></div>
+      <div class="tile${contato.length ? ' y' : ''}"><b>${contato.length}</b><span>${semana ? `vieram menos de ${meta}x` : 'não vieram'}</span></div>
       <div class="tile"><b>${media}</b><span>treinos por aluno</span></div>
-      <div class="tile${alerta.length ? ' y' : ''}"><b>${alerta.length}</b><span>${S.alertaDias}+ dias sem treinar</span></div>
     </div>
+    ${perResumo ? `<p class="sub" style="margin:10px 0 0">Presenças: ${perResumo}</p>` : ''}
     ${!L.length ? '<p class="empty">Nenhum aluno no bloco ainda. Adicione na aba Alunos.</p>' : ''}
-    ${alerta.length ? `<h2><span class="ci"></span>Atenção: ${S.alertaDias} dias ou mais sem treinar</h2>
+    ${L.length ? `<h2><span class="ci"></span>${semana ? `Faltaram ou vieram menos de ${meta}x` : 'Não vieram no período'} (${contato.length})</h2>
+      <p class="sub" style="margin-top:-4px">Toque em Mensagem para chamar no WhatsApp.</p>
+      ${contato.length ? contato.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${veio(x)}${x.treinos ? '' : ' · ' + ultTxt(x)}${x.extras ? ' · +' + x.extras + ' atividade extra' : ''}</small></span>${waBtn(x, S.msg.falta, diaTxt, 'Mensagem', !x.treinos)}</div>`).join('') : '<p class="empty">Todo mundo bateu a meta. Ótima semana.</p>'}` : ''}
+    ${alerta.length ? `<h2><span class="ci" style="border-radius:0"></span>${S.alertaDias} dias ou mais sem treinar (${alerta.length})</h2>
       <p class="sub" style="margin-top:-4px">Vale um contato pessoal antes que a pessoa se afaste.</p>
       ${alerta.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${x.semTreino} dias · ${ultTxt(x)}</small></span>${waBtn(x, S.msg.alerta, '', 'Mensagem', true)}</div>`).join('')}` : ''}
-    ${D.length ? `<h2><span class="ci" style="background:var(--ink)"></span>Dia a dia</h2>
-      <p class="sub" style="margin-top:-4px">Toque num dia para ver quem treinou.</p>
-      ${D.map(x => `<details class="aula"><summary><span class="nm">${diaCurto(x.data)}<small>${x.foram.length} ${x.foram.length === 1 ? 'treinou' : 'treinaram'}${x.naoVieram.length ? ' · ' + x.naoVieram.length + ' confirmou e não veio' : ''}${x.profs.length ? ' · chamada: ' + esc(x.profs.join(', ')) : ''}</small></span><span class="num">${x.foram.length}</span></summary>
-        <p class="nomes">${x.foram.length ? x.foram.map(a => esc(a.nome)).join(', ') : 'ninguém do bloco'}</p>
+    ${L.length ? `<h2><span class="sq"></span>Quantas vezes cada um veio</h2>
+      ${trein.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${x.treinos ? (x.dias || []).map(diaPer).join(' · ') : 'não veio'}${x.extras ? ' · +' + x.extras + ' ' + (x.extras === 1 ? 'atividade extra' : 'atividades extras') : ''}</small></span><span class="num">${x.treinos}x</span></div>`).join('')}` : ''}
+    ${D.length ? `<h2><span class="sq" style="border-radius:50%"></span>Dia a dia</h2>
+      <p class="sub" style="margin-top:-4px">Toque num dia para ver quem veio de manhã e à noite.</p>
+      ${D.map(x => { const c = ['M', 'T', 'N'].map(k => [k, x.foram.filter(a => a.per === k).length]).filter(([, n]) => n).map(([k, n]) => n + ' ' + PER[k]).join(' · ');
+        return `<details class="aula"><summary><span class="nm">${diaCurto(x.data)}<small>${c || x.foram.length + ' presentes'}${x.naoVieram.length ? ' · ' + x.naoVieram.length + ' confirmou e não veio' : ''}</small></span><span class="num">${x.foram.length}</span></summary>
+        ${grupoDia(x) || '<p class="nomes">ninguém do bloco</p>'}
         ${x.naoVieram.length ? `<p class="lbl">Confirmou no sábado e não veio</p>${x.naoVieram.map(a => `<div class="item"><span class="nm">${esc(a.nome)}</span>${waBtn(a, S.msg.falta, 'de ' + diaExtenso(x.data), 'Mensagem')}</div>`).join('')}` : ''}
-      </details>`).join('')}` : ''}
-    ${L.length ? `<h2><span class="sq"></span>Não treinaram ${semana ? 'na semana' : 'no período'} (${nao.length})</h2>
-      ${nao.length ? nao.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${ultTxt(x)}</small></span>${waBtn(x, S.msg.falta, S.periodo === 'semana' ? 'desta semana' : S.periodo === 'passada' ? 'da semana passada' : 'dos últimos dias', '')}</div>`).join('') : '<p class="empty">Todo mundo treinou. Ótima semana.</p>'}
-    <h2><span class="sq" style="border-radius:50%"></span>Treinos por aluno</h2>
-      <p class="sub" style="margin-top:-4px">Presenças marcadas na chamada. Atividades extras (corrida lançada ou foto no mural em dia sem presença) aparecem à parte.</p>
-      ${trein.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${x.treinos} ${x.treinos === 1 ? 'treino' : 'treinos'}${x.extras ? ' · +' + x.extras + ' ' + (x.extras === 1 ? 'atividade extra' : 'atividades extras') : ''}</small></span><span class="barw"><i style="width:${x.treinos / max * 100}%"></i></span><span class="num">${x.treinos}</span></div>`).join('')}
-    <div style="margin-top:22px" class="row"><button class="btn out full" id="sh">Compartilhar resumo</button></div>` : ''}`;
+      </details>`; }).join('')}` : ''}
+    ${L.length ? `<div style="margin-top:22px" class="row"><button class="btn out full" id="sh">Compartilhar resumo</button></div>` : ''}`;
   const sh = $('#sh');
   if (sh) sh.onclick = () => {
     const blo = S.eu.direcao ? (S.relTurma ? (S.relTurma === '_novos' ? 'Sem professor' : 'Bloco ' + S.relTurma) : 'Todos os blocos') : 'Bloco ' + S.eu.nome;
-    const txt = `Chamada Orla · ${blo} · ${rot} (${br(r.ini)} a ${br(r.fim)})\nTreinaram: ${treinaram} de ${L.length} · média ${media} treinos por aluno\n\n` +
-      (D.length ? `DIA A DIA\n${D.map(x => `${diaCurto(x.data)} (${x.foram.length}): ${x.foram.map(a => a.nome).join(', ') || 'ninguém'}${x.naoVieram.length ? '\nConfirmou e não veio: ' + x.naoVieram.map(a => a.nome).join(', ') : ''}`).join('\n')}\n\n` : '') +
-      `NÃO TREINARAM (${nao.length})\n${nao.map(x => `- ${x.nome}`).join('\n') || '- ninguém'}\n\n` +
-      (alerta.length ? `ATENÇÃO (${S.alertaDias}+ dias sem treinar)\n${alerta.map(x => `- ${x.nome}: ${x.semTreino} dias`).join('\n')}\n\n` : '') +
-      `TREINOS POR ALUNO\n${trein.map(x => `- ${x.nome}: ${x.treinos}${x.extras ? ' (+' + x.extras + ')' : ''}`).join('\n')}`;
+    const txt = `Resumo Orla · ${blo} · ${rot} (${br(r.ini)} a ${br(r.fim)})\nVieram: ${treinaram} de ${L.length} · média ${media} treinos por aluno${perResumo ? '\nPresenças: ' + perResumo : ''}\n\n` +
+      `${semana ? `FALTARAM OU VIERAM MENOS DE ${meta}x` : 'NÃO VIERAM'} (${contato.length})\n${contato.map(x => `- ${x.nome}: ${veio(x)}`).join('\n') || '- ninguém'}\n\n` +
+      (alerta.length ? `${S.alertaDias}+ DIAS SEM TREINAR\n${alerta.map(x => `- ${x.nome}: ${x.semTreino} dias`).join('\n')}\n\n` : '') +
+      `QUANTAS VEZES CADA UM VEIO\n${trein.map(x => `- ${x.nome}: ${x.treinos}x${x.treinos ? ' (' + (x.dias || []).map(diaPer).join(', ') + ')' : ''}`).join('\n')}` +
+      (D.length ? `\n\nDIA A DIA\n${D.map(x => `${diaCurto(x.data)}: ${['M', 'T', 'N', ''].map(k => { const g = x.foram.filter(a => (a.per || '') === k); return g.length ? (k ? PER[k] : 'sem horário') + ' (' + g.length + ') ' + g.map(a => a.nome).join(', ') : ''; }).filter(Boolean).join(' | ')}`).join('\n')}` : '');
     if (navigator.share) navigator.share({ text: txt }).catch(e => { if (!e || e.name !== 'AbortError') window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank'); });
     else window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
   };
@@ -2197,10 +2206,10 @@ const Demo = (() => {
   if (!db.blocos) { db.alunos.forEach(a => { if (a.professor === undefined) a.professor = (db.turmas.find(t => t.id === a.turma) || {}).prof || ''; }); db.alunos.filter(a => a.id === 'A5' || a.id === 'A11').forEach(a => { a.professor = ''; a.por = 'autocadastro'; a.desde = somaDias(hojeISO(), -2); }); db.blocos = 1; }
   const F = {
     entrar(n, pin) { const p = db.equipe.find(x => x.nome.toLowerCase() === String(n).trim().toLowerCase() && x.ativo); if (!p || p.pin !== String(pin).trim()) throw new Error('Nome ou PIN não conferem.'); return { token: p.nome, nome: p.nome, direcao: p.direcao }; },
-    carregar(tk) { const p = eu(tk), vj = a => p.direcao || mb(p, a) || !a.professor; return { eu: { nome: p.nome, direcao: p.direcao }, turmas: db.turmas.map(x => Object.assign({ tipo: 'Funcional' }, x)), alunos: db.alunos.filter(vj).map(a => Object.assign({}, a, { temAcesso: !!a.pin })), outros: db.alunos.filter(a => !vj(a)).map(a => ({ id: a.id, nome: a.nome, professor: a.professor, modalidade: a.modalidade, ativo: a.ativo, turma: a.turma })), professores: db.equipe.filter(x => x.ativo).map(x => x.nome), msg: { falta: 'Oi, {nome}! Aqui é {prof}, do Orla. Sentimos sua falta no treino {dia}. Está tudo bem por aí? Quando quiser, te esperamos na praia.', alerta: 'Oi, {nome}! Aqui é {prof}, do Orla. Faz alguns treinos que a gente não se vê e queria saber como você está. Se a rotina apertou, me conta que a gente ajusta horário ou treino com você.', bloco: 'Oi, {nome}! Aqui é {prof}, do Orla. A partir de agora eu acompanho seu treino no clube. Qualquer dúvida, é só me chamar por aqui.' }, alertaFaltas: 3, alertaDias: 7, equipe: p.direcao ? db.equipe.map(x => ({ nome: x.nome, direcao: x.direcao, ativo: x.ativo })) : [], codigo: p.direcao ? db.codigo || '' : '' }; },
+    carregar(tk) { const p = eu(tk), vj = a => p.direcao || mb(p, a) || !a.professor; return { eu: { nome: p.nome, direcao: p.direcao }, turmas: db.turmas.map(x => Object.assign({ tipo: 'Funcional' }, x)), alunos: db.alunos.filter(vj).map(a => Object.assign({}, a, { temAcesso: !!a.pin })), outros: db.alunos.filter(a => !vj(a)).map(a => ({ id: a.id, nome: a.nome, professor: a.professor, modalidade: a.modalidade, ativo: a.ativo, turma: a.turma })), professores: db.equipe.filter(x => x.ativo).map(x => x.nome), msg: { falta: 'Oi, {nome}! Aqui é {prof}, do Orla. Sentimos sua falta no treino {dia}. Está tudo bem por aí? Quando quiser, te esperamos na praia.', alerta: 'Oi, {nome}! Aqui é {prof}, do Orla. Faz alguns treinos que a gente não se vê e queria saber como você está. Se a rotina apertou, me conta que a gente ajusta horário ou treino com você.', bloco: 'Oi, {nome}! Aqui é {prof}, do Orla. A partir de agora eu acompanho seu treino no clube. Qualquer dúvida, é só me chamar por aqui.' }, alertaFaltas: 3, alertaDias: 7, metaSemana: 2, equipe: p.direcao ? db.equipe.map(x => ({ nome: x.nome, direcao: x.direcao, ativo: x.ativo })) : [], codigo: p.direcao ? db.codigo || '' : '' }; },
     assumirAluno(tk, id) { const p = eu(tk), a = db.alunos.find(x => x.id === id); if (a.professor && !mb(p, a) && !p.direcao) throw new Error('Este aluno já está no bloco de ' + a.professor + '.'); a.professor = p.nome; grava(); return { ok: true, professor: p.nome }; },
     abrirChamada(tk, d, t) { eu(tk); const c = db.chamadas.find(x => x.data === d && x.turma === t); const o = new Set(); db.chamadas.filter(x => x.data === d && x.turma !== t).forEach(x => x.ids.forEach(i => o.add(i))); return { presentes: c ? c.ids : [], feita: !!c, por: c ? c.prof : '', emOutraTurma: [...o], km: c ? c.km || 0 : 0 }; },
-    salvarChamada(tk, d, t, ids, km, lista) { const p = eu(tk); let c = db.chamadas.find(x => x.data === d && x.turma === t); if (!c) db.chamadas.push(c = { data: d, turma: t, ids: [], prof: '' }); if (Array.isArray(lista)) { const vi = new Set(lista); ids = [...new Set(c.ids.filter(i => !vi.has(i)).concat(ids))]; } Object.assign(c, { ids, prof: [...new Set(String(c.prof || '').split(',').map(x => x.trim()).filter(Boolean).concat(p.nome))].join(', '), km: Number(String(km || 0).replace(',', '.')) || 0 }); grava(); const hr = new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date()); return { ok: true, total: ids.length, hora: hr }; },
+    salvarChamada(tk, d, t, ids, km, lista) { const p = eu(tk); let c = db.chamadas.find(x => x.data === d && x.turma === t); if (!c) db.chamadas.push(c = { data: d, turma: t, ids: [], prof: '' }); if (Array.isArray(lista)) { const vi = new Set(lista); ids = [...new Set(c.ids.filter(i => !vi.has(i)).concat(ids))]; } const hrA = +new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' }).format(new Date()); c.per = c.per || {}; ids.forEach(i => { if (!c.per[i] && d === hojeISO()) c.per[i] = hrA < 12 ? 'M' : hrA < 18 ? 'T' : 'N'; }); Object.assign(c, { ids, prof: [...new Set(String(c.prof || '').split(',').map(x => x.trim()).filter(Boolean).concat(p.nome))].join(', '), km: Number(String(km || 0).replace(',', '.')) || 0 }); grava(); const hr = new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date()); return { ok: true, total: ids.length, hora: hr }; },
     salvarAluno(tk, a) { const p = eu(tk); if (!a.nome.trim()) throw new Error('Informe o nome.'); const tel = String(a.tel).replace(/\D/g, ''); if (a.id) { const x = db.alunos.find(x => x.id === a.id); const prof = p.direcao ? (a.professor || '') : (String(a.professor || '').toLowerCase() === p.nome.toLowerCase() ? p.nome : x.professor); Object.assign(x, { nome: a.nome.trim(), tel, turma: a.turma, ativo: a.ativo, sexo: a.sexo, nivel: a.nivel, modalidade: a.modalidade, professor: prof }); grava(); return a.id; } const id = 'A' + Date.now(); db.alunos.push({ id, nome: a.nome.trim(), tel, turma: a.turma, ativo: true, desde: h, sexo: a.sexo, nivel: a.nivel, modalidade: a.modalidade, professor: p.direcao ? (a.professor || '') : p.nome }); grava(); return id; },
     salvarTurma(tk, t) { if (!eu(tk).direcao) throw new Error('Só a direção.'); if (t.id) Object.assign(db.turmas.find(x => x.id === t.id), t); else { t.id = 'T' + Date.now(); db.turmas.push(t); } grava(); return t.id; },
     turmasCadastro() { return { aberto: !!db.codigo, turmas: db.turmas.filter(t => t.ativa && t.tipo !== 'Sábado').map(t => ({ id: t.id, nome: t.nome, horario: t.horario, dias: t.dias, tipo: t.tipo || 'Funcional' })) }; },
@@ -2250,20 +2259,21 @@ const Demo = (() => {
     marcarSabado(tk, data, id, resp) { const p = eu(tk); ((db.sabado = db.sabado || {})[data] = db.sabado[data] || {})[id] = { resposta: resp === 'Vou' ? 'Vou' : 'Não vou', por: p.nome }; grava(); return F.listaSabado(tk, data); },
     relatorio(tk, ini, fim) {
       const p = eu(tk), por = {}; db.alunos.forEach(a => por[a.id] = a);
+      const perC = (c, i) => (c.per || {})[i] || (() => { const t = db.turmas.find(t => t.id === c.turma); const hh = t ? parseInt(t.horario, 10) : NaN; return isNaN(hh) ? '' : hh < 12 ? 'M' : hh < 18 ? 'T' : 'N'; })();
       const dE = (a, b) => Math.round((isoParaData(b) - isoParaData(a)) / 864e5);
       const linhas = db.alunos.filter(a => a.ativo && (p.direcao || mb(p, a))).map(a => {
-        const meus = new Set(); let ult = ''; db.chamadas.forEach(c => { if (!c.ids.includes(a.id)) return; if (c.data >= ini && c.data <= fim) meus.add(c.data); if (c.data > ult && c.data <= h) ult = c.data; });
+        const meus = new Set(), pd = {}; let ult = ''; db.chamadas.forEach(c => { if (!c.ids.includes(a.id)) return; if (c.data >= ini && c.data <= fim) { meus.add(c.data); if (!pd[c.data]) pd[c.data] = perC(c, a.id); } if (c.data > ult && c.data <= h) ult = c.data; });
         const at = atividadesPts((db.corridas || []).filter(x => !x.apagada && x.aluno === a.id), (db.posts || []).filter(x => !x.oculto && x.autor === 'A:' + a.id).map(x => ({ aluno: a.id, data: x.data })));
         const ex = at.filter(x => x.data >= ini && x.data <= fim && !meus.has(x.data)).length; at.forEach(x => { if (x.data > ult && x.data <= h) ult = x.data; });
-        const de = ult || a.desde || ''; return { id: a.id, nome: a.nome, tel: a.tel, professor: a.professor, treinos: meus.size, extras: ex, ultima: ult, semTreino: de ? dE(de, h) : null };
+        const de = ult || a.desde || ''; return { id: a.id, nome: a.nome, tel: a.tel, professor: a.professor, treinos: meus.size, extras: ex, ultima: ult, semTreino: de ? dE(de, h) : null, dias: [...meus].sort().map(d => ({ data: d, per: pd[d] || '' })) };
       });
       const dia = {};
       db.chamadas.filter(c => c.data >= ini && c.data <= fim).forEach(c => {
-        const d = dia[c.data] = dia[c.data] || { ids: new Set(), profs: new Set(), naoVieram: [] };
-        c.ids.forEach(i => d.ids.add(i)); String(c.prof || '').split(',').map(x => x.trim()).filter(Boolean).forEach(x => d.profs.add(x));
+        const d = dia[c.data] = dia[c.data] || { ids: new Set(), per: {}, profs: new Set(), naoVieram: [] };
+        c.ids.forEach(i => { d.ids.add(i); if (!d.per[i]) d.per[i] = perC(c, i); }); String(c.prof || '').split(',').map(x => x.trim()).filter(Boolean).forEach(x => d.profs.add(x));
         if ((db.turmas.find(t => t.id === c.turma) || {}).tipo === 'Sábado') Object.entries((db.sabado || {})[c.data] || {}).forEach(([i, r]) => { if (r.resposta === 'Vou' && !c.ids.includes(i) && por[i] && por[i].ativo) d.naoVieram.push({ id: i, nome: por[i].nome, tel: por[i].tel, professor: por[i].professor }); });
       });
-      const dias = Object.keys(dia).sort().map(k => ({ data: k, profs: [...dia[k].profs], naoVieram: dia[k].naoVieram, foram: [...dia[k].ids].filter(i => por[i]).map(i => ({ id: i, nome: por[i].nome, professor: por[i].professor })).sort((x, y) => x.nome.localeCompare(y.nome, 'pt')) }));
+      const dias = Object.keys(dia).sort().map(k => ({ data: k, profs: [...dia[k].profs], naoVieram: dia[k].naoVieram, foram: [...dia[k].ids].filter(i => por[i]).map(i => ({ id: i, nome: por[i].nome, professor: por[i].professor, per: dia[k].per[i] || '' })).sort((x, y) => x.nome.localeCompare(y.nome, 'pt')) }));
       return { ini, fim, linhas, dias, chamadas: dias.length };
     }
   };
