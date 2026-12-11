@@ -68,7 +68,7 @@ const PASTA_BIO = 'Chamada Orla · Relatórios de bioimpedância (confidencial)'
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('App')
-    .setTitle('Chamada Orla')
+    .setTitle('Orla Club Brazil')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
     .addMetaTag('mobile-web-app-capable', 'yes')
     .addMetaTag('apple-mobile-web-app-capable', 'yes')
