@@ -25,6 +25,7 @@ const CONFIG = {
     POST: 5,               // foto no mural: 1 por dia pontuada (qualquer dia, inclusive fora da aula)
     TESTE_3K: 0            // corrida: pontos só por fazer o teste de 3 km (Pedro, 10/12: só presença e evolução pontuam)
   },
+  SABADO_FECHA: 20,        // check-in da aula de sábado fecha na sexta a partir desta hora (Pedro, 11/12: 20h, sem limite de vagas)
   CORRIDAS_DIA: 3,         // limite de corridas lançadas por aluno por dia
   POSTS_DIA: 5,            // limite de fotos por pessoa por dia (antispam)
   MSG_ALERTA: 'Oi, {nome}! Aqui é {prof}, do Orla. Faz alguns treinos que a gente não se vê e queria saber como você está. Se a rotina apertou, me conta que a gente ajusta horário ou treino com você.'
@@ -43,6 +44,8 @@ const ABAS = {
   // Orla Running Club: corridas lançadas pelo aluno (km + tempo; pace calculado) e teste de 3 km registrado pela equipe
   Corridas: ['ID', 'Data', 'Aluno', 'Km', 'Tempo', 'Pace (min/km)', 'Origem', 'Situação', 'Registrado em'],
   Testes3km: ['ID', 'Data', 'Aluno', 'Tempo', 'Observação', 'Professor'],
+  // Check-in da aula de sábado: uma linha por aluno e sábado. Resposta = Vou / Não vou. Por = aluno ou nome do professor.
+  Sabado: ['Data do sábado', 'Aluno', 'Nome', 'Resposta', 'Atualizado em', 'Por'],
   Bio: ['ID', 'Data', 'Aluno', 'Peso (kg)', 'Gordura (%)', 'Massa gorda (kg)', 'Massa muscular (kg)', 'Músculo esquelético (kg)', 'Água (%)', 'Gordura visceral', 'Taxa metabólica (kcal)', 'Arquivo', 'Professor']
 };
 const EXERCICIOS = [['terra', 'Terra'], ['remada', 'Remada curvada'], ['agachamento', 'Agachamento'], ['supino', 'Supino'], ['hip', 'Hip thrust']];
@@ -64,7 +67,8 @@ function doGet() {
 /* API para a tela hospedada fora do Google (fetch POST com texto JSON) */
 const API = ['entrar', 'carregar', 'abrirChamada', 'salvarChamada', 'salvarAluno', 'salvarTurma', 'salvarProfessor', 'relatorio',
   'historicoAluno', 'salvarAvaliacao', 'salvarBio', 'acessoAluno', 'entrarAluno', 'meuPainel', 'verArquivo', 'ranking', 'mural', 'fotoMural', 'postar', 'curtir', 'moderarPost', 'comentarios', 'comentar', 'apagarComentario',
-  'minhaCorrida', 'registrarCorrida', 'apagarCorrida', 'salvarTeste3k', 'turmasCadastro', 'cadastrarAluno', 'salvarCodigo'];
+  'minhaCorrida', 'registrarCorrida', 'apagarCorrida', 'salvarTeste3k', 'turmasCadastro', 'cadastrarAluno', 'salvarCodigo',
+  'sabadoAluno', 'responderSabado', 'listaSabado', 'marcarSabado'];
 function doPost(e) {
   let out;
   try {
@@ -100,6 +104,8 @@ function instalar() {
     [['T6', 'Manhã 6h', 'Douglas', 'seg,ter,qua,qui,sex', '06:00'], ['T7', 'Manhã 7h', 'Estagiário', 'seg,ter,qua,qui,sex', '07:00'], ['T19', 'Noite 19h', 'Douglas', 'seg,ter,qua,qui,sex', '19:00']]
       .forEach(r => tur.appendRow(r.concat('Sim')));
   }
+  // Aula de sábado (aberta a todos, por lista de check-in): cria a turma se ainda não existir. A direção define o professor na aba Equipe.
+  if (!turmas_().some(t => t.tipo === 'Sábado')) tur.appendRow(['TSAB', 'Sábado 7h', '', 'sáb', '07:00', 'Sim', 'Sábado']);
   const padrao = ss.getSheetByName('Sheet1') || ss.getSheetByName('Página1') || ss.getSheetByName('Folha1');
   if (padrao && ss.getSheets().length > 1 && padrao.getLastRow() === 0) ss.deleteSheet(padrao);
   segredo_();
@@ -176,10 +182,11 @@ function chamadas_() {
 }
 // Funcional (padrão), Corrida ou Ambos
 function modalidade_(v) { v = String(v || '').trim(); return /^amb/i.test(v) ? 'Ambos' : /^corr/i.test(v) ? 'Corrida' : 'Funcional'; }
-function tipo_(v) { return /^corr/i.test(String(v || '').trim()) ? 'Corrida' : 'Funcional'; }
+function tipo_(v) { v = String(v || '').trim(); return /^corr/i.test(v) ? 'Corrida' : /^s[aá]b/i.test(v) ? 'Sábado' : 'Funcional'; }
 const corre_ = a => a.modalidade === 'Corrida' || a.modalidade === 'Ambos';
 // Turma de corrida reúne quem é da corrida ou de ambos, mesmo que a turma de cadastro seja outra
-function alunoNaTurma_(a, t) { return a.turma === t.id || (t.tipo === 'Corrida' && corre_(a)); }
+// Aula de sábado é aberta a todos os alunos ativos
+function alunoNaTurma_(a, t) { return a.turma === t.id || (t.tipo === 'Corrida' && corre_(a)) || t.tipo === 'Sábado'; }
 
 // Direção vê todas as turmas; professor vê as turmas em que é o responsável
 function turmasVisiveis_(p) {
@@ -363,15 +370,17 @@ function relatorio(token, ini, fim) {
     return { id: a.id, nome: a.nome, tel: a.tel, turma: a.turma, treinos: meus.size, extras, aulas, faltas, seguidas, ultima };
   });
   // Aula por aula: quem foi e quem faltou em cada chamada do período (para o resumo da semana)
-  const todos = {};
-  alunos_().forEach(a => todos[a.id] = a.nome);
+  const todos = {}, porId = {}, tipoT = {};
+  alunos_().forEach(a => { todos[a.id] = a.nome; porId[a.id] = a; });
+  turmas.forEach(t => tipoT[t.id] = t.tipo);
   const noPeriodo = ch.filter(c => tIds.has(c.turma) && c.data >= ini && c.data <= fim);
   const hora = {};
   turmas.forEach(t => hora[t.id] = String(t.horario || ''));
   const aulasDia = noPeriodo.map(c => ({
     data: c.data, turma: c.turma, prof: c.prof,
     foram: c.ids.map(i => todos[i]).filter(Boolean).sort((x, y) => x.localeCompare(y, 'pt')),
-    faltaram: alunos.filter(a => a.turma === c.turma && (!a.desde || c.data >= a.desde) && !c.ids.includes(a.id))
+    faltaram: (tipoT[c.turma] === 'Sábado' ? confirmados_(c.data).map(id => porId[id]).filter(a => a && a.ativo)
+      : alunos.filter(a => a.turma === c.turma && (!a.desde || c.data >= a.desde))).filter(a => !c.ids.includes(a.id))
       .map(a => ({ id: a.id, nome: a.nome, tel: a.tel })).sort((x, y) => x.nome.localeCompare(y.nome, 'pt'))
   })).sort((x, y) => x.data.localeCompare(y.data) || (hora[x.turma] || '').localeCompare(hora[y.turma] || ''));
   return { ini, fim, linhas, chamadas: noPeriodo.length, aulasDia };
@@ -925,7 +934,7 @@ function salvarCodigo(token, codigo) {
 /** Turmas ativas para o aluno escolher no cadastro (só nome, horário e tipo). */
 function turmasCadastro() {
   if (!codigoClube_()) return { aberto: false, turmas: [] };
-  return { aberto: true, turmas: turmas_().filter(t => t.ativa).map(t => ({ id: t.id, nome: t.nome, horario: t.horario, dias: t.dias, tipo: t.tipo })) };
+  return { aberto: true, turmas: turmas_().filter(t => t.ativa && t.tipo !== 'Sábado').map(t => ({ id: t.id, nome: t.nome, horario: t.horario, dias: t.dias, tipo: t.tipo })) };
 }
 
 /** d = { codigo, nome, tel, modalidade, sexo, turma, pin }. Cria o aluno (ou ativa o acesso de quem o professor já cadastrou) e já entra. */
@@ -972,4 +981,81 @@ function cadastrarAluno(d) {
     const base = 'ALUNO:' + id + '|' + (Date.now() + 24 * 90 * 3600e3);
     return { token: Utilities.base64EncodeWebSafe(base) + '.' + assinar_(base), nome: ex ? ex.nome : nome, modalidade: mod };
   });
+}
+
+
+/* ---------- aula de sábado: check-in pelo app ---------- */
+// Lista vale para o próximo sábado; no próprio sábado o aluno já responde para o seguinte.
+// Fecha na sexta a partir de CONFIG.SABADO_FECHA (hora de Brasília). Sem limite de vagas.
+function agoraSab_() {
+  const d = new Date();
+  return { hoje: Utilities.formatDate(d, CONFIG.FUSO, 'yyyy-MM-dd'), hora: +Utilities.formatDate(d, CONFIG.FUSO, 'H'), dow: +Utilities.formatDate(d, CONFIG.FUSO, 'u') % 7 };
+}
+function somaDiasSab_(iso, n) { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function sabadoAlvo_() {
+  const t = agoraSab_();
+  const data = somaDiasSab_(t.hoje, t.dow === 6 ? 7 : 6 - t.dow);
+  return { data, aberto: !(t.dow === 5 && t.hora >= CONFIG.SABADO_FECHA) };
+}
+// Sábado que a equipe acompanha: hoje, se for sábado; senão o próximo
+function sabadoEquipe_() { const t = agoraSab_(); return t.dow === 6 ? t.hoje : somaDiasSab_(t.hoje, 6 - t.dow); }
+function turmaSabado_() { return turmas_().find(t => t.tipo === 'Sábado' && t.ativa); }
+function respostasSab_(data) {
+  const r = {};
+  if (!aba_('Sabado')) return r;
+  linhas_('Sabado').forEach(x => { if (x[0] === data) r[x[1]] = { resposta: x[3], quando: x[4], por: x[5] }; });
+  return r;
+}
+function confirmados_(data) { const r = respostasSab_(data); return Object.keys(r).filter(i => r[i].resposta === 'Vou'); }
+function gravarSab_(data, aluno, resposta, por) {
+  return comTrava_(() => {
+    const a = abaMural_('Sabado');
+    const agora = Utilities.formatDate(new Date(), CONFIG.FUSO, 'dd/MM/yyyy HH:mm');
+    const linha = [data, aluno.id, aluno.nome, resposta, agora, por];
+    const n = a.getLastRow() - 1;
+    if (n > 0) {
+      const ch = a.getRange(2, 1, n, 2).getDisplayValues();
+      for (let i = ch.length - 1; i >= 0; i--) if (ch[i][0] === data && ch[i][1] === aluno.id) { a.getRange(i + 2, 1, 1, 6).setValues([linha]); return true; }
+    }
+    a.appendRow(linha);
+    return true;
+  });
+}
+/** Aluno: cartão do check-in */
+function sabadoAluno(token) {
+  const a = sessaoAluno_(token);
+  const t = turmaSabado_();
+  if (!t) return { ativo: false };
+  const alvo = sabadoAlvo_(), r = respostasSab_(alvo.data);
+  return { ativo: true, data: alvo.data, horario: t.horario, aberto: alvo.aberto, resposta: (r[a.id] || {}).resposta || '', total: Object.keys(r).filter(i => r[i].resposta === 'Vou').length };
+}
+function responderSabado(token, vai) {
+  const a = sessaoAluno_(token);
+  if (!turmaSabado_()) throw new Error('Não há aula de sábado no momento.');
+  const alvo = sabadoAlvo_();
+  if (!alvo.aberto) throw new Error('A lista deste sábado já fechou. Fale com o professor pelo WhatsApp.');
+  gravarSab_(alvo.data, a, vai ? 'Vou' : 'Não vou', 'aluno');
+  return sabadoAluno(token);
+}
+/** Equipe: quem confirmou para o sábado (data opcional; padrão = hoje se sábado, senão o próximo) */
+function listaSabado(token, data) {
+  sessao_(token);
+  data = /^\d{4}-\d{2}-\d{2}$/.test(String(data || '')) ? data : sabadoEquipe_();
+  const t = turmaSabado_(), r = respostasSab_(data), al = {};
+  alunos_().forEach(a => al[a.id] = a);
+  const item = id => ({ id, nome: al[id] ? al[id].nome : id, tel: al[id] ? al[id].tel : '', por: r[id].por, quando: r[id].quando });
+  const ord = (x, y) => x.nome.localeCompare(y.nome, 'pt');
+  const ids = Object.keys(r).filter(id => !al[id] || al[id].ativo);
+  const alvo = sabadoAlvo_();
+  return { data, horario: t ? t.horario : '', turma: t ? t.id : '', aberto: data === alvo.data && alvo.aberto,
+    vao: ids.filter(i => r[i].resposta === 'Vou').map(item).sort(ord), naoVao: ids.filter(i => r[i].resposta === 'Não vou').map(item).sort(ord) };
+}
+/** Equipe inclui ou tira alguém da lista (ex.: confirmou pelo WhatsApp). resposta = 'Vou' | 'Não vou' */
+function marcarSabado(token, data, alunoId, resposta) {
+  const p = sessao_(token);
+  dataOk_(data);
+  const a = alunos_().find(x => x.id === alunoId && x.ativo);
+  if (!a) throw new Error('Aluno não encontrado.');
+  gravarSab_(data, a, resposta === 'Vou' ? 'Vou' : 'Não vou', p.nome);
+  return listaSabado(token, data);
 }

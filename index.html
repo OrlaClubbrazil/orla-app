@@ -77,6 +77,13 @@ input:focus,select:focus{border-color:var(--ink);outline:none}
 .tile.y span{color:#333}
 .item{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
 .item .nm{font-size:16px}
+.sabq{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1.5px solid var(--ink);border-radius:14px;background:#fff;padding:12px 14px;margin:12px 0 0;cursor:pointer}
+.sabq b{font-size:30px;font-weight:700;line-height:1}
+.sabq .ci,.sab .ci{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--y);flex:none}
+.sab{border:1.5px solid var(--ink);border-radius:14px;padding:14px;margin:12px 0}
+.sab-t{display:flex;align-items:center;gap:8px}.sab-t b{font-size:17px}.sab-t span:last-child{margin-left:auto;color:var(--g);font-size:14px}
+.sab p{margin:8px 0 12px}.sab small{display:block;color:var(--g);font-size:13px;margin-top:10px}
+.sabb{margin-top:14px}
 .lx{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border:1.5px solid var(--line);border-radius:50%;background:#fff;color:var(--g);flex:none;cursor:pointer}
 .lx:active{border-color:var(--ink);color:var(--ink)}
 details.aula{border-bottom:1px solid var(--line)}
@@ -460,36 +467,51 @@ async function telaChamada() {
   }
   m.innerHTML = `
     <h1>Chamada</h1>
+    ${turmaSab() ? '<button class="sabq" id="sabq"><span class="ci"></span><span class="nm">Aula de sábado<small>Carregando a lista…</small></span><b></b></button>' : ''}
     <div class="row" style="margin:12px 0 10px"><input type="date" id="dt" value="${S.data}" max="${hojeISO()}" aria-label="Data da aula"></div>
     <div class="chips" id="tc">${S.turmas.filter(t => t.ativa || t.id === S.turma).map(t => `<button class="chip" data-t="${t.id}" aria-pressed="${t.id === S.turma}">${esc(t.nome)}${t.horario ? ' · ' + esc(t.horario) : ''}</button>`).join('')}</div>
     <div id="cl"><p class="empty">Carregando…</p></div>`;
   $('#dt').onchange = e => { if (!e.target.value) return; S.data = e.target.value; S.turma = turmaSugerida(); telaChamada(); };
   document.querySelectorAll('#tc .chip').forEach(b => b.onclick = () => { S.turma = b.dataset.t; telaChamada(); });
+  if (turmaSab()) resumoSabado();
   try {
-    const r = await api('abrirChamada', S.token, S.data, S.turma);
+    const ehSab = turmaObj(S.turma).tipo === 'Sábado';
+    const [r, ls] = await Promise.all([api('abrirChamada', S.token, S.data, S.turma), ehSab ? api('listaSabado', S.token, S.data).catch(() => null) : null]);
+    S.conf = new Set(ls ? ls.vao.map(x => x.id) : []);
     S.salvoHora = ''; S.presentes = new Set(r.presentes); S.emOutra = new Set(r.emOutraTurma); S.feita = r.feita; S.por = r.por; S.kmGrupo = r.km ? String(r.km).replace('.', ',') : '';
     desenharChamada();
   } catch (e) { tratarErro(e); }
 }
 const turmaObj = id => S.turmas.find(t => t.id === id) || {};
-const naTurma = (a, t) => a.turma === t.id || (t.tipo === 'Corrida' && correMod(a.modalidade));
+const naTurma = (a, t) => a.turma === t.id || (t.tipo === 'Corrida' && correMod(a.modalidade)) || t.tipo === 'Sábado';
+const turmaSab = () => S.turmas.find(t => t.tipo === 'Sábado' && t.ativa);
 function desenharChamada() {
-  const T = turmaObj(S.turma), corrida = T.tipo === 'Corrida';
-  const al = S.alunos.filter(a => naTurma(a, T) && (a.ativo || S.presentes.has(a.id))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+  const T = turmaObj(S.turma), corrida = T.tipo === 'Corrida', sab = T.tipo === 'Sábado';
+  // Sábado: a lista da chamada são os confirmados (+ quem veio sem confirmar); o resto do clube fica na busca
+  const al = S.alunos.filter(a => naTurma(a, T) && (a.ativo || S.presentes.has(a.id)) && (!sab || S.conf.has(a.id) || S.presentes.has(a.id))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
   const faltantes = al.filter(a => !S.presentes.has(a.id) && !S.emOutra.has(a.id));
   const n = al.filter(a => S.presentes.has(a.id)).length;
-  $('#cl').innerHTML = !al.length ? `<p class="empty">Nenhum aluno nesta turma. Cadastre na aba Alunos.</p>` : `
-    <div class="count"><b>${n}</b><span>de ${al.length} presentes · ${esc(diaExtenso(S.data))}</span></div>
+  const busca = sab ? `<div class="sabb"><input type="search" id="sbq" placeholder="Veio sem confirmar? Busque o nome" aria-label="Buscar aluno que veio sem confirmar"><div id="sbr"></div></div>` : '';
+  $('#cl').innerHTML = !al.length ? (sab ? `<p class="empty">Ninguém confirmou para este sábado ainda.</p>${busca}` : `<p class="empty">Nenhum aluno nesta turma. Cadastre na aba Alunos.</p>`) : `
+    <div class="count"><b>${n}</b><span>de ${al.length} ${sab ? 'na lista' : 'presentes'} · ${esc(diaExtenso(S.data))}</span></div>
     ${corrida ? `<label class="field" style="margin:4px 0 10px"><span>Percurso do treino de hoje (km)</span><input id="kmg" type="text" inputmode="decimal" placeholder="Ex.: 8" value="${esc(S.kmGrupo || '')}"></label>
       <p class="sub" style="margin:-6px 0 10px;font-size:13px">Com o percurso preenchido, quem veio só confirma o treino no app e digita o tempo.</p>` : ''}
     <div class="status" id="st">${S.feita ? 'Chamada salva' + (S.salvoHora ? ' às ' + S.salvoHora : '') + (S.por && S.por !== S.eu.nome ? ' por ' + esc(S.por) : '') + '.' : 'Toque no nome de quem veio. Salva sozinho.'}</div>
     <ul class="list" id="ls">${al.map(a => `
       <li><button class="al${S.presentes.has(a.id) ? ' on' : ''}" data-id="${a.id}" aria-pressed="${S.presentes.has(a.id)}">
-        <span class="mk"></span><span class="nm">${esc(a.nome)}${S.emOutra.has(a.id) && !S.presentes.has(a.id) ? '<small>treinou em outra turma neste dia</small>' : ''}</span>
+        <span class="mk"></span><span class="nm">${esc(a.nome)}${S.emOutra.has(a.id) && !S.presentes.has(a.id) ? '<small>treinou em outra turma neste dia</small>' : sab && !S.conf.has(a.id) ? '<small>veio sem confirmar</small>' : ''}</span>
       </button></li>`).join('')}</ul>
+    ${busca}
     ${S.feita || n ? `
     <h2><span class="ci"></span>Faltaram ${esc(diaExtenso(S.data))} (${faltantes.length})</h2>
     ${faltantes.length ? faltantes.map(a => `<div class="item"><span class="nm">${esc(a.nome)}</span>${waBtn(a, S.msg.falta, 'de ' + diaExtenso(S.data), 'Mensagem')}</div>`).join('') : '<p class="empty">Turma completa.</p>'}` : ''}`;
+  const sq = $('#sbq');
+  if (sq) sq.oninput = () => {
+    const q = sq.value.trim().toLowerCase();
+    const res = q.length < 2 ? [] : S.alunos.filter(a => a.ativo && !al.includes(a) && a.nome.toLowerCase().includes(q)).slice(0, 6);
+    $('#sbr').innerHTML = res.map(a => `<div class="item"><span class="nm">${esc(a.nome)}<small>${esc(turmaNome(a.turma))}</small></span><button class="btn sm" data-add="${a.id}">Veio</button></div>`).join('') || (q.length >= 2 ? '<p class="empty">Ninguém com esse nome.</p>' : '');
+    document.querySelectorAll('#sbr [data-add]').forEach(b => b.onclick = () => { S.presentes.add(b.dataset.add); desenharChamada(); agendarSalvar(); });
+  };
   const kg = $('#kmg'); if (kg) kg.oninput = () => { S.kmGrupo = kg.value.trim(); agendarSalvar(); };
   document.querySelectorAll('#ls .al').forEach(b => b.onclick = () => {
     const id = b.dataset.id;
@@ -520,6 +542,78 @@ async function salvarAgora() {
     salvando = false;
     if (pendente) { pendente = false; salvarAgora(); }
   }
+}
+
+/* ---------- AULA DE SÁBADO (lista por check-in) ---------- */
+const diaSab = iso => 'sábado ' + br(iso);
+async function resumoSabado() {
+  const b = $('#sabq'); if (!b) return;
+  try {
+    const r = await api('listaSabado', S.token);
+    if (!$('#sabq')) return;
+    b.querySelector('small').textContent = `${diaSab(r.data)}${r.horario ? ' · ' + r.horario.replace(/^0/, '').replace(':00', 'h') : ''} · ${r.aberto ? 'lista aberta até sexta, 20h' : 'lista fechada'}`;
+    b.querySelector('b').textContent = r.vao.length;
+    b.setAttribute('aria-label', `Aula de sábado: ${r.vao.length} confirmados`);
+    b.onclick = () => folhaSabado(r);
+  } catch (e) { b.querySelector('small').textContent = 'Lista indisponível (atualize o servidor).'; }
+}
+function folhaSabado(r) {
+  folha(`<div id="fsab"></div>`, (d, fechar) => {
+    const desenhar = () => {
+      const tem = new Set(r.vao.map(x => x.id));
+      d.querySelector('#fsab').innerHTML = `
+        <h3>Aula de ${diaSab(r.data)}${r.horario ? ' · ' + esc(r.horario.replace(/^0/, '').replace(':00', 'h')) : ''}</h3>
+        <p class="sub">${r.aberto ? 'Lista aberta: fecha sexta às 20h.' : 'Lista fechada. Vocês ainda podem incluir ou tirar nomes aqui.'}</p>
+        <div class="count" style="margin-top:8px"><b>${r.vao.length}</b><span>confirmado${r.vao.length === 1 ? '' : 's'}</span></div>
+        ${r.vao.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${x.por === 'aluno' ? 'pelo app' : 'incluído por ' + esc(x.por)}</small></span><button class="lx" data-tira="${x.id}" aria-label="Tirar ${esc(x.nome)} da lista" title="Tirar da lista">×</button></div>`).join('') || '<p class="empty">Ninguém confirmou ainda.</p>'}
+        ${r.naoVao.length ? `<p class="sub" style="margin:14px 0 0;font-size:14px">Avisaram que não vão (${r.naoVao.length}): ${r.naoVao.map(x => esc(primeiroNome(x.nome))).join(', ')}</p>` : ''}
+        <label class="field" style="margin-top:16px"><span>Incluir aluno (confirmou pelo WhatsApp)</span><input type="search" id="fsq" placeholder="Buscar nome"></label>
+        <div id="fsr"></div><div class="msg" id="fsm"></div>
+        <div class="row" style="margin-top:10px"><button class="btn out" id="fsc">Fechar</button><button class="btn" id="fss" style="flex:1"${r.vao.length ? '' : ' disabled'}>Compartilhar lista</button></div>`;
+      const marcar = async (id, resp) => {
+        try { r = await api('marcarSabado', S.token, r.data, id, resp); desenhar(); resumoSabado(); }
+        catch (e) { d.querySelector('#fsm').textContent = erroTxt(e); }
+      };
+      d.querySelectorAll('[data-tira]').forEach(b => b.onclick = () => { b.disabled = true; marcar(b.dataset.tira, 'Não vou'); });
+      const q = d.querySelector('#fsq');
+      q.oninput = () => {
+        const t = q.value.trim().toLowerCase();
+        const res = t.length < 2 ? [] : S.alunos.filter(a => a.ativo && !tem.has(a.id) && a.nome.toLowerCase().includes(t)).slice(0, 6);
+        d.querySelector('#fsr').innerHTML = res.map(a => `<div class="item"><span class="nm">${esc(a.nome)}<small>${esc(turmaNome(a.turma))}</small></span><button class="btn sm" data-inc="${a.id}">Incluir</button></div>`).join('');
+        d.querySelectorAll('[data-inc]').forEach(b => b.onclick = () => { b.disabled = true; marcar(b.dataset.inc, 'Vou'); });
+      };
+      d.querySelector('#fsc').onclick = fechar;
+      d.querySelector('#fss').onclick = () => {
+        const txt = `Aula de ${diaSab(r.data)}${r.horario ? ', ' + r.horario.replace(/^0/, '').replace(':00', 'h') : ''} · ${r.vao.length} confirmados\n${r.vao.map((x, i) => `${i + 1}. ${x.nome}`).join('\n')}`;
+        if (navigator.share) navigator.share({ text: txt }).catch(e => { if (!e || e.name !== 'AbortError') window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank'); });
+        else window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+      };
+    };
+    desenhar();
+  });
+}
+// Cartão do aluno: Vou / Não vou para o próximo sábado
+async function cartaoSabado(el) {
+  if (!el) return;
+  let r;
+  try { r = await api('sabadoAluno', S.tokenAluno); } catch (e) { return; }
+  if (!r || !r.ativo) return;
+  const desenhar = () => {
+    const vou = r.resposta === 'Vou', nao = r.resposta === 'Não vou';
+    el.innerHTML = `<div class="sab">
+      <div class="sab-t"><span class="ci"></span><b>Aula de sábado</b><span>${br(r.data)}${r.horario ? ' · ' + esc(r.horario.replace(/^0/, '').replace(':00', 'h')) : ''}</span></div>
+      <p>${!r.aberto ? (vou ? 'Lista fechada. Você está confirmado. Até sábado!' : 'A lista deste sábado já fechou. Quer ir? Fale com o professor pelo WhatsApp.')
+        : vou ? 'Você está na lista. Até sábado!' : nao ? 'Tudo certo, fica para a próxima.' : 'Vai treinar no sábado? Confirme até sexta às 20h.'}</p>
+      ${r.aberto ? `<div class="row"><button class="btn sm${vou ? '' : ' out'}" data-v="1" aria-pressed="${vou}" style="flex:1">Vou</button><button class="btn sm${nao ? '' : ' out'}" data-v="0" aria-pressed="${nao}" style="flex:1">Não vou</button></div>` : ''}
+      <small>${r.total} ${r.total === 1 ? 'pessoa confirmada' : 'pessoas confirmadas'}</small></div>`;
+    el.querySelectorAll('[data-v]').forEach(b => b.onclick = async () => {
+      el.querySelectorAll('[data-v]').forEach(x => x.disabled = true);
+      try { r = await api('responderSabado', S.tokenAluno, b.dataset.v === '1'); toast(r.resposta === 'Vou' ? 'Presença confirmada' : 'Resposta registrada'); }
+      catch (e) { toast(erroTxt(e)); }
+      desenhar();
+    });
+  };
+  desenhar();
 }
 
 /* ---------- ALUNOS ---------- */
@@ -576,7 +670,7 @@ function folha(html, aoMontar) {
   d.onclick = e => { if (e.target === d) d.remove(); };
   document.body.appendChild(d); aoMontar(d, () => d.remove());
 }
-function opcoesTurma(sel) { return S.turmas.map(t => `<option value="${t.id}"${t.id === sel ? ' selected' : ''}>${esc(t.nome)}${t.horario ? ' · ' + esc(t.horario) : ''}</option>`).join(''); }
+function opcoesTurma(sel, todas) { return S.turmas.filter(t => todas || t.tipo !== 'Sábado').map(t => `<option value="${t.id}"${t.id === sel ? ' selected' : ''}>${esc(t.nome)}${t.horario ? ' · ' + esc(t.horario) : ''}</option>`).join(''); }
 function formAluno(a) {
   const novo = !a; a = a || { nome: '', tel: '', turma: S.turma || (S.turmas[0] || {}).id, ativo: true, modalidade: turmaObj(S.turma).tipo === 'Corrida' ? 'Corrida' : 'Funcional' };
   folha(`<h3>${novo ? 'Novo aluno' : 'Editar aluno'}</h3>
@@ -1231,6 +1325,7 @@ async function painelAluno() {
   m.innerHTML = `
     <h1>Olá, ${esc(primeiroNome(d.nome))}</h1>
     <p class="sub">Sua evolução no Orla${d.turma ? ' · ' + esc(d.turma) : ''}.</p>
+    <div id="sabc"></div>
     <div class="tiles">
       <div class="tile y"><b>${tm[mes] || 0}</b><span>treinos em ${MESES[+mes.slice(5) - 1]}</span></div>
       <div class="tile"><b>${noAno}</b><span>treinos em ${ano}</span></div>
@@ -1242,6 +1337,7 @@ async function painelAluno() {
     ${ult6.map(m => `<div class="item"><span class="nm" style="flex:none;width:72px">${mesAno(m + '-01')}</span><span class="barw" style="max-width:none"><i style="width:${(tm[m] || 0) / maxM * 100}%"></i></span><span class="num">${tm[m] || 0}</span></div>`).join('')}
     <p class="foot">Seus dados são confidenciais: só você e a equipe técnica do Orla têm acesso. Dúvidas sobre os números? Fale com seu professor.</p>`;
   desenharPontosAluno();
+  cartaoSabado($('#sabc'));
   ligarEvolucao($('#ev'), S.tokenAluno);
 }
 // Guarda a modalidade; se mudou (ex.: virou aluno de corrida), redesenha a navegação. Devolve true se redesenhou.
@@ -1457,7 +1553,7 @@ async function telaRelatorio() {
   m.innerHTML = `
     <h1>Relatório</h1>
     <div class="chips" id="pc" style="margin-top:12px">${ps.map(([k, t]) => `<button class="chip" data-p="${k}" aria-pressed="${k === S.periodo}">${t}</button>`).join('')}</div>
-    ${S.turmas.length > 1 ? `<select id="rt" style="margin:6px 0 2px" aria-label="Turma"><option value="">Todas as turmas</option>${opcoesTurma(S.relTurma)}</select>` : ''}
+    ${S.turmas.length > 1 ? `<select id="rt" style="margin:6px 0 2px" aria-label="Turma"><option value="">Todas as turmas</option>${opcoesTurma(S.relTurma, true)}</select>` : ''}
     <div id="rc"><p class="empty">Calculando…</p></div>`;
   document.querySelectorAll('#pc .chip').forEach(b => b.onclick = () => { S.periodo = b.dataset.p; telaRelatorio(); });
   if ($('#rt')) $('#rt').onchange = e => { S.relTurma = e.target.value; desenharRel(); };
@@ -1570,10 +1666,12 @@ async function telaMural(m) {
   m.innerHTML = `
     <h1>Mural</h1>
     <p class="sub">O dia a dia do Orla, só para alunos e equipe.${S.modo === 'aluno' ? ` Postou foto do seu treino? Vale ${(S.regrasPost || 5)} pts (1 por dia) e, em dia sem aula, conta como dia de treino.` : ''}</p>
+    ${S.modo === 'aluno' ? '<div id="sabc"></div>' : ''}
     <label class="btn full" style="margin:4px 0 6px"><input type="file" accept="image/*" id="mf" class="hidden">+ Postar foto</label>
     <div id="mlist"><p class="empty">Carregando…</p></div>
     <button class="btn out full hidden" id="mmais" style="margin-top:14px">Ver mais</button>`;
   $('#mf').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) formPost(f); };
+  if (S.modo === 'aluno') cartaoSabado($('#sabc'));
   S.mural = { posts: [], fim: false, equipe: false };
   await maisMural(true);
   $('#mmais').onclick = () => maisMural(false);
@@ -1793,10 +1891,10 @@ function telaEquipe() {
     <p class="sub" style="margin-top:-4px">O aluno abre o link, digita o código do clube e cria o próprio acesso. Sem código, o cadastro fica desligado. Troque o código se ele circular fora do Orla.</p>
     <div class="row"><input id="cod" type="text" autocapitalize="characters" placeholder="Ex.: CAMBURI26" value="${esc(S.codigo || '')}" aria-label="Código do clube"><button class="btn" id="cods" style="flex:none">Salvar</button></div>
     <button class="btn out full" id="conv" style="margin-top:10px"${S.codigo ? '' : ' disabled'}>${WA_ICON} Enviar convite pelo WhatsApp</button>
-    <p class="sub" style="margin:8px 0 0;font-size:13px">Quem se cadastra aparece na aba Alunos com a etiqueta "novo". Para tirar alguém, edite e desmarque "Aluno ativo".</p>
+    <p class="sub" style="margin:8px 0 0;font-size:13px">Quem se cadastra aparece na aba Alunos com a etiqueta "novo". Para tirar alguém, toque na lixeira ao lado do nome, na aba Alunos.</p>
     <h2><span class="sq"></span>Turmas e professores</h2>
     <p class="sub" style="margin-top:-4px">Na troca de turmas (a cada 2 meses), mude só o professor. Os alunos e o histórico continuam.</p>
-    ${S.turmas.map(t => `<div class="item"><button class="al" style="padding:0;min-height:44px" data-t="${t.id}"><span class="nm">${esc(t.nome)}${t.tipo === 'Corrida' ? ' <span class="tag">corrida</span>' : ''}${t.ativa ? '' : ' <span class="tag">inativa</span>'}<small>${esc(t.prof || 'sem professor')} · ${esc(t.dias || 'todos os dias')}${t.horario ? ' · ' + esc(t.horario) : ''} · ${S.alunos.filter(a => naTurma(a, t) && a.ativo).length} alunos</small></span></button></div>`).join('') || '<p class="empty">Nenhuma turma ainda.</p>'}
+    ${S.turmas.map(t => `<div class="item"><button class="al" style="padding:0;min-height:44px" data-t="${t.id}"><span class="nm">${esc(t.nome)}${t.tipo === 'Corrida' ? ' <span class="tag">corrida</span>' : t.tipo === 'Sábado' ? ' <span class="tag">sábado · lista</span>' : ''}${t.ativa ? '' : ' <span class="tag">inativa</span>'}<small>${esc(t.prof || 'sem professor')} · ${esc(t.dias || 'todos os dias')}${t.horario ? ' · ' + esc(t.horario) : ''} · ${S.alunos.filter(a => naTurma(a, t) && a.ativo).length} alunos</small></span></button></div>`).join('') || '<p class="empty">Nenhuma turma ainda.</p>'}
     <button class="btn out" id="nt" style="margin-top:12px">+ Nova turma</button>
     <h2><span class="sq" style="border-radius:50%"></span>Professores</h2>
     ${S.equipe.map(p => `<div class="item"><button class="al" style="padding:0;min-height:44px" data-p="${esc(p.nome)}"><span class="nm">${esc(p.nome)}<small>${p.direcao ? 'direção (vê tudo)' : 'professor'}${p.ativo ? '' : ' · inativo'}</small></span></button></div>`).join('')}
@@ -1824,7 +1922,8 @@ function formTurma(t, profs) {
   const novo = !t; t = t || { nome: '', prof: '', dias: 'seg,qua,sex', horario: '06:00', ativa: true, tipo: 'Funcional' };
   folha(`<h3>${novo ? 'Nova turma' : 'Editar turma'}</h3>
     <label class="field"><span>Nome da turma</span><input id="tn" type="text" placeholder="Ex.: Manhã 6h" value="${esc(t.nome)}"></label>
-    <label class="field"><span>Tipo</span><select id="tt">${['Funcional', 'Corrida'].map(o => `<option${o === (t.tipo || 'Funcional') ? ' selected' : ''}>${o}</option>`).join('')}</select></label>
+    <label class="field"><span>Tipo</span><select id="tt">${['Funcional', 'Corrida', 'Sábado'].map(o => `<option${o === (t.tipo || 'Funcional') ? ' selected' : ''}>${o}</option>`).join('')}</select></label>
+    <p class="sub" style="margin:-8px 0 14px;font-size:13px">Sábado: aula aberta a todos, com lista de check-in pelo app do aluno (fecha sexta às 20h).</p>
     <label class="field"><span>Professor responsável</span><select id="tp"><option value="">Sem professor</option>${profs.map(p => `<option${p === t.prof ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></label>
     <label class="field"><span>Dias (ex.: seg,qua,sex)</span><input id="td" type="text" value="${esc(t.dias)}"></label>
     <label class="field"><span>Horário</span><input id="th" type="text" placeholder="06:00" value="${esc(t.horario)}"></label>
@@ -2061,6 +2160,13 @@ const Demo = (() => {
     });
     db = { codigo: 'ORLA2027', corridas, testes, coments, posts, avaliacoes, bios, turmas, alunos, chamadas, equipe: [{ nome: 'Pedro', pin: '0000', direcao: true, ativo: true }, { nome: 'Nicolas', pin: '0000', direcao: true, ativo: true }, { nome: 'Douglas', pin: '0000', direcao: false, ativo: true }, { nome: 'Estagiário', pin: '0000', direcao: false, ativo: true }] };
   }
+  if (!db.turmas.some(t => t.tipo === 'Sábado')) {
+    db.turmas.push({ id: 'T5', nome: 'Sábado 7h', prof: 'Douglas', dias: 'sáb', horario: '07:00', ativa: true, tipo: 'Sábado' });
+    const hj = hojeISO(), dw = diaSemana(hj), prox = somaDias(hj, dw === 6 ? 0 : 6 - dw), ant = somaDias(prox, -7);
+    db.sabado = {};
+    [prox, ant].forEach((s, k) => { db.sabado[s] = {}; db.alunos.filter((a, i) => i % 2 === k).slice(0, 9).forEach((a, i) => db.sabado[s][a.id] = { resposta: i === 8 ? 'Não vou' : 'Vou', por: i === 7 ? 'Douglas' : 'aluno' }); });
+    db.chamadas.push({ data: ant, turma: 'T5', prof: 'Douglas', km: 0, ids: Object.keys(db.sabado[ant]).filter(id => db.sabado[ant][id].resposta === 'Vou').slice(1).concat('A0') });
+  }
   const REGRAS_DEMO = { TREINO: 10, META_MES: 8, BONUS_MES: 30, AVALIACAO: 20, BIO: 10, RECORDE_POR_PCT: 2, RECORDE_MAX: 20, POST: 5, TESTE_3K: 0 };
   const corDemo = () => ({ corridas: (db.corridas || []).filter(x => !x.apagada), chamadas: db.chamadas, turmas: db.turmas.map(t => Object.assign({ tipo: 'Funcional' }, t)), testes: db.testes || [] });
   const aDemo = tk => { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); return a; };
@@ -2072,12 +2178,12 @@ const Demo = (() => {
   const vis = p => p.direcao ? db.turmas : db.turmas.filter(t => t.prof === p.nome);
   const F = {
     entrar(n, pin) { const p = db.equipe.find(x => x.nome.toLowerCase() === String(n).trim().toLowerCase() && x.ativo); if (!p || p.pin !== String(pin).trim()) throw new Error('Nome ou PIN não conferem.'); return { token: p.nome, nome: p.nome, direcao: p.direcao }; },
-    carregar(tk) { const p = eu(tk), t = vis(p), ids = t.map(x => x.id); return { eu: { nome: p.nome, direcao: p.direcao }, turmas: t.map(x => Object.assign({ tipo: 'Funcional' }, x)), alunos: db.alunos.filter(a => ids.includes(a.turma) || (t.some(x => x.tipo === 'Corrida') && a.modalidade !== 'Funcional')).map(a => Object.assign({}, a, { temAcesso: !!a.pin })), msg: { falta: 'Oi, {nome}! Aqui é {prof}, do Orla. Sentimos sua falta no treino {dia}. Está tudo bem por aí? Quando quiser, te esperamos na praia.', alerta: 'Oi, {nome}! Aqui é {prof}, do Orla. Faz alguns treinos que a gente não se vê e queria saber como você está. Se a rotina apertou, me conta que a gente ajusta horário ou treino com você.' }, alertaFaltas: 3, equipe: p.direcao ? db.equipe.map(x => ({ nome: x.nome, direcao: x.direcao, ativo: x.ativo })) : [], codigo: p.direcao ? db.codigo || '' : '' }; },
+    carregar(tk) { const p = eu(tk), t = vis(p), ids = t.map(x => x.id); return { eu: { nome: p.nome, direcao: p.direcao }, turmas: t.map(x => Object.assign({ tipo: 'Funcional' }, x)), alunos: db.alunos.filter(a => ids.includes(a.turma) || t.some(x => x.tipo === 'Sábado') || (t.some(x => x.tipo === 'Corrida') && a.modalidade !== 'Funcional')).map(a => Object.assign({}, a, { temAcesso: !!a.pin })), msg: { falta: 'Oi, {nome}! Aqui é {prof}, do Orla. Sentimos sua falta no treino {dia}. Está tudo bem por aí? Quando quiser, te esperamos na praia.', alerta: 'Oi, {nome}! Aqui é {prof}, do Orla. Faz alguns treinos que a gente não se vê e queria saber como você está. Se a rotina apertou, me conta que a gente ajusta horário ou treino com você.' }, alertaFaltas: 3, equipe: p.direcao ? db.equipe.map(x => ({ nome: x.nome, direcao: x.direcao, ativo: x.ativo })) : [], codigo: p.direcao ? db.codigo || '' : '' }; },
     abrirChamada(tk, d, t) { eu(tk); const c = db.chamadas.find(x => x.data === d && x.turma === t); const o = new Set(); db.chamadas.filter(x => x.data === d && x.turma !== t).forEach(x => x.ids.forEach(i => o.add(i))); return { presentes: c ? c.ids : [], feita: !!c, por: c ? c.prof : '', emOutraTurma: [...o], km: c ? c.km || 0 : 0 }; },
     salvarChamada(tk, d, t, ids, km) { const p = eu(tk); let c = db.chamadas.find(x => x.data === d && x.turma === t); if (!c) db.chamadas.push(c = { data: d, turma: t }); Object.assign(c, { ids, prof: p.nome, km: Number(String(km || 0).replace(',', '.')) || 0 }); grava(); const hr = new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date()); return { ok: true, total: ids.length, hora: hr }; },
     salvarAluno(tk, a) { eu(tk); if (!a.nome.trim()) throw new Error('Informe o nome.'); const tel = String(a.tel).replace(/\D/g, ''); if (a.id) { Object.assign(db.alunos.find(x => x.id === a.id), { nome: a.nome.trim(), tel, turma: a.turma, ativo: a.ativo, sexo: a.sexo, nivel: a.nivel, modalidade: a.modalidade }); grava(); return a.id; } const id = 'A' + Date.now(); db.alunos.push({ id, nome: a.nome.trim(), tel, turma: a.turma, ativo: true, desde: h, sexo: a.sexo, nivel: a.nivel, modalidade: a.modalidade }); grava(); return id; },
     salvarTurma(tk, t) { if (!eu(tk).direcao) throw new Error('Só a direção.'); if (t.id) Object.assign(db.turmas.find(x => x.id === t.id), t); else { t.id = 'T' + Date.now(); db.turmas.push(t); } grava(); return t.id; },
-    turmasCadastro() { return { aberto: !!db.codigo, turmas: db.turmas.filter(t => t.ativa).map(t => ({ id: t.id, nome: t.nome, horario: t.horario, dias: t.dias, tipo: t.tipo || 'Funcional' })) }; },
+    turmasCadastro() { return { aberto: !!db.codigo, turmas: db.turmas.filter(t => t.ativa && t.tipo !== 'Sábado').map(t => ({ id: t.id, nome: t.nome, horario: t.horario, dias: t.dias, tipo: t.tipo || 'Funcional' })) }; },
     salvarCodigo(tk, c) { if (!eu(tk).direcao) throw new Error('Só a direção.'); db.codigo = String(c || '').trim().toUpperCase().replace(/\s+/g, ''); grava(); return db.codigo; },
     cadastrarAluno(d) {
       if (String(d.codigo || '').trim().toUpperCase() !== db.codigo) throw new Error('Código do clube não confere. Ele está na mensagem que a equipe te enviou.');
@@ -2118,6 +2224,10 @@ const Demo = (() => {
     apagarComentario(tk, cid) { const q = quem(tk), c = db.coments.find(x => x.id === cid); if (c.autor !== q.chave && !q.equipe) throw new Error('Sem permissão.'); c.oculto = true; grava(); return F.comentarios(tk, c.post); },
     moderarPost(tk, id) { const q = quem(tk), x = db.posts.find(p => p.id === id); if (x.autor !== q.chave && !q.equipe) throw new Error('Sem permissão.'); x.oculto = true; grava(); return true; },
     verArquivo() { return null; },
+    sabadoAluno(tk) { aDemo(tk); const hj = hojeISO(), dw = diaSemana(hj), data = somaDias(hj, dw === 6 ? 7 : 6 - dw), r = (db.sabado || {})[data] || {}, a = aDemo(tk); return { ativo: true, data, horario: '07:00', aberto: !(dw === 5 && new Date().getHours() >= 20), resposta: (r[a.id] || {}).resposta || '', total: Object.values(r).filter(x => x.resposta === 'Vou').length }; },
+    responderSabado(tk, vai) { const a = aDemo(tk), x = F.sabadoAluno(tk); if (!x.aberto) throw new Error('A lista deste sábado já fechou.'); ((db.sabado = db.sabado || {})[x.data] = db.sabado[x.data] || {})[a.id] = { resposta: vai ? 'Vou' : 'Não vou', por: 'aluno' }; grava(); return F.sabadoAluno(tk); },
+    listaSabado(tk, data) { eu(tk); const hj = hojeISO(), dw = diaSemana(hj); data = data || somaDias(hj, dw === 6 ? 0 : 6 - dw); const r = (db.sabado || {})[data] || {}, it = id => { const a = db.alunos.find(x => x.id === id) || { nome: id }; return { id, nome: a.nome, tel: a.tel, por: r[id].por }; }, o = (x, y) => x.nome.localeCompare(y.nome, 'pt'), ids = Object.keys(r).filter(id => (db.alunos.find(x => x.id === id) || {}).ativo); const prox = somaDias(hj, dw === 6 ? 7 : 6 - dw); return { data, horario: '07:00', turma: 'T5', aberto: data === prox && !(dw === 5 && new Date().getHours() >= 20), vao: ids.filter(i => r[i].resposta === 'Vou').map(it).sort(o), naoVao: ids.filter(i => r[i].resposta === 'Não vou').map(it).sort(o) }; },
+    marcarSabado(tk, data, id, resp) { const p = eu(tk); ((db.sabado = db.sabado || {})[data] = db.sabado[data] || {})[id] = { resposta: resp === 'Vou' ? 'Vou' : 'Não vou', por: p.nome }; grava(); return F.listaSabado(tk, data); },
     relatorio(tk, ini, fim) {
       const p = eu(tk), ids = vis(p).map(t => t.id), pd = {}, dt = {};
       db.chamadas.forEach(c => { c.ids.forEach(i => pd[i + '|' + c.data] = 1); (dt[c.turma] = dt[c.turma] || []).push(c.data); });
@@ -2133,7 +2243,7 @@ const Demo = (() => {
       const hr = {}; vis(p).forEach(t => hr[t.id] = t.horario || '');
       const aulasDia = db.chamadas.filter(c => ids.includes(c.turma) && c.data >= ini && c.data <= fim).map(c => ({ data: c.data, turma: c.turma, prof: c.prof,
         foram: c.ids.map(i => nm[i]).filter(Boolean).sort((x, y) => x.localeCompare(y, 'pt')),
-        faltaram: ativos.filter(a => a.turma === c.turma && c.data >= (a.desde || '') && !c.ids.includes(a.id)).map(a => ({ id: a.id, nome: a.nome, tel: a.tel })).sort((x, y) => x.nome.localeCompare(y.nome, 'pt')) }))
+        faltaram: (((db.turmas.find(t => t.id === c.turma) || {}).tipo === 'Sábado') ? db.alunos.filter(a => a.ativo && ((db.sabado || {})[c.data] || {})[a.id] && db.sabado[c.data][a.id].resposta === 'Vou') : ativos.filter(a => a.turma === c.turma && c.data >= (a.desde || ''))).filter(a => !c.ids.includes(a.id)).map(a => ({ id: a.id, nome: a.nome, tel: a.tel })).sort((x, y) => x.nome.localeCompare(y.nome, 'pt')) }))
         .sort((x, y) => x.data.localeCompare(y.data) || hr[x.turma].localeCompare(hr[y.turma]));
       return { ini, fim, linhas, chamadas: aulasDia.length, aulasDia };
     }
