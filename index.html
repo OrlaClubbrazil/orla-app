@@ -324,6 +324,7 @@ function linkWA(aluno, modelo, dia) {
   const txt = modelo.replace('{nome}', primeiroNome(aluno.nome)).replace('{prof}', S.eu.nome).replace('{dia}', dia || 'de hoje');
   return 'https://wa.me/' + tel + '?text=' + encodeURIComponent(txt);
 }
+const MSG_NIVER = 'Oi, {nome}! Aqui é {prof}, do Orla. Feliz aniversário! Que seu novo ano tenha saúde, movimento e muitos encontros na praia. Um abraço de toda a equipe.';
 const MSG_SORTEIO = 'Oi, {nome}! Aqui é {prof}, do Orla. Você foi o nome sorteado do mês, entre quem fez 8 treinos ou mais. Parabéns pela constância! Vamos combinar a entrega do seu prêmio?';
 function waBtn(aluno, modelo, dia, rotulo = 'WhatsApp', hot = false) {
   const href = linkWA(aluno, modelo, dia);
@@ -392,6 +393,7 @@ async function telaCadastro() {
     <label class="field"><span>Nome e sobrenome</span><input id="cn" type="text" autocomplete="name"></label>
     <label class="field"><span>WhatsApp com DDD</span><input id="ct" type="tel" inputmode="tel" autocomplete="tel" placeholder="(27) 99999-9999"></label>
     <label class="field"><span>O que você faz no Orla?</span><select id="cm"><option value="Funcional">Treino integrado (funcional)</option><option value="Corrida">Running Club (corrida)</option><option value="Ambos">Os dois</option></select></label>
+    <label class="field"><span>Data de nascimento</span><input id="cnasc" type="date" max="${hojeISO()}"></label>
     <label class="field"><span>Sexo (para o ranking)</span><select id="cx"><option value="">Escolha</option><option>Feminino</option><option>Masculino</option></select></label>
     <div class="g2"><label class="field"><span>Crie um PIN (4 números)</span><input id="cp" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
     <label class="field"><span>Repita o PIN</span><input id="cp2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label></div>
@@ -403,10 +405,11 @@ async function telaCadastro() {
   $('#cok').onclick = async () => {
     const msg = $('#cmg'); msg.textContent = '';
     if ($('#cp').value !== $('#cp2').value) { msg.textContent = 'Os dois PINs não são iguais.'; return; }
+    if (!$('#cnasc').value) { msg.textContent = 'Informe sua data de nascimento.'; return; }
     if (!$('#cx').value) { msg.textContent = 'Escolha o sexo para entrar no ranking.'; return; }
     const b = $('#cok'); b.disabled = true; b.textContent = 'Criando…';
     try {
-      const r = await api('cadastrarAluno', { codigo: $('#cc').value, nome: $('#cn').value, tel: $('#ct').value, modalidade: $('#cm').value, sexo: $('#cx').value, pin: $('#cp').value });
+      const r = await api('cadastrarAluno', { codigo: $('#cc').value, nome: $('#cn').value, tel: $('#ct').value, modalidade: $('#cm').value, sexo: $('#cx').value, nasc: $('#cnasc').value, pin: $('#cp').value });
       S.tokenAluno = r.token; S.nomeAluno = r.nome; S.modAluno = r.modalidade || ''; S.abaAluno = correMod(S.modAluno) ? 'corrida' : 'painel';
       localStorage.setItem('orla_mod_aluno', S.modAluno); localStorage.setItem('orla_aluno', r.token); localStorage.setItem('orla_nome_aluno', r.nome); localStorage.setItem('orla_tel', $('#ct').value);
       iniciar(); toast('Cadastro feito. Bem-vindo ao app do Orla!');
@@ -721,6 +724,7 @@ function formAluno(a) {
     <label class="field"><span>Professor (bloco)</span><select id="fs">${profOpts.map(o => `<option value="${esc(o)}"${o.toLowerCase() === (a.professor || '').toLowerCase() ? ' selected' : ''}>${o ? esc(o) : 'Sem professor'}</option>`).join('')}</select></label>
     <div class="g2"><label class="field"><span>Sexo</span><select id="fx">${['', 'Feminino', 'Masculino'].map(o => `<option${o === (a.sexo || '') ? ' selected' : ''}>${o}</option>`).join('')}</select></label>
     <label class="field"><span>Nível</span><select id="fv">${['', 'Iniciante', 'Intermediário', 'Avançado'].map(o => `<option${o === (a.nivel || '') ? ' selected' : ''}>${o}</option>`).join('')}</select></label></div>
+    <label class="field"><span>Data de nascimento (para o parabéns no aniversário)</span><input id="fnasc" type="date" max="${hojeISO()}" value="${esc(a.nasc || '')}"></label>
     ${novo ? '' : `<button class="btn out full" id="fe" style="margin:0 0 14px">Evolução, avaliações e acesso do aluno</button>`}
     ${novo ? '' : `<label class="toggle"><input type="checkbox" id="fa" ${a.ativo ? 'checked' : ''}> Aluno ativo</label>`}
     <div class="msg" id="fm"></div>
@@ -730,12 +734,12 @@ function formAluno(a) {
     if (!novo) d.querySelector('#fe').onclick = () => painelAlunoProf(a);
     d.querySelector('#fo').onclick = async () => {
       const b = d.querySelector('#fo'); b.disabled = true;
-      const dados = { id: a.id, nome: d.querySelector('#fn').value, tel: d.querySelector('#fp').value, turma: a.turma || '', professor: d.querySelector('#fs').value, sexo: d.querySelector('#fx').value, nivel: d.querySelector('#fv').value, modalidade: d.querySelector('#fmo').value, ativo: novo ? true : d.querySelector('#fa').checked };
+      const dados = { id: a.id, nome: d.querySelector('#fn').value, tel: d.querySelector('#fp').value, turma: a.turma || '', professor: d.querySelector('#fs').value, sexo: d.querySelector('#fx').value, nivel: d.querySelector('#fv').value, modalidade: d.querySelector('#fmo').value, nasc: d.querySelector('#fnasc').value, ativo: novo ? true : d.querySelector('#fa').checked };
       try {
         const id = await api('salvarAluno', S.token, dados);
         const tel = String(dados.tel).replace(/\D/g, '');
         if (novo) S.alunos.push({ id, nome: dados.nome.trim(), tel, turma: dados.turma, professor: S.eu.direcao ? dados.professor : S.eu.nome, sexo: dados.sexo, nivel: dados.nivel, modalidade: dados.modalidade, ativo: true, desde: hojeISO() });
-        else Object.assign(a, { nome: dados.nome.trim(), tel, turma: dados.turma, professor: dados.professor, sexo: dados.sexo, nivel: dados.nivel, modalidade: dados.modalidade, ativo: dados.ativo });
+        else Object.assign(a, { nome: dados.nome.trim(), tel, turma: dados.turma, professor: dados.professor, sexo: dados.sexo, nivel: dados.nivel, modalidade: dados.modalidade, ativo: dados.ativo, nasc: dados.nasc || a.nasc });
         fechar(); toast(novo ? 'Aluno cadastrado' : 'Alterações salvas'); ir(S.aba);
       } catch (e) { d.querySelector('#fm').textContent = erroTxt(e); b.disabled = false; }
     };
@@ -1777,14 +1781,22 @@ async function carregarRecados(r) {
   const box = $('#rec'); if (!box) return;
   if (!r) { try { r = await api('recados', tokenAtual()); } catch (e) { return; } }
   if (!$('#rec')) return;
-  const card = x => x.tipo === 'sorteio'
+  const card = x => x.tipo === 'niver'
+    ? `<div class="sorte"><span class="ci"></span><small>Hoje é seu dia</small><b>Feliz aniversário, ${esc(primeiroNome(S.nomeAluno || ''))}!</b><span>Toda a equipe do Orla deseja um novo ano com saúde, movimento e bons encontros. Obrigado por treinar com a gente.</span></div>`
+    : x.tipo === 'aniversarios'
+    ? `<div class="recado"><small>Aniversariantes de hoje</small>${S.modo === 'aluno'
+        ? `<p>${x.lista.map(y => esc(y.nome)).join(', ')}. Deixe seu parabéns quando encontrar na praia.</p>`
+        : x.lista.map(y => `<div class="item" style="padding:10px 0"><span class="nm">${esc(y.nome)}<small>${y.professor ? 'bloco ' + esc(y.professor) : 'sem professor'}</small></span>${waBtn(y, MSG_NIVER, '', 'Parabéns')}</div>`).join('')}</div>`
+    : x.tipo === 'sorteio'
     ? (x.eu
       ? `<div class="sorte"><span class="ci"></span><small>Sorteio de ${nomeMes(x.mes)}</small><b>Parabéns! Seu nome saiu no sorteio.</b><span>Sua constância em ${nomeMes(x.mes)} valeu prêmio. A equipe do Orla vai falar com você para a entrega. Continue firme nos treinos.</span></div>`
       : `<div class="sorte"><span class="ci"></span><small>Sorteio de ${nomeMes(x.mes)}</small><b>${esc(x.nome)}</b><span>foi o nome sorteado entre ${x.participantes} ${x.participantes === 1 ? 'pessoa' : 'pessoas'} que treinaram 8 vezes ou mais no mês. Parabéns! O próximo pode ser você.</span></div>`)
     : `<div class="recado"><small>Recado · ${esc(x.por)}</small><p>${esc(x.texto).replace(/\n/g, '<br>')}</p>${r.podePublicar ? `<div class="row" style="justify-content:space-between;margin-top:8px"><span class="sub" style="margin:0;font-size:13px">Fixado até ${br(x.ate)}</span><button class="link" data-rx="${esc(x.id)}">Apagar</button></div>` : ''}</div>`;
-  box.innerHTML = (r.recados.length ? `<h2><span class="sq"></span>Recados</h2>` + r.recados.map(card).join('') : '')
+  box.innerHTML = (r.pedirNasc ? `<div class="recado"><small>Complete seu cadastro</small><p>Quando é seu aniversário? A equipe quer te dar os parabéns no dia.</p><div class="row" style="margin-top:10px"><input id="pnasc" type="date" max="${hojeISO()}" aria-label="Data de nascimento"><button class="btn" id="pnok">Salvar</button></div></div>` : '')
+    + (r.recados.length ? `<h2><span class="sq"></span>Recados</h2>` + r.recados.map(card).join('') : '')
     + (r.podePublicar ? `<button class="btn out full" id="nrec" style="margin:12px 0 4px">+ Novo recado fixado</button>` : '');
   const n = $('#nrec'); if (n) n.onclick = formRecado;
+  const pn = $('#pnok'); if (pn) pn.onclick = async () => { const v = $('#pnasc').value; if (!v) return toast('Escolha a data.'); pn.disabled = true; try { await api('salvarNascimento', S.tokenAluno, v); toast('Obrigado! Data salva.'); carregarRecados(); } catch (e) { pn.disabled = false; tratarErro(e); } };
   box.querySelectorAll('[data-rx]').forEach(b => b.onclick = () => folha(`<h3>Apagar este recado?</h3><p class="sub">Ele sai do Mural de todos agora.</p><div class="row" style="gap:10px"><button class="btn out" id="ax0" style="flex:1">Cancelar</button><button class="btn" id="ax1" style="flex:1">Apagar</button></div>`, (d, fechar) => {
     d.querySelector('#ax0').onclick = fechar;
     d.querySelector('#ax1').onclick = async () => { try { const r = await api('apagarRecado', S.token, b.dataset.rx); fechar(); carregarRecados(r); toast('Recado apagado.'); } catch (e) { tratarErro(e); } };
@@ -2362,6 +2374,8 @@ const Demo = (() => {
   const eu = tk => { const p = db.equipe.find(x => x.nome === tk); if (!p) throw new Error('SESSAO'); return p; };
   const vis = p => db.turmas;
   const mb = (p, a) => !!a.professor && a.professor.toLowerCase() === p.nome.toLowerCase();
+  if (!db.nivers) { db.alunos.forEach((a, i) => { if (i % 4 === 0) return; const mm = String(1 + i % 12).padStart(2, '0'), dd = String(1 + (i * 7) % 28).padStart(2, '0'); a.nasc = (1965 + i % 25) + '-' + mm + '-' + dd; }); db.nivers = 1; }
+  db.alunos.forEach((a, i) => { if (i === 2 || i === 9) a.nasc = (1970 + i) + h.slice(4); });   // demonstração: sempre há aniversariantes hoje
   if (!db.blocos) { db.alunos.forEach(a => { if (a.professor === undefined) a.professor = (db.turmas.find(t => t.id === a.turma) || {}).prof || ''; }); db.alunos.filter(a => a.id === 'A5' || a.id === 'A11').forEach(a => { a.professor = ''; a.por = 'autocadastro'; a.desde = somaDias(hojeISO(), -2); }); db.blocos = 1; }
   const F = {
     entrar(n, pin) { const p = db.equipe.find(x => x.nome.toLowerCase() === String(n).trim().toLowerCase() && x.ativo); if (!p || p.pin !== String(pin).trim()) throw new Error('Nome ou PIN não conferem.'); return { token: p.nome, nome: p.nome, direcao: p.direcao }; },
@@ -2370,15 +2384,15 @@ const Demo = (() => {
     assumirAluno(tk, id) { const p = eu(tk), a = db.alunos.find(x => x.id === id); if (a.professor && !mb(p, a) && !p.direcao) throw new Error('Este aluno já está no bloco de ' + a.professor + '.'); a.professor = p.nome; grava(); return { ok: true, professor: p.nome }; },
     abrirChamada(tk, d, t) { eu(tk); const c = db.chamadas.find(x => x.data === d && x.turma === t); const o = new Set(); db.chamadas.filter(x => x.data === d && x.turma !== t).forEach(x => x.ids.forEach(i => o.add(i))); return { presentes: c ? c.ids : [], feita: !!c, por: c ? c.prof : '', emOutraTurma: [...o], km: c ? c.km || 0 : 0 }; },
     salvarChamada(tk, d, t, ids, km, lista) { const p = eu(tk); let c = db.chamadas.find(x => x.data === d && x.turma === t); if (!c) db.chamadas.push(c = { data: d, turma: t, ids: [], prof: '' }); if (Array.isArray(lista)) { const vi = new Set(lista); ids = [...new Set(c.ids.filter(i => !vi.has(i)).concat(ids))]; } const hrA = +new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' }).format(new Date()); c.per = c.per || {}; ids.forEach(i => { if (!c.per[i] && d === hojeISO()) c.per[i] = hrA < 12 ? 'M' : hrA < 18 ? 'T' : 'N'; }); Object.assign(c, { ids, prof: [...new Set(String(c.prof || '').split(',').map(x => x.trim()).filter(Boolean).concat(p.nome))].join(', '), km: Number(String(km || 0).replace(',', '.')) || 0 }); grava(); const hr = new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date()); return { ok: true, total: ids.length, hora: hr }; },
-    salvarAluno(tk, a) { const p = eu(tk); if (!a.nome.trim()) throw new Error('Informe o nome.'); const tel = String(a.tel).replace(/\D/g, ''); if (a.id) { const x = db.alunos.find(x => x.id === a.id); const prof = p.direcao ? (a.professor || '') : (String(a.professor || '').toLowerCase() === p.nome.toLowerCase() ? p.nome : x.professor); Object.assign(x, { nome: a.nome.trim(), tel, turma: a.turma, ativo: a.ativo, sexo: a.sexo, nivel: a.nivel, modalidade: a.modalidade, professor: prof }); grava(); return a.id; } const id = 'A' + Date.now(); db.alunos.push({ id, nome: a.nome.trim(), tel, turma: a.turma, ativo: true, desde: h, sexo: a.sexo, nivel: a.nivel, modalidade: a.modalidade, professor: p.direcao ? (a.professor || '') : p.nome }); grava(); return id; },
+    salvarAluno(tk, a) { const p = eu(tk); if (!a.nome.trim()) throw new Error('Informe o nome.'); const tel = String(a.tel).replace(/\D/g, ''); if (a.id) { const x = db.alunos.find(x => x.id === a.id); const prof = p.direcao ? (a.professor || '') : (String(a.professor || '').toLowerCase() === p.nome.toLowerCase() ? p.nome : x.professor); Object.assign(x, { nome: a.nome.trim(), tel, turma: a.turma, ativo: a.ativo, sexo: a.sexo, nivel: a.nivel, modalidade: a.modalidade, professor: prof, nasc: a.nasc || x.nasc || '' }); grava(); return a.id; } const id = 'A' + Date.now(); db.alunos.push({ id, nome: a.nome.trim(), tel, turma: a.turma, ativo: true, desde: h, sexo: a.sexo, nivel: a.nivel, modalidade: a.modalidade, professor: p.direcao ? (a.professor || '') : p.nome, nasc: a.nasc || '' }); grava(); return id; },
     salvarTurma(tk, t) { if (!eu(tk).direcao) throw new Error('Só a direção.'); if (t.id) Object.assign(db.turmas.find(x => x.id === t.id), t); else { t.id = 'T' + Date.now(); db.turmas.push(t); } grava(); return t.id; },
     turmasCadastro() { return { aberto: !!db.codigo, turmas: db.turmas.filter(t => t.ativa && t.tipo !== 'Sábado').map(t => ({ id: t.id, nome: t.nome, horario: t.horario, dias: t.dias, tipo: t.tipo || 'Funcional' })) }; },
     salvarCodigo(tk, c) { if (!eu(tk).direcao) throw new Error('Só a direção.'); db.codigo = String(c || '').trim().toUpperCase().replace(/\s+/g, ''); grava(); return db.codigo; },
     cadastrarAluno(d) {
       if (String(d.codigo || '').trim().toUpperCase() !== db.codigo) throw new Error('Código do clube não confere. Ele está na mensagem que a equipe te enviou.');
-      const t = String(d.tel).replace(/\D/g, ''); if (String(d.nome).trim().split(/\s+/).length < 2) throw new Error('Escreva nome e sobrenome.'); if (t.length < 10) throw new Error('WhatsApp com DDD.'); if (!/^\d{4}$/.test(d.pin)) throw new Error('Crie um PIN de 4 números.');
+      const t = String(d.tel).replace(/\D/g, ''); if (String(d.nome).trim().split(/\s+/).length < 2) throw new Error('Escreva nome e sobrenome.'); if (t.length < 10) throw new Error('WhatsApp com DDD.'); if (!/^\d{4}$/.test(d.pin)) throw new Error('Crie um PIN de 4 números.'); if (!/^\d{4}-\d{2}-\d{2}$/.test(d.nasc || '')) throw new Error('Informe sua data de nascimento.');
       const ex = db.alunos.find(a => a.tel === t); if (ex && ex.pin) throw new Error('Este WhatsApp já tem acesso. Use "Já tenho cadastro" ou peça um novo PIN ao professor.');
-      const a = ex || { id: 'A' + Date.now(), nome: String(d.nome).trim(), tel: t, turma: '', professor: '', ativo: true, desde: h, por: 'autocadastro' }; Object.assign(a, { pin: d.pin, sexo: a.sexo || d.sexo, modalidade: d.modalidade, ativo: true }); if (!ex) db.alunos.push(a); grava();
+      const a = ex || { id: 'A' + Date.now(), nome: String(d.nome).trim(), tel: t, turma: '', professor: '', ativo: true, desde: h, por: 'autocadastro' }; Object.assign(a, { pin: d.pin, sexo: a.sexo || d.sexo, modalidade: d.modalidade, ativo: true, nasc: d.nasc }); if (!ex) db.alunos.push(a); grava();
       return { token: 'AL:' + a.id, nome: a.nome, modalidade: a.modalidade };
     },
     salvarProfessor(tk, x) { if (!eu(tk).direcao) throw new Error('Só a direção.'); const p = db.equipe.find(e => e.nome === x.nome); if (p) { if (x.pin) p.pin = x.pin; p.direcao = x.direcao; p.ativo = x.ativo; } else { if (!x.pin) throw new Error('Defina um PIN.'); db.equipe.push({ nome: x.nome, pin: x.pin, direcao: x.direcao, ativo: true }); } grava(); return true; },
@@ -2401,8 +2415,12 @@ const Demo = (() => {
       const w = +h.slice(8, 10) <= 10 ? sorteioDemo(ant, !q.equipe) : null;
       if (w) out.push({ id: '_sorteio', tipo: 'sorteio', mes: ant, nome: w.nome, participantes: w.participantes, eu: w.id === aid });
       (db.recados || []).filter(r => !r.apagado && r.ate >= h).slice().reverse().forEach(r => out.push(Object.assign({ tipo: 'recado' }, r)));
-      return { recados: out, podePublicar: q.equipe && eu(tk).direcao };
+      const aid2 = aid, niver = db.alunos.filter(x => x.ativo && x.nasc && x.nasc.slice(5) === h.slice(5));
+      if (niver.some(x => x.id === aid2)) out.push({ id: '_niver', tipo: 'niver', eu: true });
+      const ot = niver.filter(x => x.id !== aid2); if (ot.length) out.push({ id: '_nivers', tipo: 'aniversarios', lista: ot.map(x => q.equipe ? { nome: x.nome, tel: x.tel, professor: x.professor } : { nome: x.nome.split(' ')[0] }) });
+      return { recados: out, podePublicar: q.equipe && eu(tk).direcao, pedirNasc: !q.equipe && !(db.alunos.find(x => x.id === aid2) || {}).nasc };
     },
+    salvarNascimento(tk, d) { const a = aDemo(tk); if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) throw new Error('Data inválida.'); a.nasc = d; grava(); return true; },
     publicarRecado(tk, texto, dias) { const p = eu(tk); if (!p.direcao) throw new Error('Só a direção publica recados.'); texto = String(texto || '').trim(); if (!texto) throw new Error('Escreva o recado.'); const d = new Date(h + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + Math.max(1, +dias || 7) - 1); (db.recados = db.recados || []).push({ id: 'R' + Date.now(), em: h, por: p.nome, texto, ate: d.toISOString().slice(0, 10) }); grava(); return this.recados(tk); },
     apagarRecado(tk, id) { const p = eu(tk); if (!p.direcao) throw new Error('Só a direção apaga recados.'); const r = (db.recados || []).find(x => x.id === id); if (r) r.apagado = true; grava(); return this.recados(tk); },
     mural(tk, antes) {

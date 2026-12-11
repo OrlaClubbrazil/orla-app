@@ -42,7 +42,7 @@ const CONFIG = {
 const ABAS = {
   Professores: ['Nome', 'PIN', 'Perfil', 'Ativo'],
   Turmas: ['ID', 'Turma', 'Professor', 'Dias', 'Horário', 'Ativa', 'Tipo'],
-  Alunos: ['ID', 'Nome', 'Telefone', 'Turma', 'Ativo', 'Desde', 'Cadastrado por', 'PIN aluno', 'Sexo', 'Nível', 'Modalidade', 'Professor'],
+  Alunos: ['ID', 'Nome', 'Telefone', 'Turma', 'Ativo', 'Desde', 'Cadastrado por', 'PIN aluno', 'Sexo', 'Nível', 'Modalidade', 'Professor', 'Nascimento'],
   // Períodos: id:M (manhã, antes das 12h), id:T (tarde, 12h-17h59) ou id:N (noite), pela hora em que o professor marcou
   Chamadas: ['Data', 'Turma', 'IDs presentes', 'Presentes', 'Professor', 'Atualizado em', 'Km do grupo', 'Períodos'],
   // Carga (kg) para 4 a 6 repetições nos 5 exercícios base
@@ -79,7 +79,7 @@ function doGet() {
 const API = ['entrar', 'carregar', 'abrirChamada', 'salvarChamada', 'salvarAluno', 'salvarTurma', 'salvarProfessor', 'relatorio',
   'historicoAluno', 'salvarAvaliacao', 'salvarBio', 'acessoAluno', 'entrarAluno', 'meuPainel', 'verArquivo', 'ranking', 'mural', 'fotoMural', 'postar', 'curtir', 'moderarPost', 'comentarios', 'comentar', 'apagarComentario',
   'minhaCorrida', 'registrarCorrida', 'apagarCorrida', 'salvarTeste3k', 'turmasCadastro', 'cadastrarAluno', 'salvarCodigo',
-  'sabadoAluno', 'responderSabado', 'listaSabado', 'marcarSabado', 'assumirAluno', 'lerBio', 'moverBloco', 'recados', 'publicarRecado', 'apagarRecado'];
+  'sabadoAluno', 'responderSabado', 'listaSabado', 'marcarSabado', 'assumirAluno', 'lerBio', 'moverBloco', 'recados', 'publicarRecado', 'apagarRecado', 'salvarNascimento'];
 function doPost(e) {
   let out;
   try {
@@ -188,7 +188,7 @@ function turmas_() {
   return linhas_('Turmas').filter(r => r[0]).map(r => ({ id: r[0], nome: r[1], prof: String(r[2]).trim(), dias: r[3], horario: r[4], ativa: sim_(r[5]), tipo: tipo_(r[6]) }));
 }
 function alunos_() {
-  return linhas_('Alunos').filter(r => r[0]).map(r => ({ id: r[0], nome: r[1], tel: r[2], turma: r[3], ativo: sim_(r[4]), desde: r[5], por: r[6], pin: String(r[7] || '').trim(), sexo: r[8], nivel: r[9], modalidade: modalidade_(r[10]), professor: String(r[11] || '').trim() }));
+  return linhas_('Alunos').filter(r => r[0]).map(r => ({ id: r[0], nome: r[1], tel: r[2], turma: r[3], ativo: sim_(r[4]), desde: r[5], por: r[6], pin: String(r[7] || '').trim(), sexo: r[8], nivel: r[9], modalidade: modalidade_(r[10]), professor: String(r[11] || '').trim(), nasc: nasc_(r[12]) }));
 }
 // Período pela hora (fuso de São Paulo): M manhã (<12h), T tarde (12h-17h59), N noite
 function periodoHora_(h) { h = Number(h); return h < 12 ? 'M' : h < 18 ? 'T' : 'N'; }
@@ -295,6 +295,16 @@ function salvarChamada(token, data, turmaId, ids, km, lista) {
   });
 }
 
+// Data de nascimento: guarda 'AAAA-MM-DD' (aceita também DD/MM/AAAA). Vazio ou inválido = ''.
+function nasc_(v) {
+  v = String(v == null ? '' : v).trim(); let m;
+  if ((m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) v = [m[1], m[2], m[3]];
+  else if ((m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) v = [m[3], m[2], m[1]];
+  else return '';
+  const [y, mo, d] = v.map(Number), ano = +Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy');
+  if (y < ano - 100 || y > ano - 5 || mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+  return y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+}
 function salvarAluno(token, al) {
   const p = sessao_(token);
   const nome = limpo_(al.nome);
@@ -315,12 +325,12 @@ function salvarAluno(token, al) {
       const ids = a.getRange(2, 1, a.getLastRow() - 1, 1).getDisplayValues().map(r => r[0]);
       const i = ids.indexOf(al.id);
       a.getRange(i + 2, 2, 1, 4).setValues([[nome, tel, al.turma || '', al.ativo === false ? 'Não' : 'Sim']]);
-      a.getRange(i + 2, 9, 1, 4).setValues([[limpo_(al.sexo), limpo_(al.nivel), modalidade_(al.modalidade), prof]]);
+      a.getRange(i + 2, 9, 1, 5).setValues([[limpo_(al.sexo), limpo_(al.nivel), modalidade_(al.modalidade), prof, nasc_(al.nasc) || ex.nasc || '']]);
       return al.id;
     }
     const prof = p.direcao ? (profs.indexOf(pedido) >= 0 ? pedido : '') : p.nome;
     const id = 'A' + Utilities.getUuid().slice(0, 6).toUpperCase();
-    a.appendRow([id, nome, tel, al.turma || '', 'Sim', Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd'), p.nome, '', limpo_(al.sexo), limpo_(al.nivel), modalidade_(al.modalidade), prof]);
+    a.appendRow([id, nome, tel, al.turma || '', 'Sim', Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd'), p.nome, '', limpo_(al.sexo), limpo_(al.nivel), modalidade_(al.modalidade), prof, nasc_(al.nasc)]);
     return id;
   });
 }
@@ -907,9 +917,25 @@ function recados(token) {
   const q = quem_(token), hoje = hojePts_(), out = [];
   const ant = mesAnteriorPts(hoje.slice(0, 7)), w = +hoje.slice(8, 10) <= CONFIG.SORTEIO_RECADO_DIAS && CONFIG.SORTEIO_ALUNOS_VEEM ? vencedor_(ant, q.aluno ? true : false) : null;
   if (w && w.nome) out.push({ id: '_sorteio', tipo: 'sorteio', mes: ant, nome: w.nome, participantes: w.participantes, eu: !!(q.aluno && q.aluno.id === w.id) });
+  // Aniversariantes do dia (Pedro, 11/12): parabéns automático para o aluno; os outros veem só o primeiro nome; a equipe tem o WhatsApp.
+  const md = hoje.slice(5), bis = md === '02-28' && !/^\d{2}(?:[02468][048]|[13579][26])/.test(hoje.slice(0, 4));
+  const niver = alunos_().filter(x => x.ativo && x.nasc && (x.nasc.slice(5) === md || (bis && x.nasc.slice(5) === '02-29')));
+  if (q.aluno && niver.some(x => x.id === q.aluno.id)) out.push({ id: '_niver', tipo: 'niver', eu: true });
+  const outros = niver.filter(x => !q.aluno || x.id !== q.aluno.id);
+  if (outros.length) out.push({ id: '_nivers', tipo: 'aniversarios', lista: outros.map(x => q.equipe ? { nome: x.nome, tel: x.tel, professor: x.professor } : { nome: String(x.nome).trim().split(/\s+/)[0] }) });
   if (aba_('Recados')) linhas_('Recados').filter(r => r[0] && !r[5] && String(r[4]) >= hoje).reverse()
     .forEach(r => out.push({ id: r[0], tipo: 'recado', em: String(r[1]).slice(0, 10), por: r[2], texto: r[3], ate: String(r[4]) }));
-  return { recados: out, podePublicar: !!q.direcao };
+  return { recados: out, podePublicar: !!q.direcao, pedirNasc: !!(q.aluno && !q.aluno.nasc) };
+}
+/** Aluno informa a data de nascimento (quem se cadastrou antes de existir o campo). */
+function salvarNascimento(token, data) {
+  const a = sessaoAluno_(token), n = nasc_(data);
+  if (!n) throw new Error('Data inválida.');
+  return comTrava_(() => {
+    const ab = aba_('Alunos'), ids = ab.getRange(2, 1, ab.getLastRow() - 1, 1).getDisplayValues().map(r => r[0]), i = ids.indexOf(a.id);
+    if (i >= 0) ab.getRange(i + 2, 13).setValue(n);
+    return true;
+  });
 }
 function publicarRecado(token, texto, dias) {
   const p = sessao_(token); if (!p.direcao) throw new Error('Só a direção publica recados.');
@@ -1177,6 +1203,8 @@ function cadastrarAluno(d) {
   if (!/^\d{4}$/.test(pin)) throw new Error('Crie um PIN de 4 números.');
   if (/^(\d)\1{3}$/.test(pin) || pin === '1234') throw new Error('Esse PIN é fácil de adivinhar. Escolha outro.');
   const mod = modalidade_(d.modalidade), sexo = /^f/i.test(d.sexo) ? 'Feminino' : /^m/i.test(d.sexo) ? 'Masculino' : '';
+  const nasc = nasc_(d.nasc);
+  if (!nasc) throw new Error('Informe sua data de nascimento.');
   // Horário é livre: o aluno não escolhe turma. Entra em "Novos, sem professor" até um professor colocá-lo no seu bloco.
   const tur = { id: '' };
   return comTrava_(() => {
@@ -1189,10 +1217,11 @@ function cadastrarAluno(d) {
       const r = ids.indexOf(ex.id) + 2;
       a.getRange(r, 5).setValue('Sim');
       a.getRange(r, 8, 1, 4).setValues([[pin, ex.sexo || sexo, ex.nivel || '', mod]]);
+      a.getRange(r, 13).setValue(nasc);
       id = ex.id;
     } else {
       id = 'A' + Utilities.getUuid().slice(0, 6).toUpperCase();
-      a.appendRow([id, nome, t, tur.id, 'Sim', Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd'), 'autocadastro', pin, sexo, '', mod, '']);
+      a.appendRow([id, nome, t, tur.id, 'Sim', Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd'), 'autocadastro', pin, sexo, '', mod, '', nasc]);
     }
     cache.remove(chave);
     const base = 'ALUNO:' + id + '|' + (Date.now() + 24 * 90 * 3600e3);
