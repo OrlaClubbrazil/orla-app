@@ -660,8 +660,10 @@ function telaAlunos() {
     <h1>Alunos</h1>
     <p class="sub">${S.eu.direcao ? 'Todos os alunos do Orla, por bloco de professor.' : 'Seu bloco e os alunos novos que ainda estão sem professor.'}</p>
     <div class="row" style="margin-bottom:10px"><input type="search" id="bq" placeholder="Buscar nome" aria-label="Buscar aluno"><button class="btn" id="na" style="flex:none">+ Novo</button></div>
+    ${S.eu.direcao ? '<button class="btn out full" id="tbA" style="margin:0 0 12px">Trocar bloco (rodízio de professores)</button>' : ''}
     <div class="chips" id="ft">${filtrosAlunos().map(([k, t]) => `<button class="chip" data-t="${esc(k)}" aria-pressed="${k === S.filtroAl}">${t}</button>`).join('')}</div>
     <div id="la"></div>`;
+  if ($('#tbA')) $('#tbA').onclick = formTrocaBloco;
   const desenhar = () => {
     const q = $('#bq').value.trim().toLowerCase(), filtro = S.filtroAl;
     let l = S.alunos.filter(a => filtro === '_inativos' ? !a.ativo : a.ativo && (filtro === '_todos' || (filtro === '_meu' ? meuBloco(a) : filtro === '_novos' ? !a.professor : a.professor === filtro)));
