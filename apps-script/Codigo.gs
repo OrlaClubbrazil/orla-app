@@ -362,8 +362,19 @@ function relatorio(token, ini, fim) {
     const extras = (extra[a.id] || []).filter(d => !meus.has(d)).length;
     return { id: a.id, nome: a.nome, tel: a.tel, turma: a.turma, treinos: meus.size, extras, aulas, faltas, seguidas, ultima };
   });
-  const chamadasNoPeriodo = ch.filter(c => tIds.has(c.turma) && c.data >= ini && c.data <= fim).length;
-  return { ini, fim, linhas, chamadas: chamadasNoPeriodo };
+  // Aula por aula: quem foi e quem faltou em cada chamada do período (para o resumo da semana)
+  const todos = {};
+  alunos_().forEach(a => todos[a.id] = a.nome);
+  const noPeriodo = ch.filter(c => tIds.has(c.turma) && c.data >= ini && c.data <= fim);
+  const hora = {};
+  turmas.forEach(t => hora[t.id] = String(t.horario || ''));
+  const aulasDia = noPeriodo.map(c => ({
+    data: c.data, turma: c.turma, prof: c.prof,
+    foram: c.ids.map(i => todos[i]).filter(Boolean).sort((x, y) => x.localeCompare(y, 'pt')),
+    faltaram: alunos.filter(a => a.turma === c.turma && (!a.desde || c.data >= a.desde) && !c.ids.includes(a.id))
+      .map(a => ({ id: a.id, nome: a.nome, tel: a.tel })).sort((x, y) => x.nome.localeCompare(y.nome, 'pt'))
+  })).sort((x, y) => x.data.localeCompare(y.data) || (hora[x.turma] || '').localeCompare(hora[y.turma] || ''));
+  return { ini, fim, linhas, chamadas: noPeriodo.length, aulasDia };
 }
 
 /* ---------- avaliações e bioimpedância (professor) ---------- */

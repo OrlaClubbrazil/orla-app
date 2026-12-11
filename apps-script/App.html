@@ -71,6 +71,17 @@ input:focus,select:focus{border-color:var(--ink);outline:none}
 .tile.y span{color:#333}
 .item{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
 .item .nm{font-size:16px}
+.lx{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border:1.5px solid var(--line);border-radius:50%;background:#fff;color:var(--g);flex:none;cursor:pointer}
+.lx:active{border-color:var(--ink);color:var(--ink)}
+details.aula{border-bottom:1px solid var(--line)}
+details.aula summary{display:flex;align-items:center;gap:10px;padding:11px 0;cursor:pointer;list-style:none}
+details.aula summary::-webkit-details-marker{display:none}
+details.aula summary::after{content:'';width:9px;height:9px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg);margin:0 4px 4px 2px;flex:none;transition:transform .18s}
+details.aula[open] summary::after{transform:rotate(-135deg);margin-bottom:-4px}
+details.aula summary .nm{flex:1}
+details.aula .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--g);margin:6px 0 2px}
+details.aula .nomes{margin:0 0 8px;font-size:15px}
+details.aula .item:last-child{border-bottom:0}
 .barw{flex:1;max-width:90px;height:8px;background:var(--soft);border-radius:4px;overflow:hidden}
 .barw i{display:block;height:100%;background:var(--ink)}
 .num{font-weight:700;font-variant-numeric:tabular-nums;min-width:22px;text-align:right}
@@ -267,6 +278,7 @@ function diaExtenso(iso) {
   if (iso === somaDias(hoje, -1)) return 'ontem';
   return ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][diaSemana(iso)] + ' (' + br(iso) + ')';
 }
+function diaCurto(iso) { const d = DIAS[diaSemana(iso)]; return d[0].toUpperCase() + d.slice(1) + ' ' + br(iso); }
 function primeiroNome(n) { return String(n).trim().split(/\s+/)[0]; }
 function telBR(t) {
   t = String(t || '').replace(/\D/g, '');
@@ -521,14 +533,36 @@ function telaAlunos() {
     l.sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
     $('#la').innerHTML = l.length ? `<p class="sub" style="margin:6px 0">${l.length} aluno${l.length > 1 ? 's' : ''}</p>` + l.map(a => `
       <div class="item"><button class="al" style="padding:0;min-height:44px" data-id="${a.id}"><span class="nm">${esc(a.nome)}${a.por === 'autocadastro' && a.desde >= somaDias(hojeISO(), -14) ? ' <span class="tag y">novo</span>' : ''}<small>${esc(turmaNome(a.turma))}${correMod(a.modalidade) ? ' · ' + (a.modalidade === 'Ambos' ? 'funcional e corrida' : 'corrida') : ''}${a.tel ? ' · ' + esc(telFmt(a.tel)) : ''}</small></span></button>
-      ${a.tel ? `<a class="wa" href="https://wa.me/${telBR(a.tel)}" target="_blank" rel="noopener" aria-label="WhatsApp de ${esc(a.nome)}">${WA_ICON}</a>` : '<span class="tag">sem telefone</span>'}</div>`).join('')
+      ${a.tel ? `<a class="wa" href="https://wa.me/${telBR(a.tel)}" target="_blank" rel="noopener" aria-label="WhatsApp de ${esc(a.nome)}">${WA_ICON}</a>` : '<span class="tag">sem telefone</span>'}
+      ${a.ativo ? `<button class="lx" data-x="${a.id}" aria-label="Excluir ${esc(a.nome)}" title="Excluir aluno">${LIXO_ICON}</button>` : `<button class="wa" data-r="${a.id}">Reativar</button>`}</div>`).join('')
       : '<p class="empty">Nenhum aluno aqui ainda.</p>';
     document.querySelectorAll('#la .al').forEach(b => b.onclick = () => formAluno(S.alunos.find(a => a.id === b.dataset.id)));
+    document.querySelectorAll('#la [data-x]').forEach(b => b.onclick = () => excluirAluno(S.alunos.find(a => a.id === b.dataset.x), desenhar));
+    document.querySelectorAll('#la [data-r]').forEach(b => b.onclick = async () => {
+      const a = S.alunos.find(x => x.id === b.dataset.r); b.disabled = true;
+      try { await api('salvarAluno', S.token, Object.assign({}, a, { ativo: true })); a.ativo = true; toast(primeiroNome(a.nome) + ' voltou para a lista'); desenhar(); }
+      catch (e) { b.disabled = false; tratarErro(e); }
+    });
   };
   $('#bq').oninput = desenhar;
   document.querySelectorAll('#ft .chip').forEach(b => b.onclick = () => { filtro = b.dataset.t; document.querySelectorAll('#ft .chip').forEach(x => x.setAttribute('aria-pressed', x === b)); desenhar(); });
   $('#na').onclick = () => formAluno(null);
   desenhar();
+}
+const LIXO_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+// "Excluir" = desativar: some das listas, da chamada e do ranking; o histórico fica guardado e dá para reativar em Inativos.
+function excluirAluno(a, depois) {
+  folha(`<h3>Excluir ${esc(a.nome)}?</h3>
+    <p class="sub">Sai da lista de alunos, da chamada, dos relatórios e do ranking, e perde o acesso ao app. O histórico fica guardado: se voltar, é só reativar em <b>Inativos</b>.</p>
+    <div class="msg" id="xm"></div>
+    <div class="row" style="margin-top:14px"><button class="btn out" id="xc">Cancelar</button><button class="btn" id="xo" style="flex:1">Excluir aluno</button></div>`, (d, fechar) => {
+    d.querySelector('#xc').onclick = fechar;
+    d.querySelector('#xo').onclick = async () => {
+      const b = d.querySelector('#xo'); b.disabled = true;
+      try { await api('salvarAluno', S.token, Object.assign({}, a, { ativo: false })); a.ativo = false; fechar(); toast(primeiroNome(a.nome) + ' excluído da lista'); depois(); }
+      catch (e) { d.querySelector('#xm').textContent = erroTxt(e); b.disabled = false; }
+    };
+  });
 }
 function folha(html, aoMontar) {
   const d = document.createElement('div'); d.className = 'sheet';
@@ -1434,6 +1468,7 @@ function desenharRel() {
   const falt = L.filter(x => x.faltas > 0).sort((a, b) => b.faltas - a.faltas || a.nome.localeCompare(b.nome, 'pt'));
   const trein = [...L].sort((a, b) => b.treinos - a.treinos || a.nome.localeCompare(b.nome, 'pt'));
   const max = Math.max(1, ...trein.map(x => x.treinos));
+  const AD = (r.aulasDia || []).filter(x => !S.relTurma || x.turma === S.relTurma);
   $('#rc').innerHTML = `
     <p class="sub" style="margin:8px 0 0">${rot}: ${br(r.ini)} a ${br(r.fim)}</p>
     <div class="tiles">
@@ -1445,6 +1480,12 @@ function desenharRel() {
     ${alerta.length ? `<h2><span class="ci"></span>Atenção: ${S.alertaFaltas} ou mais faltas seguidas</h2>
       <p class="sub" style="margin-top:-4px">Vale um contato pessoal antes que a pessoa se afaste.</p>
       ${alerta.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${x.seguidas} seguidas · último treino ${br(x.ultima)}</small></span>${waBtn(x, S.msg.alerta, '', 'Mensagem', true)}</div>`).join('')}` : ''}
+    ${AD.length ? `<h2><span class="ci"></span>Aula por aula</h2>
+      <p class="sub" style="margin-top:-4px">Toque numa aula para ver quem foi e quem faltou.</p>
+      ${AD.map(x => `<details class="aula"><summary><span class="nm">${diaCurto(x.data)} · ${esc(turmaNome(x.turma))}<small>${x.foram.length} ${x.foram.length === 1 ? 'foi' : 'foram'} · ${x.faltaram.length} ${x.faltaram.length === 1 ? 'faltou' : 'faltaram'}${x.prof ? ' · chamada: ' + esc(x.prof) : ''}</small></span><span class="num">${x.foram.length}</span></summary>
+        <p class="lbl">Foram</p><p class="nomes">${x.foram.length ? x.foram.map(esc).join(', ') : 'ninguém'}</p>
+        <p class="lbl">Faltaram</p>${x.faltaram.length ? x.faltaram.map(a => `<div class="item"><span class="nm">${esc(a.nome)}</span>${waBtn(a, S.msg.falta, 'de ' + diaExtenso(x.data), 'Mensagem')}</div>`).join('') : '<p class="nomes">ninguém, turma completa</p>'}
+      </details>`).join('')}` : ''}
     ${aulas ? `<h2><span class="sq"></span>Quem faltou</h2>
       ${falt.length ? falt.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${esc(turmaNome(x.turma))}</small></span><span class="num">${x.faltas}</span><span class="tag">falta${x.faltas > 1 ? 's' : ''}</span>${waBtn(x, S.msg.falta, S.periodo === 'semana' ? 'desta semana' : 'dos últimos dias', '')}</div>`).join('') : '<p class="empty">Ninguém faltou. Ótima semana.</p>'}
     <h2><span class="sq" style="border-radius:50%"></span>Treinos por aluno</h2>
@@ -1454,6 +1495,7 @@ function desenharRel() {
   const sh = $('#sh');
   if (sh) sh.onclick = () => {
     const txt = `Chamada Orla · ${rot} (${br(r.ini)} a ${br(r.fim)})${S.relTurma ? ' · ' + turmaNome(S.relTurma) : ''}\nPresença média: ${taxa}%\n\n` +
+      (AD.length ? `AULA POR AULA\n${AD.map(x => `${diaCurto(x.data)} · ${turmaNome(x.turma)}\nForam (${x.foram.length}): ${x.foram.join(', ') || 'ninguém'}\nFaltaram (${x.faltaram.length}): ${x.faltaram.map(a => a.nome).join(', ') || 'ninguém'}`).join('\n\n')}\n\n` : '') +
       (alerta.length ? `Atenção (${S.alertaFaltas}+ faltas seguidas):\n${alerta.map(x => `- ${x.nome}: ${x.seguidas}`).join('\n')}\n\n` : '') +
       `Faltas:\n${falt.map(x => `- ${x.nome}: ${x.faltas}`).join('\n') || '- ninguém'}\n\nAulas (+ atividades extras):\n${trein.map(x => `- ${x.nome}: ${x.treinos}${x.extras ? ' (+' + x.extras + ')' : ''}`).join('\n')}`;
     const abrir = () => window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
@@ -2081,7 +2123,13 @@ const Demo = (() => {
         const ex = atividadesPts((db.corridas || []).filter(x => !x.apagada && x.aluno === a.id), (db.posts || []).filter(x => !x.oculto && x.autor === 'A:' + a.id).map(x => ({ aluno: a.id, data: x.data }))).filter(x => x.data >= ini && x.data <= fim && !meus.has(x.data)).length;
         return { id: a.id, nome: a.nome, tel: a.tel, turma: a.turma, treinos: meus.size, extras: ex, aulas, faltas, seguidas: seg, ultima: ult };
       });
-      return { ini, fim, linhas, chamadas: 0 };
+      const ativos = db.alunos.filter(a => a.ativo && ids.includes(a.turma)), nm = {}; db.alunos.forEach(a => nm[a.id] = a.nome);
+      const hr = {}; vis(p).forEach(t => hr[t.id] = t.horario || '');
+      const aulasDia = db.chamadas.filter(c => ids.includes(c.turma) && c.data >= ini && c.data <= fim).map(c => ({ data: c.data, turma: c.turma, prof: c.prof,
+        foram: c.ids.map(i => nm[i]).filter(Boolean).sort((x, y) => x.localeCompare(y, 'pt')),
+        faltaram: ativos.filter(a => a.turma === c.turma && c.data >= (a.desde || '') && !c.ids.includes(a.id)).map(a => ({ id: a.id, nome: a.nome, tel: a.tel })).sort((x, y) => x.nome.localeCompare(y.nome, 'pt')) }))
+        .sort((x, y) => x.data.localeCompare(y.data) || hr[x.turma].localeCompare(hr[y.turma]));
+      return { ini, fim, linhas, chamadas: aulasDia.length, aulasDia };
     }
   };
   return { call: (fn, args) => new Promise((ok, fail) => setTimeout(() => { try { ok(JSON.parse(JSON.stringify(F[fn](...args)))); } catch (e) { fail(e); } }, 250)) };
