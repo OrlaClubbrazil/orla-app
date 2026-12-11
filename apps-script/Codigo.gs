@@ -10,7 +10,7 @@ const CONFIG = {
   FUSO: 'America/Sao_Paulo',
   FALTAS_ALERTA: 3,          // (turmas especiais) faltas seguidas que acendem o alerta
   DIAS_ALERTA: 7,
-  META_SEMANA: 2,            // treinos por semana esperados: abaixo disso o aluno entra em "precisam de contato" no resumo semanal            // dias sem treinar que acendem o alerta no relatório do bloco (horário é livre)
+  META_SEMANA: 2,            // treinos por semana esperados no resumo semanal; DIAS_ALERTA = dias sem treinar que acendem o alerta
   HORAS_SESSAO: 24 * 30,     // professor fica logado por 30 dias no celular
   // Mensagem para quem faltou. {nome} = primeiro nome do aluno, {prof} = professor, {dia} = 'de hoje', 'de ontem', 'de segunda (07/12)'...
   MSG_FALTA: 'Oi, {nome}! Aqui é {prof}, do Orla. Sentimos sua falta no treino {dia}. Está tudo bem por aí? Quando quiser, te esperamos na praia.',
@@ -27,6 +27,7 @@ const CONFIG = {
     RECORDE_POR_PCT: 2,    // por exercício: 2 pontos por 1% acima do melhor resultado anterior
     RECORDE_MAX: 20,       // teto por exercício em cada avaliação
     POST: 5,               // foto no mural: 1 por dia pontuada (qualquer dia, inclusive fora da aula)
+    INICIO: '2027-01-01',  // início da temporada (Pedro, 11/12: lançamento em janeiro/2027; antes disso é teste e não pontua)
     TESTE_3K: 0            // corrida: pontos só por fazer o teste de 3 km (Pedro, 10/12: só presença e evolução pontuam)
   },
   SABADO_FECHA: 20,        // check-in da aula de sábado fecha na sexta a partir desta hora (Pedro, 11/12: 20h, sem limite de vagas)
@@ -109,15 +110,7 @@ function instalar() {
     [['T6', 'Manhã 6h', 'Douglas', 'seg,ter,qua,qui,sex', '06:00'], ['T7', 'Manhã 7h', 'Estagiário', 'seg,ter,qua,qui,sex', '07:00'], ['T19', 'Noite 19h', 'Douglas', 'seg,ter,qua,qui,sex', '19:00']]
       .forEach(r => tur.appendRow(r.concat('Sim')));
   }
-  // Bloco do professor (11/12/2026): quem ainda não tem professor herda o professor da sua turma antiga
-  const al = ss.getSheetByName('Alunos'), profT = {};
-  turmas_().forEach(t => profT[t.id] = t.prof);
-  if (al.getLastRow() > 1) {
-    const rg = al.getRange(2, 1, al.getLastRow() - 1, 12), v = rg.getDisplayValues();
-    let mudou = false;
-    v.forEach(r => { if (r[0] && !String(r[11]).trim() && profT[r[3]]) { r[11] = profT[r[3]]; mudou = true; } });
-    if (mudou) al.getRange(2, 12, v.length, 1).setValues(v.map(r => [r[11]]));
-  }
+  // Bloco do professor: aluno sem professor fica em "Sem professor" até um professor adicioná-lo (sem herdar da turma antiga).
   // Aula de sábado (aberta a todos, por lista de check-in): cria a turma se ainda não existir. A direção define o professor na aba Equipe.
   if (!turmas_().some(t => t.tipo === 'Sábado')) tur.appendRow(['TSAB', 'Sábado 7h', '', 'sáb', '07:00', 'Sim', 'Sábado']);
   const padrao = ss.getSheetByName('Sheet1') || ss.getSheetByName('Página1') || ss.getSheetByName('Folha1');
@@ -693,6 +686,9 @@ function periodoPts(cod, hoje) {          // 'AAAA' = ano, 'AAAA-T1'..'T4' = tri
   if (!/^\d{4}$/.test(cod)) cod = hoje.slice(0, 4);
   return { cod, tipo: 'ano', ini: cod + '-01-01', fim: cod + '-12-31', rotulo: 'Ano ' + cod };
 }
+// Temporada: nada antes de P.INICIO conta (lançamento oficial jan/2027; dez/2026 é teste).
+// Antes do início, ranking, trimestre e sorteio já mostram a temporada que vai começar.
+function temporadaPts(hoje, P) { return P && P.INICIO && hoje < P.INICIO ? P.INICIO : hoje; }
 function triAtualPts(hoje) { return hoje.slice(0, 4) + '-T' + (Math.floor((+hoje.slice(5, 7) - 1) / 3) + 1); }
 function triAnteriorPts(hoje) { let y = +hoje.slice(0, 4), t = Math.floor((+hoje.slice(5, 7) - 1) / 3); if (!t) { t = 4; y--; } return y + '-T' + t; }
 function mesAnteriorPts(m) { let [y, n] = m.split('-').map(Number); n--; if (!n) { n = 12; y--; } return y + '-' + String(n).padStart(2, '0'); }
@@ -701,7 +697,7 @@ function nomeCurtoPts(n) { const p = String(n).trim().split(/\s+/); return p[0] 
 
 // Pontos de cada aluno entre ini e fim (datas 'AAAA-MM-DD'). Bioimpedância conta só a participação.
 function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P, posts, testes) {
-  const R = {}, dentro = d => d >= ini && d <= fim;
+  const R = {}, ini0 = P.INICIO && P.INICIO > ini ? P.INICIO : ini, dentro = d => d >= ini0 && d <= fim;
   alunos.forEach(a => R[a.id] = { id: a.id, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, posts: 0, testes: 0, rec3k: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, pPost: 0, pTeste: 0, total: 0 });
   const dias = {};
   chamadas.forEach(c => { if (!dentro(c.data)) return; c.ids.forEach(i => { if (R[i]) (dias[i] = dias[i] || {})[c.data] = 1; }); });
@@ -770,6 +766,7 @@ function rankear(dados, per, P) {
 }
 // Sorteio do mês: quem fez a meta de treinos no mês ('AAAA-MM')
 function sorteioMes(dados, mes, P) {
+  if (P.INICIO && mes < P.INICIO.slice(0, 7)) return [];
   const n = {};
   dados.chamadas.forEach(c => { if (c.data.slice(0, 7) !== mes) return; c.ids.forEach(i => (n[i] = n[i] || {})[c.data] = 1); });
   return dados.alunos.map(a => ({ id: a.id, nome: a.nome, treinos: Object.keys(n[a.id] || {}).length }))
@@ -777,6 +774,7 @@ function sorteioMes(dados, mes, P) {
 }
 // O que o aluno vê: os pontos dele (ano e trimestre), o ranking do mesmo sexo com nome curto e o sorteio do mês.
 function visaoAluno(a, dados, hoje, P) {
+  const preTemporada = hoje < temporadaPts(hoje, P); hoje = temporadaPts(hoje, P);
   const sx = sexoPts(a.sexo);
   const bloco = per => {
     const L = rankear(dados, per, P);
@@ -787,7 +785,7 @@ function visaoAluno(a, dados, hoje, P) {
   const meus = {}; dados.chamadas.forEach(c => { if (c.data.slice(0, 7) === mes && c.ids.indexOf(a.id) >= 0) meus[c.data] = 1; });
   const t = Object.keys(meus).length;
   return {
-    regras: P, sexo: sx,
+    regras: P, sexo: sx, preTemporada,
     ano: bloco(periodoPts(hoje.slice(0, 4), hoje)),
     tri: bloco(periodoPts(triAtualPts(hoje), hoje)),
     mes: { mes, treinos: t, meta: P.META_MES, falta: Math.max(0, P.META_MES - t), participantes: s.length }
@@ -846,10 +844,10 @@ function pontosAluno_(a) { return visaoAluno(a, dadosPts_(), hojePts_(), CONFIG.
 /** Ranking para a equipe (todos os professores veem; só nomes e pontos). cod = 'AAAA' ou 'AAAA-T1'..'T4'. */
 function ranking(token, cod) {
   sessao_(token);
-  const d = dadosPts_(), hoje = hojePts_(), per = periodoPts(cod, hoje), mes = hoje.slice(0, 7), ant = mesAnteriorPts(mes);
+  const P = CONFIG.PONTOS, d = dadosPts_(), hoje = temporadaPts(hojePts_(), P), per = periodoPts(cod, hoje), mes = hoje.slice(0, 7), ant = mesAnteriorPts(mes);
   return {
-    per, regras: CONFIG.PONTOS, lista: rankear(d, per, CONFIG.PONTOS),
-    sorteio: { atual: { mes, lista: sorteioMes(d, mes, CONFIG.PONTOS) }, anterior: { mes: ant, lista: sorteioMes(d, ant, CONFIG.PONTOS) } }
+    per, regras: P, lista: rankear(d, per, P), preTemporada: hojePts_() < hoje,
+    sorteio: { atual: { mes, lista: sorteioMes(d, mes, P) }, anterior: P.INICIO && ant < P.INICIO.slice(0, 7) ? null : { mes: ant, lista: sorteioMes(d, ant, P) } }
   };
 }
 
