@@ -2474,6 +2474,28 @@ const Demo = (() => {
   return { call: (fn, args) => new Promise((ok, fail) => setTimeout(() => { try { ok(JSON.parse(JSON.stringify(F[fn](...args)))); } catch (e) { fail(e); } }, 250)) };
 })();
 
+/* ---------- atualização automática (versão hospedada) ----------
+   A cada publicação, VERSAO aqui e o arquivo version.json mudam juntos. Ao abrir o app ou voltar para ele,
+   compara com o version.json publicado e recarrega sozinho (o login fica salvo no aparelho). */
+const VERSAO = '202612111337';
+let versaoT = 0;
+async function checarVersao() {
+  if (!API_URL || Date.now() - versaoT < 60000) return;
+  versaoT = Date.now();
+  try {
+    const r = await fetch('version.json?x=' + Date.now(), { cache: 'no-store' });
+    const v = String((await r.json()).versao || '');
+    if (!v || v === VERSAO) return;
+    const ocupado = document.querySelector('.sheet') || (typeof salvando !== 'undefined' && (salvando || pendente));
+    if (ocupado) { versaoT = Date.now() - 50000; return; }      // termina o que está fazendo; tenta de novo em instantes
+    if (sessionStorage.getItem('orla_recarga') === v) return;    // evita repetir se o cache ainda servir a versão antiga
+    sessionStorage.setItem('orla_recarga', v);
+    location.replace(location.pathname + '?v=' + v + location.hash);
+  } catch (e) { }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checarVersao(); });
+setTimeout(checarVersao, 1500);
+
 iniciar();
 </script>
 </body>
