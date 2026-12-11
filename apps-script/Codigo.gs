@@ -30,6 +30,9 @@ const CONFIG = {
     INICIO: '2027-01-01',  // início da temporada (Pedro, 11/12: lançamento em janeiro/2027; antes disso é teste e não pontua)
     TESTE_3K: 0            // corrida: pontos só por fazer o teste de 3 km (Pedro, 10/12: só presença e evolução pontuam)
   },
+  SORTEIO_HORA: 8,         // sorteio automático no dia 1º de cada mês, por volta desta hora (Pedro, 11/12)
+  SORTEIO_ALUNOS_VEEM: true, // vencedor aparece para os alunos no app (nome curto)
+  SORTEIO_RECADO_DIAS: 10,  // anúncio do sorteado fica no mural de recados até este dia do mês
   SABADO_FECHA: 20,        // check-in da aula de sábado fecha na sexta a partir desta hora (Pedro, 11/12: 20h, sem limite de vagas)
   CORRIDAS_DIA: 3,         // limite de corridas lançadas por aluno por dia
   POSTS_DIA: 5,            // limite de fotos por pessoa por dia (antispam)
@@ -51,6 +54,8 @@ const ABAS = {
   Corridas: ['ID', 'Data', 'Aluno', 'Km', 'Tempo', 'Pace (min/km)', 'Origem', 'Situação', 'Registrado em'],
   Testes3km: ['ID', 'Data', 'Aluno', 'Tempo', 'Observação', 'Professor'],
   // Check-in da aula de sábado: uma linha por aluno e sábado. Resposta = Vou / Não vou. Por = aluno ou nome do professor.
+  Recados: ['ID', 'Publicado em', 'Por', 'Recado', 'Fixado até', 'Apagado'],
+  Sorteios: ['Mês', 'Sorteado em', 'Vencedor (ID)', 'Vencedor', 'Treinos no mês', 'Participantes', 'Lista de participantes'],
   Sabado: ['Data do sábado', 'Aluno', 'Nome', 'Resposta', 'Atualizado em', 'Por'],
   Bio: ['ID', 'Data', 'Aluno', 'Peso (kg)', 'Gordura (%)', 'Massa gorda (kg)', 'Massa muscular (kg)', 'Músculo esquelético (kg)', 'Água (%)', 'Gordura visceral', 'Taxa metabólica (kcal)', 'Arquivo', 'Professor']
 };
@@ -74,7 +79,7 @@ function doGet() {
 const API = ['entrar', 'carregar', 'abrirChamada', 'salvarChamada', 'salvarAluno', 'salvarTurma', 'salvarProfessor', 'relatorio',
   'historicoAluno', 'salvarAvaliacao', 'salvarBio', 'acessoAluno', 'entrarAluno', 'meuPainel', 'verArquivo', 'ranking', 'mural', 'fotoMural', 'postar', 'curtir', 'moderarPost', 'comentarios', 'comentar', 'apagarComentario',
   'minhaCorrida', 'registrarCorrida', 'apagarCorrida', 'salvarTeste3k', 'turmasCadastro', 'cadastrarAluno', 'salvarCodigo',
-  'sabadoAluno', 'responderSabado', 'listaSabado', 'marcarSabado', 'assumirAluno', 'lerBio', 'moverBloco'];
+  'sabadoAluno', 'responderSabado', 'listaSabado', 'marcarSabado', 'assumirAluno', 'lerBio', 'moverBloco', 'recados', 'publicarRecado', 'apagarRecado'];
 function doPost(e) {
   let out;
   try {
@@ -116,6 +121,7 @@ function instalar() {
   const padrao = ss.getSheetByName('Sheet1') || ss.getSheetByName('Página1') || ss.getSheetByName('Folha1');
   if (padrao && ss.getSheets().length > 1 && padrao.getLastRow() === 0) ss.deleteSheet(padrao);
   segredo_();
+  ligarSorteioAutomatico();
   return 'Pronto. Os PINs provisórios estão na aba Professores: troque todos no primeiro acesso (aba Equipe do app).';
 }
 
@@ -220,6 +226,7 @@ function carregar(token) {
   // Dos outros blocos só o necessário para marcar presença (aluno pode treinar com qualquer professor)
   const outros = todos.filter(a => !vejo_(p, a)).map(a => ({ id: a.id, nome: a.nome, professor: a.professor, modalidade: a.modalidade, ativo: a.ativo, turma: a.turma }));
   const out = { eu: { nome: p.nome, direcao: p.direcao }, turmas, alunos, outros, msg: { falta: CONFIG.MSG_FALTA, alerta: CONFIG.MSG_ALERTA, bloco: CONFIG.MSG_BLOCO }, alertaFaltas: CONFIG.FALTAS_ALERTA, alertaDias: CONFIG.DIAS_ALERTA, metaSemana: CONFIG.META_SEMANA };
+  try { out.sorteio = vencedor_(mesAnteriorPts(hojePts_().slice(0, 7)), false); } catch (e) { }   // aviso do último sorteio para a equipe
   out.professores = professores_().filter(x => x.ativo).map(x => x.nome);
   if (p.direcao) { out.equipe = professores_().map(x => ({ nome: x.nome, direcao: x.direcao, ativo: x.ativo })); out.codigo = codigoClube_(); }
   return out;
@@ -839,7 +846,11 @@ function dadosPts_() {
     testes: testes3k_().map(t => ({ aluno: t.aluno, data: t.data, seg: t.seg })) };
 }
 function hojePts_() { return Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd'); }
-function pontosAluno_(a) { return visaoAluno(a, dadosPts_(), hojePts_(), CONFIG.PONTOS); }
+function pontosAluno_(a) {
+  const v = visaoAluno(a, dadosPts_(), hojePts_(), CONFIG.PONTOS), ant = mesAnteriorPts(v.mes.mes);
+  if (CONFIG.SORTEIO_ALUNOS_VEEM) { const w = vencedor_(ant, true); if (w && w.nome) v.ganhador = { mes: ant, nome: w.nome, eu: w.id === a.id }; }
+  return v;
+}
 
 /** Ranking para a equipe (todos os professores veem; só nomes e pontos). cod = 'AAAA' ou 'AAAA-T1'..'T4'. */
 function ranking(token, cod) {
@@ -847,8 +858,72 @@ function ranking(token, cod) {
   const P = CONFIG.PONTOS, d = dadosPts_(), hoje = temporadaPts(hojePts_(), P), per = periodoPts(cod, hoje), mes = hoje.slice(0, 7), ant = mesAnteriorPts(mes);
   return {
     per, regras: P, lista: rankear(d, per, P), preTemporada: hojePts_() < hoje,
-    sorteio: { atual: { mes, lista: sorteioMes(d, mes, P) }, anterior: P.INICIO && ant < P.INICIO.slice(0, 7) ? null : { mes: ant, lista: sorteioMes(d, ant, P) } }
+    sorteio: { atual: { mes, lista: sorteioMes(d, mes, P) }, anterior: P.INICIO && ant < P.INICIO.slice(0, 7) ? null : { mes: ant, lista: sorteioMes(d, ant, P), vencedor: vencedor_(ant, false) } },
+    sorteados: sorteios_().filter(s => s.nome).reverse().slice(0, 12)
   };
+}
+
+/* ---------- sorteio automático do mês ---------- */
+// Todo dia 1º, por volta de CONFIG.SORTEIO_HORA: sorteia entre quem fez META_MES+ treinos no mês anterior,
+// grava na aba Sorteios (com a lista de participantes, para conferência). Pedro (11/12): aviso dentro do app, sem e-mail;
+// a equipe vê o resultado ao abrir o app e o vencedor recebe parabéns na tela dele.
+// Meses antes do início da temporada (teste) não têm sorteio. Cada mês é sorteado uma vez só.
+function ligarSorteioAutomatico() {
+  if (ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'sorteioAutomatico')) return 'Sorteio automático já estava ligado.';
+  ScriptApp.newTrigger('sorteioAutomatico').timeBased().onMonthDay(1).atHour(CONFIG.SORTEIO_HORA).inTimezone(CONFIG.FUSO).create();
+  return 'Sorteio automático ligado: todo dia 1º.';
+}
+function sorteioAutomatico() { return sortearMes_(mesAnteriorPts(hojePts_().slice(0, 7))); }
+function sorteios_() {
+  return aba_('Sorteios') ? linhas_('Sorteios').filter(r => r[0]).map(r => ({ mes: String(r[0]), em: r[1], id: r[2], nome: r[3], treinos: +r[4] || 0, participantes: +r[5] || 0 })) : [];
+}
+function sortearMes_(mes) {
+  const P = CONFIG.PONTOS;
+  if (P.INICIO && mes < P.INICIO.slice(0, 7)) return 'Mês de teste (antes da temporada): sem sorteio.';
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const ja = sorteios_().find(s => s.mes === mes);
+    if (ja) return 'Sorteio de ' + mes + ' já feito: ' + (ja.nome || 'sem participantes');
+    const lista = sorteioMes(dadosPts_(), mes, P);
+    const v = lista.length ? lista[Math.floor(Math.random() * lista.length)] : null;
+    const agora = Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd HH:mm');
+    abaMural_('Sorteios').appendRow([mes, agora, v ? v.id : '', v ? v.nome : '', v ? v.treinos : '', lista.length, lista.map(x => x.nome + ' (' + x.treinos + ')').join(', ')]);
+    return v ? 'Sorteio de ' + nomeMesTxt_(mes) + ': ' + v.nome + ' (' + lista.length + ' participantes).' : 'Sorteio de ' + nomeMesTxt_(mes) + ': sem participantes.';
+  } finally { lock.releaseLock(); }
+}
+function nomeMesTxt_(mes) { return ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][+mes.slice(5, 7) - 1] + ' de ' + mes.slice(0, 4); }
+function vencedor_(mes, curto) {
+  const s = sorteios_().find(x => x.mes === mes);
+  if (!s) return null;
+  const o = { mes, id: s.id, nome: s.nome ? (curto ? nomeCurtoPts(s.nome) : s.nome) : '', treinos: s.treinos, participantes: s.participantes, em: s.em };
+  if (!curto && s.id) { const a = alunos_().find(x => x.id === s.id); o.tel = a ? a.tel : ''; }
+  return o;
+}
+
+/* ---------- mural de recados (Pedro, 11/12) ---------- */
+// Recados fixados no topo do Mural para alunos e equipe, por um prazo; somem sozinhos depois. Só a direção publica.
+// O sorteado do mês entra sozinho como recado nos primeiros dias do mês (o vencedor vê um parabéns pessoal).
+function recados(token) {
+  const q = quem_(token), hoje = hojePts_(), out = [];
+  const ant = mesAnteriorPts(hoje.slice(0, 7)), w = +hoje.slice(8, 10) <= CONFIG.SORTEIO_RECADO_DIAS && CONFIG.SORTEIO_ALUNOS_VEEM ? vencedor_(ant, q.aluno ? true : false) : null;
+  if (w && w.nome) out.push({ id: '_sorteio', tipo: 'sorteio', mes: ant, nome: w.nome, participantes: w.participantes, eu: !!(q.aluno && q.aluno.id === w.id) });
+  if (aba_('Recados')) linhas_('Recados').filter(r => r[0] && !r[5] && String(r[4]) >= hoje).reverse()
+    .forEach(r => out.push({ id: r[0], tipo: 'recado', em: String(r[1]).slice(0, 10), por: r[2], texto: r[3], ate: String(r[4]) }));
+  return { recados: out, podePublicar: !!q.direcao };
+}
+function publicarRecado(token, texto, dias) {
+  const p = sessao_(token); if (!p.direcao) throw new Error('Só a direção publica recados.');
+  texto = String(texto || '').trim().slice(0, 600); if (!texto) throw new Error('Escreva o recado.');
+  dias = Math.max(1, Math.min(60, Math.round(+dias || 7)));
+  const ate = Utilities.formatDate(new Date(Date.now() + (dias - 1) * 864e5), CONFIG.FUSO, 'yyyy-MM-dd');
+  abaMural_('Recados').appendRow(['R' + Date.now(), Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd HH:mm'), p.nome, texto, ate, '']);
+  return recados(token);
+}
+function apagarRecado(token, id) {
+  const p = sessao_(token); if (!p.direcao) throw new Error('Só a direção apaga recados.');
+  const a = aba_('Recados'), L = a ? linhas_('Recados') : [], i = L.findIndex(r => r[0] === id);
+  if (i >= 0) a.getRange(i + 2, 6).setValue('Sim');
+  return recados(token);
 }
 
 /* ---------- mural de fotos (alunos e equipe) ---------- */
