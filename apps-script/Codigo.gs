@@ -73,7 +73,7 @@ function doGet() {
 const API = ['entrar', 'carregar', 'abrirChamada', 'salvarChamada', 'salvarAluno', 'salvarTurma', 'salvarProfessor', 'relatorio',
   'historicoAluno', 'salvarAvaliacao', 'salvarBio', 'acessoAluno', 'entrarAluno', 'meuPainel', 'verArquivo', 'ranking', 'mural', 'fotoMural', 'postar', 'curtir', 'moderarPost', 'comentarios', 'comentar', 'apagarComentario',
   'minhaCorrida', 'registrarCorrida', 'apagarCorrida', 'salvarTeste3k', 'turmasCadastro', 'cadastrarAluno', 'salvarCodigo',
-  'sabadoAluno', 'responderSabado', 'listaSabado', 'marcarSabado', 'assumirAluno', 'lerBio'];
+  'sabadoAluno', 'responderSabado', 'listaSabado', 'marcarSabado', 'assumirAluno', 'lerBio', 'moverBloco'];
 function doPost(e) {
   let out;
   try {
@@ -336,6 +336,29 @@ function assumirAluno(token, alunoId) {
     const ids = a.getRange(2, 1, a.getLastRow() - 1, 1).getDisplayValues().map(r => r[0]);
     a.getRange(ids.indexOf(alunoId) + 2, 12).setValue(p.nome);
     return { ok: true, professor: p.nome };
+  });
+}
+
+/** Direção passa alunos de um bloco para outro professor (rodízio). ids = só esses alunos; vazio = todos do bloco. */
+function moverBloco(token, de, para, ids) {
+  const p = sessao_(token);
+  if (!p.direcao) throw new Error('Só a direção troca blocos.');
+  const prof = professores_().find(x => x.ativo && x.nome.toLowerCase() === String(para || '').toLowerCase());
+  if (!prof) throw new Error('Escolha o professor que vai receber.');
+  de = String(de || '').toLowerCase();
+  const so = Array.isArray(ids) && ids.length ? new Set(ids.map(String)) : null;
+  return comTrava_(() => {
+    const a = aba_('Alunos');
+    if (a.getLastRow() < 2) return { movidos: 0 };
+    const rg = a.getRange(2, 1, a.getLastRow() - 1, 12), v = rg.getDisplayValues();
+    let n = 0;
+    const col = v.map(r => {
+      const mover = r[0] && String(r[11]).trim().toLowerCase() === de && (!so || so.has(r[0]));
+      if (mover) n++;
+      return [mover ? prof.nome : r[11]];
+    });
+    if (n) a.getRange(2, 12, v.length, 1).setValues(col);
+    return { movidos: n, para: prof.nome };
   });
 }
 

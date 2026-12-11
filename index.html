@@ -1964,6 +1964,9 @@ function telaEquipe() {
     <div class="row"><input id="cod" type="text" autocapitalize="characters" placeholder="Ex.: CAMBURI26" value="${esc(S.codigo || '')}" aria-label="Código do clube"><button class="btn" id="cods" style="flex:none">Salvar</button></div>
     <button class="btn out full" id="conv" style="margin-top:10px"${S.codigo ? '' : ' disabled'}>${WA_ICON} Enviar convite pelo WhatsApp</button>
     <p class="sub" style="margin:8px 0 0;font-size:13px">Quem se cadastra aparece na aba Alunos com a etiqueta "novo". Para tirar alguém, toque na lixeira ao lado do nome, na aba Alunos.</p>
+    <h2><span class="ci"></span>Trocar bloco (rodízio)</h2>
+    <p class="sub" style="margin-top:-4px">Passa os alunos de um professor para outro de uma vez. O histórico, os pontos e o acesso dos alunos continuam iguais.</p>
+    <button class="btn out full" id="tb">Trocar bloco</button>
     <h2><span class="sq"></span>Aulas especiais</h2>
     <p class="sub" style="margin-top:-4px">O horário é livre: no dia a dia, cada professor faz a chamada do seu bloco. Aqui ficam só as aulas com lista própria, como a de sábado (check-in) e a corrida. Para trocar o bloco de um aluno, edite o aluno e mude o professor.</p>
     ${S.turmas.filter(t => t.tipo !== 'Funcional').map(t => `<div class="item"><button class="al" style="padding:0;min-height:44px" data-t="${t.id}"><span class="nm">${esc(t.nome)}${t.tipo === 'Corrida' ? ' <span class="tag">corrida</span>' : t.tipo === 'Sábado' ? ' <span class="tag">sábado · lista</span>' : ''}${t.ativa ? '' : ' <span class="tag">inativa</span>'}<small>${esc(t.prof || 'sem professor')} · ${esc(t.dias || 'todos os dias')}${t.horario ? ' · ' + esc(t.horario) : ''} · ${S.alunos.filter(a => naTurma(a, t) && a.ativo).length} alunos</small></span></button></div>`).join('') || '<p class="empty">Nenhuma turma ainda.</p>'}
@@ -1989,6 +1992,39 @@ Dica: adicione à tela inicial do celular para abrir como app.`;
     if (navigator.share) navigator.share({ text: txt }).catch(() => { }); else window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
   };
   $('#np').onclick = () => formProf(null);
+  $('#tb').onclick = formTrocaBloco;
+}
+function formTrocaBloco() {
+  const nomes = S.professores, opt = (sel, vazio) => (vazio ? `<option value="">${vazio}</option>` : '') + nomes.map(n => `<option${n === sel ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  folha(`<h3>Trocar bloco</h3>
+    <div class="g2"><label class="field"><span>De</span><select id="tde">${opt('', 'Escolha')}<option value="">Sem professor</option></select></label>
+    <label class="field"><span>Para</span><select id="tpa">${opt('', 'Escolha')}</select></label></div>
+    <div id="tli"></div><div class="msg" id="tm"></div>
+    <div class="row"><button class="btn out" id="tc">Cancelar</button><button class="btn" id="tok" style="flex:1" disabled>Trocar</button></div>`, (d, fechar) => {
+    const lista = () => { const de = d.querySelector('#tde').value.toLowerCase(), esc_ = d.querySelector('#tde').selectedIndex; return esc_ === 0 ? [] : S.alunos.filter(a => (a.professor || '').toLowerCase() === de).sort((a, b) => a.nome.localeCompare(b.nome, 'pt')); };
+    const atualizar = () => {
+      const L = lista(), pa = d.querySelector('#tpa').value, de = d.querySelector('#tde').value;
+      d.querySelector('#tli').innerHTML = d.querySelector('#tde').selectedIndex === 0 ? '' : L.length ? `<p class="sub" style="margin:0 0 6px">${L.length} aluno${L.length > 1 ? 's' : ''}. Desmarque quem fica.</p>` + L.map(a => `<label class="toggle" style="margin:0;padding:8px 0;border-bottom:1px solid var(--line)"><input type="checkbox" data-tid="${a.id}" checked> ${esc(a.nome)}${a.ativo ? '' : ' <span class="tag">inativo</span>'}</label>`).join('') : '<p class="empty">Nenhum aluno nesse bloco.</p>';
+      d.querySelectorAll('[data-tid]').forEach(c => c.onchange = conta);
+      conta();
+    };
+    const conta = () => {
+      const n = d.querySelectorAll('[data-tid]:checked').length, pa = d.querySelector('#tpa').value;
+      const b = d.querySelector('#tok'); b.disabled = !n || !pa || pa === d.querySelector('#tde').value;
+      b.textContent = n && pa ? `Passar ${n} para ${pa}` : 'Trocar';
+    };
+    d.querySelector('#tde').onchange = atualizar; d.querySelector('#tpa').onchange = conta;
+    d.querySelector('#tc').onclick = fechar;
+    d.querySelector('#tok').onclick = async () => {
+      const ids = [...d.querySelectorAll('[data-tid]:checked')].map(c => c.dataset.tid), de = d.querySelector('#tde').value, pa = d.querySelector('#tpa').value;
+      const b = d.querySelector('#tok'); b.disabled = true; b.textContent = 'Trocando…';
+      try {
+        const r = await api('moverBloco', S.token, de, pa, ids);
+        S.alunos.forEach(a => { if (ids.includes(a.id)) a.professor = r.para; });
+        fechar(); toast(`${r.movidos} aluno${r.movidos === 1 ? '' : 's'} agora no bloco de ${r.para}`); telaEquipe();
+      } catch (e) { d.querySelector('#tm').textContent = erroTxt(e); conta(); }
+    };
+  });
 }
 function formTurma(t, profs) {
   const novo = !t; t = t || { nome: '', prof: '', dias: 'seg,qua,sex', horario: '06:00', ativa: true, tipo: 'Funcional' };
@@ -2253,6 +2289,7 @@ const Demo = (() => {
   const F = {
     entrar(n, pin) { const p = db.equipe.find(x => x.nome.toLowerCase() === String(n).trim().toLowerCase() && x.ativo); if (!p || p.pin !== String(pin).trim()) throw new Error('Nome ou PIN não conferem.'); return { token: p.nome, nome: p.nome, direcao: p.direcao }; },
     carregar(tk) { const p = eu(tk), vj = a => p.direcao || mb(p, a) || !a.professor; return { eu: { nome: p.nome, direcao: p.direcao }, turmas: db.turmas.map(x => Object.assign({ tipo: 'Funcional' }, x)), alunos: db.alunos.filter(vj).map(a => Object.assign({}, a, { temAcesso: !!a.pin })), outros: db.alunos.filter(a => !vj(a)).map(a => ({ id: a.id, nome: a.nome, professor: a.professor, modalidade: a.modalidade, ativo: a.ativo, turma: a.turma })), professores: db.equipe.filter(x => x.ativo).map(x => x.nome), msg: { falta: 'Oi, {nome}! Aqui é {prof}, do Orla. Sentimos sua falta no treino {dia}. Está tudo bem por aí? Quando quiser, te esperamos na praia.', alerta: 'Oi, {nome}! Aqui é {prof}, do Orla. Faz alguns treinos que a gente não se vê e queria saber como você está. Se a rotina apertou, me conta que a gente ajusta horário ou treino com você.', bloco: 'Oi, {nome}! Aqui é {prof}, do Orla. A partir de agora eu acompanho seu treino no clube. Qualquer dúvida, é só me chamar por aqui.' }, alertaFaltas: 3, alertaDias: 7, metaSemana: 2, equipe: p.direcao ? db.equipe.map(x => ({ nome: x.nome, direcao: x.direcao, ativo: x.ativo })) : [], codigo: p.direcao ? db.codigo || '' : '' }; },
+    moverBloco(tk, de, para, ids) { if (!eu(tk).direcao) throw new Error('Só a direção troca blocos.'); let n = 0; db.alunos.forEach(a => { if ((a.professor || '').toLowerCase() === String(de).toLowerCase() && (!ids || !ids.length || ids.includes(a.id))) { a.professor = para; n++; } }); grava(); return { movidos: n, para }; },
     assumirAluno(tk, id) { const p = eu(tk), a = db.alunos.find(x => x.id === id); if (a.professor && !mb(p, a) && !p.direcao) throw new Error('Este aluno já está no bloco de ' + a.professor + '.'); a.professor = p.nome; grava(); return { ok: true, professor: p.nome }; },
     abrirChamada(tk, d, t) { eu(tk); const c = db.chamadas.find(x => x.data === d && x.turma === t); const o = new Set(); db.chamadas.filter(x => x.data === d && x.turma !== t).forEach(x => x.ids.forEach(i => o.add(i))); return { presentes: c ? c.ids : [], feita: !!c, por: c ? c.prof : '', emOutraTurma: [...o], km: c ? c.km || 0 : 0 }; },
     salvarChamada(tk, d, t, ids, km, lista) { const p = eu(tk); let c = db.chamadas.find(x => x.data === d && x.turma === t); if (!c) db.chamadas.push(c = { data: d, turma: t, ids: [], prof: '' }); if (Array.isArray(lista)) { const vi = new Set(lista); ids = [...new Set(c.ids.filter(i => !vi.has(i)).concat(ids))]; } const hrA = +new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' }).format(new Date()); c.per = c.per || {}; ids.forEach(i => { if (!c.per[i] && d === hojeISO()) c.per[i] = hrA < 12 ? 'M' : hrA < 18 ? 'T' : 'N'; }); Object.assign(c, { ids, prof: [...new Set(String(c.prof || '').split(',').map(x => x.trim()).filter(Boolean).concat(p.nome))].join(', '), km: Number(String(km || 0).replace(',', '.')) || 0 }); grava(); const hr = new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date()); return { ok: true, total: ids.length, hora: hr }; },
