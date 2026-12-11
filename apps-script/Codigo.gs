@@ -73,7 +73,7 @@ function doGet() {
 const API = ['entrar', 'carregar', 'abrirChamada', 'salvarChamada', 'salvarAluno', 'salvarTurma', 'salvarProfessor', 'relatorio',
   'historicoAluno', 'salvarAvaliacao', 'salvarBio', 'acessoAluno', 'entrarAluno', 'meuPainel', 'verArquivo', 'ranking', 'mural', 'fotoMural', 'postar', 'curtir', 'moderarPost', 'comentarios', 'comentar', 'apagarComentario',
   'minhaCorrida', 'registrarCorrida', 'apagarCorrida', 'salvarTeste3k', 'turmasCadastro', 'cadastrarAluno', 'salvarCodigo',
-  'sabadoAluno', 'responderSabado', 'listaSabado', 'marcarSabado', 'assumirAluno'];
+  'sabadoAluno', 'responderSabado', 'listaSabado', 'marcarSabado', 'assumirAluno', 'lerBio'];
 function doPost(e) {
   let out;
   try {
@@ -513,6 +513,67 @@ function salvarBio(token, b) {
     return id;
   });
 }
+
+/**
+ * Lê a imagem do relatório do Fitdays com o OCR gratuito do Google Drive e devolve as 8 medidas para o professor conferir.
+ * A imagem vira um Google Doc temporário (só para extrair o texto) que é apagado em seguida. Nada é salvo aqui.
+ */
+function lerBio(token, arq) {
+  sessao_(token);
+  if (!arq || !arq.base64) throw new Error('Envie a imagem do relatório.');
+  if (!/^image\/(jpeg|png|webp)$/.test(arq.mime)) throw new Error('A leitura automática funciona com imagem (print ou foto).');
+  if (arq.base64.length > 2.6e6) throw new Error('Imagem muito grande para a leitura automática.');
+  const texto = ocrDrive_(Utilities.newBlob(Utilities.base64Decode(arq.base64), arq.mime, 'fitdays'));
+  return lerFitdays(texto);
+}
+function ocrDrive_(blob) {
+  const tk = ScriptApp.getOAuthToken(), H = { Authorization: 'Bearer ' + tk }, b = 'orla' + Date.now();
+  const meta = JSON.stringify({ name: 'ocr_temporario_bio', mimeType: 'application/vnd.google-apps.document' });
+  const corpo = Utilities.newBlob('--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta + '\r\n--' + b + '\r\nContent-Type: ' + blob.getContentType() + '\r\n\r\n').getBytes()
+    .concat(blob.getBytes()).concat(Utilities.newBlob('\r\n--' + b + '--').getBytes());
+  const up = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&ocrLanguage=pt&fields=id',
+    { method: 'post', contentType: 'multipart/related; boundary=' + b, payload: corpo, headers: H, muteHttpExceptions: true });
+  if (up.getResponseCode() >= 300) throw new Error('Leitura automática indisponível agora. Digite os números.');
+  const id = JSON.parse(up.getContentText()).id;
+  try {
+    return UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id + '/export?mimeType=text/plain', { headers: H }).getContentText();
+  } finally {
+    UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id, { method: 'delete', headers: H, muteHttpExceptions: true });
+  }
+}
+/* === LEITURA DO RELATÓRIO FITDAYS (texto do OCR -> 8 medidas) === */
+function lerFitdays(txt) {
+  const t = String(txt || '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/(\d),(\d)/g, '$1.$2');
+  const n = v => v == null ? null : parseFloat(String(v).replace(/[^\d.]/g, ''));
+  // OCR às vezes perde o ponto decimal (28.1 vira 281): divide por 10 até caber na faixa plausível
+  const faixa = (v, min, max) => { if (v == null || isNaN(v)) return null; for (let k = 0; k < 3; k++) { if (v >= min && v <= max) return Math.round(v * 10) / 10; v /= 10; } return null; };
+  const achar = (re, i = 1) => { const m = t.match(re); return m ? n(m[i]) : null; };
+  const NUM = '(\\d{1,4}(?:\\.\\d)?)', FX = '\\s*\\(?[^)\\n]{0,14}\\)?\\s*';
+  const linha = rot => new RegExp(rot + '\\s*:?\\s*' + NUM + FX + NUM + '?', 'i');
+  const r = {};
+  const peso = t.match(linha('(?:^|\\n|\\s)Peso(?!\\s*[-(a-z])'));
+  const gorda = t.match(linha('Massa\\s+gorda(?!\\s*\\()'));
+  const agua = t.match(linha('[ÁA]gua\\s+corporal'));
+  r.peso = faixa(n(peso && peso[1]), 25, 250);
+  r.massaGorda = faixa(n(gorda && gorda[1]), 1, 150);
+  r.massaMuscular = faixa(achar(/Massa\s+muscular(?!\s*\()\s*:?\s*(\d{1,4}(?:\.\d)?)/i), 10, 150);
+  r.musculoEsq = faixa(achar(/M[úu]sculo\s+esquel[ée]tico(?!\s*\()\s*:?\s*(\d{1,4}(?:\.\d)?)/i), 5, 90);
+  r.gordura = faixa(n(gorda && gorda[2]), 3, 70);
+  r.agua = faixa(n(agua && agua[2]), 25, 80);
+  r.visceral = faixa(achar(/gordura\s+visceral\s*:?\s*(\d{1,3}(?:\.\d)?)/i), 1, 40);
+  r.tmb = faixa(achar(/metab[óo]lica\s+basal\s*:?\s*(\d{3,4})/i), 700, 4000);
+  // Conferências: % calculado pelos kg quando a leitura falha ou não bate
+  if (r.peso && r.massaGorda) { const c = Math.round(r.massaGorda / r.peso * 1000) / 10; if (!r.gordura || Math.abs(r.gordura - c) > 2) r.gordura = c; }
+  const aguaKg = faixa(n(agua && agua[1]), 10, 120);
+  if (r.peso && aguaKg) { const c = Math.round(aguaKg / r.peso * 1000) / 10; if (!r.agua || Math.abs(r.agua - c) > 2) r.agua = c; }
+  if (r.musculoEsq && r.massaMuscular && r.musculoEsq >= r.massaMuscular) r.musculoEsq = null;
+  if (r.massaMuscular && r.peso && r.massaMuscular >= r.peso) r.massaMuscular = null;
+  const d = t.match(/teste\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})/i);
+  const data = d ? `${d[3]}-${d[2]}-${d[1]}` : '';
+  const lidos = Object.keys(r).filter(k => r[k] != null).length;
+  return { valores: r, data, lidos };
+}
+/* === fim da leitura Fitdays === */
 
 /** Gera (ou recria) o PIN de acesso do aluno. */
 function acessoAluno(token, alunoId, novo) {

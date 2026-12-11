@@ -78,6 +78,7 @@ input:focus,select:focus{border-color:var(--ink);outline:none}
 .sab-t{display:flex;align-items:center;gap:8px}.sab-t b{font-size:17px}.sab-t span:last-child{margin-left:auto;color:var(--g);font-size:14px}
 .sab p{margin:8px 0 12px}.sab small{display:block;color:var(--g);font-size:13px;margin-top:10px}
 .sabb{margin-top:14px}
+.g2 input.lido{background:#fffbe6;border-color:var(--y)}
 .meuprof{display:flex;align-items:center;gap:8px;margin:10px 0 4px;font-size:15px}.meuprof .ci{width:12px;height:12px;border-radius:50%;background:var(--ink);display:inline-block}
 .lx{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border:1.5px solid var(--line);border-radius:50%;background:#fff;color:var(--g);flex:none;cursor:pointer}
 .lx:active{border-color:var(--ink);color:var(--ink)}
@@ -1490,7 +1491,7 @@ function formTeste(a, h, depois) {
   });
 }
 // Reduz a foto do relatório antes de enviar (lado maior 1600px, JPEG)
-function lerArquivo(f) {
+function lerArquivo(f, lado = 1600) {
   return new Promise((ok, fail) => {
     if (!f) return ok(null);
     const rd = new FileReader();
@@ -1502,10 +1503,10 @@ function lerArquivo(f) {
       }
       const im = new Image();
       im.onload = () => {
-        const k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        const k = Math.min(1, lado / Math.max(im.width, im.height)), c = document.createElement('canvas');
         c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
         c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-        ok({ mime: 'image/jpeg', base64: c.toDataURL('image/jpeg', .82).split(',')[1] });
+        ok({ mime: 'image/jpeg', base64: c.toDataURL('image/jpeg', .85).split(',')[1] });
       };
       im.onerror = () => fail(new Error('Formato de imagem não suportado.'));
       im.src = rd.result;
@@ -1515,17 +1516,33 @@ function lerArquivo(f) {
 }
 function formBio(a, h, depois) {
   const ult = h.bios[h.bios.length - 1] || {};
-  folha(`<h3>Bioimpedância</h3><p class="sub">${esc(a.nome)} · copie os números do relatório do Fitdays.</p>
+  folha(`<h3>Bioimpedância</h3><p class="sub">${esc(a.nome)} · suba o print do relatório do Fitdays: o app lê os números sozinho.</p>
+    <label class="btn full" style="margin:6px 0 4px"><input id="bf" type="file" accept="image/*,application/pdf" class="hidden">Subir imagem do relatório</label>
+    <p class="sub" id="bl" style="font-size:14px;margin:0 0 12px">Depois, confira os números e toque em Salvar.</p>
     <label class="field"><span>Data da medição</span><input id="bd" type="date" value="${hojeISO()}" max="${hojeISO()}"></label>
     <div class="g2">${BIO.map(([k, n, u]) => campoNum('b_' + k, n + (u ? ' (' + u + ')' : ''), ult[k] != null ? 'última: ' + fmtN(ult[k], u) : '')).join('')}</div>
-    <label class="field"><span>Imagem ou PDF do relatório (opcional)</span><input id="bf" type="file" accept="image/*,application/pdf"></label>
     <div class="msg" id="bm"></div>
     <div class="row"><button class="btn out" id="bc">Cancelar</button><button class="btn" id="bs" style="flex:1">Salvar medição</button></div>`, (d, fechar) => {
     d.querySelector('#bc').onclick = fechar;
+    let arq = null;
+    d.querySelector('#bf').onchange = async e => {
+      const f = e.target.files[0], bl = d.querySelector('#bl'); if (!f) return;
+      d.querySelectorAll('.g2 input').forEach(i => i.classList.remove('lido'));
+      try {
+        arq = await lerArquivo(f, 2000);
+        if (f.type === 'application/pdf') { bl.textContent = 'PDF anexado. A leitura automática funciona com imagem; digite os números.'; return; }
+        bl.textContent = 'Lendo os números da imagem…'; d.querySelector('#bs').disabled = true;
+        const r = await api('lerBio', S.token, arq);
+        BIO.forEach(([k]) => { const v = r.valores[k], i = d.querySelector('#b_' + k); if (v != null) { i.value = String(v).replace('.', ','); i.classList.add('lido'); } });
+        if (r.data && r.data <= hojeISO()) d.querySelector('#bd').value = r.data;
+        bl.innerHTML = r.lidos >= 8 ? '<b>Li os 8 números.</b> Confira com a imagem antes de salvar.' : r.lidos ? `<b>Li ${r.lidos} de 8.</b> Complete os que ficaram em branco e confira os outros.` : 'Não consegui ler esta imagem. Digite os números.';
+      } catch (err) { bl.textContent = erroTxt(err) || 'Não consegui ler a imagem. Digite os números.'; }
+      finally { d.querySelector('#bs').disabled = false; }
+    };
     d.querySelector('#bs').onclick = async () => {
       const b = d.querySelector('#bs'); b.disabled = true; b.textContent = 'Salvando…';
       try {
-        const bio = { alunoId: a.id, data: d.querySelector('#bd').value, arquivo: await lerArquivo(d.querySelector('#bf').files[0]) };
+        const bio = { alunoId: a.id, data: d.querySelector('#bd').value, arquivo: arq || await lerArquivo(d.querySelector('#bf').files[0]) };
         BIO.forEach(([k]) => bio[k] = d.querySelector('#b_' + k).value.trim());
         await api('salvarBio', S.token, bio); fechar(); toast('Medição salva'); depois();
       } catch (e) { d.querySelector('#bm').textContent = erroTxt(e); b.disabled = false; b.textContent = 'Salvar medição'; }
@@ -2253,6 +2270,7 @@ const Demo = (() => {
     apagarComentario(tk, cid) { const q = quem(tk), c = db.coments.find(x => x.id === cid); if (c.autor !== q.chave && !q.equipe) throw new Error('Sem permissão.'); c.oculto = true; grava(); return F.comentarios(tk, c.post); },
     moderarPost(tk, id) { const q = quem(tk), x = db.posts.find(p => p.id === id); if (x.autor !== q.chave && !q.equipe) throw new Error('Sem permissão.'); x.oculto = true; grava(); return true; },
     verArquivo() { return null; },
+    lerBio() { return { valores: { peso: 70.2, gordura: 24.1, massaGorda: 16.9, massaMuscular: 50.3, musculoEsq: 30.2, agua: 55.4, visceral: 6, tmb: 1520 }, data: hojeISO(), lidos: 8 }; },
     sabadoAluno(tk) { aDemo(tk); const hj = hojeISO(), dw = diaSemana(hj), data = somaDias(hj, dw === 6 ? 7 : 6 - dw), r = (db.sabado || {})[data] || {}, a = aDemo(tk); return { ativo: true, data, horario: '07:00', aberto: !(dw === 5 && new Date().getHours() >= 20), resposta: (r[a.id] || {}).resposta || '', total: Object.values(r).filter(x => x.resposta === 'Vou').length }; },
     responderSabado(tk, vai) { const a = aDemo(tk), x = F.sabadoAluno(tk); if (!x.aberto) throw new Error('A lista deste sábado já fechou.'); ((db.sabado = db.sabado || {})[x.data] = db.sabado[x.data] || {})[a.id] = { resposta: vai ? 'Vou' : 'Não vou', por: 'aluno' }; grava(); return F.sabadoAluno(tk); },
     listaSabado(tk, data) { eu(tk); const hj = hojeISO(), dw = diaSemana(hj); data = data || somaDias(hj, dw === 6 ? 0 : 6 - dw); const r = (db.sabado || {})[data] || {}, it = id => { const a = db.alunos.find(x => x.id === id) || { nome: id }; return { id, nome: a.nome, tel: a.tel, por: r[id].por }; }, o = (x, y) => x.nome.localeCompare(y.nome, 'pt'), ids = Object.keys(r).filter(id => (db.alunos.find(x => x.id === id) || {}).ativo); const prox = somaDias(hj, dw === 6 ? 7 : 6 - dw); return { data, horario: '07:00', turma: 'T5', aberto: data === prox && !(dw === 5 && new Date().getHours() >= 20), vao: ids.filter(i => r[i].resposta === 'Vou').map(it).sort(o), naoVao: ids.filter(i => r[i].resposta === 'Não vou').map(it).sort(o) }; },
