@@ -10,7 +10,7 @@ const CONFIG = {
   FUSO: 'America/Sao_Paulo',
   FALTAS_ALERTA: 3,          // (turmas especiais) faltas seguidas que acendem o alerta
   DIAS_ALERTA: 7,
-  META_SEMANA: 2,            // treinos por semana esperados: abaixo disso o aluno entra em "precisam de contato" no resumo semanal            // dias sem treinar que acendem o alerta no relatório do bloco (horário é livre)
+  META_SEMANA: 2,            // treinos por semana esperados no resumo semanal; DIAS_ALERTA = dias sem treinar que acendem o alerta
   HORAS_SESSAO: 24 * 30,     // professor fica logado por 30 dias no celular
   // Mensagem para quem faltou. {nome} = primeiro nome do aluno, {prof} = professor, {dia} = 'de hoje', 'de ontem', 'de segunda (07/12)'...
   MSG_FALTA: 'Oi, {nome}! Aqui é {prof}, do Orla. Sentimos sua falta no treino {dia}. Está tudo bem por aí? Quando quiser, te esperamos na praia.',
@@ -109,15 +109,7 @@ function instalar() {
     [['T6', 'Manhã 6h', 'Douglas', 'seg,ter,qua,qui,sex', '06:00'], ['T7', 'Manhã 7h', 'Estagiário', 'seg,ter,qua,qui,sex', '07:00'], ['T19', 'Noite 19h', 'Douglas', 'seg,ter,qua,qui,sex', '19:00']]
       .forEach(r => tur.appendRow(r.concat('Sim')));
   }
-  // Bloco do professor (11/12/2026): quem ainda não tem professor herda o professor da sua turma antiga
-  const al = ss.getSheetByName('Alunos'), profT = {};
-  turmas_().forEach(t => profT[t.id] = t.prof);
-  if (al.getLastRow() > 1) {
-    const rg = al.getRange(2, 1, al.getLastRow() - 1, 12), v = rg.getDisplayValues();
-    let mudou = false;
-    v.forEach(r => { if (r[0] && !String(r[11]).trim() && profT[r[3]]) { r[11] = profT[r[3]]; mudou = true; } });
-    if (mudou) al.getRange(2, 12, v.length, 1).setValues(v.map(r => [r[11]]));
-  }
+  // Bloco do professor: aluno sem professor fica em "Sem professor" até um professor adicioná-lo (sem herdar da turma antiga).
   // Aula de sábado (aberta a todos, por lista de check-in): cria a turma se ainda não existir. A direção define o professor na aba Equipe.
   if (!turmas_().some(t => t.tipo === 'Sábado')) tur.appendRow(['TSAB', 'Sábado 7h', '', 'sáb', '07:00', 'Sim', 'Sábado']);
   const padrao = ss.getSheetByName('Sheet1') || ss.getSheetByName('Página1') || ss.getSheetByName('Folha1');
