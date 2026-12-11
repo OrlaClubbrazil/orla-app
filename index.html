@@ -85,6 +85,8 @@ input:focus,select:focus{border-color:var(--ink);outline:none}
 .sab p{margin:8px 0 12px}.sab small{display:block;color:var(--g);font-size:13px;margin-top:10px}
 .sabb{margin-top:14px}
 .g2 input.lido{background:#fffbe6;border-color:var(--y)}
+.g2 input.susp{background:#fff0f0;border-color:#c62828}
+.aviso{display:block;color:#c62828;font-size:12px;margin-top:4px;line-height:1.25}
 .meuprof{display:flex;align-items:center;gap:8px;margin:10px 0 4px;font-size:15px}.meuprof .ci{width:12px;height:12px;border-radius:50%;background:var(--ink);display:inline-block}
 .lx{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border:1.5px solid var(--line);border-radius:50%;background:#fff;color:var(--g);flex:none;cursor:pointer}
 .lx:active{border-color:var(--ink);color:var(--ink)}
@@ -1530,22 +1532,43 @@ function formBio(a, h, depois) {
     <div class="msg" id="bm"></div>
     <div class="row"><button class="btn out" id="bc">Cancelar</button><button class="btn" id="bs" style="flex:1">Salvar medição</button></div>`, (d, fechar) => {
     d.querySelector('#bc').onclick = fechar;
-    let arq = null;
+    let arq = null, okLeitura = {};
+    // Campo suspeito (vermelho): não confirmado por uma segunda fonte do relatório ou mudou muito desde a última medição
+    const LIM = { peso: 5, gordura: 4, massaGorda: 4, massaMuscular: 4, musculoEsq: 3, agua: 4, visceral: 2, tmb: 150 };
+    const suspeitos = () => BIO.map(([k, nm, u]) => {
+      const i = d.querySelector('#b_' + k), val = parseFloat(i.value.replace(',', '.'));
+      let motivo = '';
+      if (i.value.trim() && !isNaN(val) && ult[k] != null && Math.abs(val - ult[k]) > LIM[k]) motivo = `mudou ${fmtN(Math.abs(val - ult[k]), u)} desde a última (${fmtN(ult[k], u)})`;
+      else if (i.classList.contains('lido') && !okLeitura[k]) motivo = k === 'visceral' ? 'só aparece uma vez no relatório: confira' : 'não bateu com o resto do relatório: confira';
+      const av = i.parentNode.querySelector('.aviso'); if (av) av.remove();
+      i.classList.toggle('susp', !!motivo);
+      if (motivo) i.insertAdjacentHTML('afterend', `<small class="aviso">${esc(motivo)}</small>`);
+      return motivo ? nm : '';
+    }).filter(Boolean);
+    d.querySelectorAll('.g2 input').forEach(i => i.addEventListener('change', suspeitos));
     d.querySelector('#bf').onchange = async e => {
       const f = e.target.files[0], bl = d.querySelector('#bl'); if (!f) return;
-      d.querySelectorAll('.g2 input').forEach(i => i.classList.remove('lido'));
+      d.querySelectorAll('.g2 input').forEach(i => i.classList.remove('lido')); okLeitura = {};
       try {
         arq = await lerArquivo(f, 2000);
         if (f.type === 'application/pdf') { bl.textContent = 'PDF anexado. A leitura automática funciona com imagem; digite os números.'; return; }
         bl.textContent = 'Lendo os números da imagem…'; d.querySelector('#bs').disabled = true;
         const r = await api('lerBio', S.token, arq);
+        okLeitura = r.ok || {};
         BIO.forEach(([k]) => { const v = r.valores[k], i = d.querySelector('#b_' + k); if (v != null) { i.value = String(v).replace('.', ','); i.classList.add('lido'); } });
         if (r.data && r.data <= hojeISO()) d.querySelector('#bd').value = r.data;
-        bl.innerHTML = r.lidos >= 8 ? '<b>Li os 8 números.</b> Confira com a imagem antes de salvar.' : r.lidos ? `<b>Li ${r.lidos} de 8.</b> Complete os que ficaram em branco e confira os outros.` : 'Não consegui ler esta imagem. Digite os números.';
+        const sus = suspeitos();
+        bl.innerHTML = !r.lidos ? 'Não consegui ler esta imagem. Digite os números.'
+          : `<b>Li ${r.lidos} de 8${r.confirmados ? ' · ' + r.confirmados + ' conferidos pelo próprio relatório' : ''}.</b> ${sus.length ? 'Confira com a imagem os campos em vermelho.' : 'Confira com a imagem antes de salvar.'}${r.lidos < 8 ? ' Complete os que ficaram em branco.' : ''}`;
       } catch (err) { bl.textContent = erroTxt(err) || 'Não consegui ler a imagem. Digite os números.'; }
       finally { d.querySelector('#bs').disabled = false; }
     };
     d.querySelector('#bs').onclick = async () => {
+      const sus = suspeitos(), cf = d.querySelector('#bconf');
+      if (sus.length && !(cf && cf.checked)) {
+        if (!cf) d.querySelector('#bm').insertAdjacentHTML('beforebegin', `<label class="toggle" style="margin:4px 0 10px"><input type="checkbox" id="bconf"> Conferi com a imagem: ${esc(sus.join(', '))}</label>`);
+        d.querySelector('#bm').textContent = 'Confira os campos em vermelho e marque a caixa acima para salvar.'; return;
+      }
       const b = d.querySelector('#bs'); b.disabled = true; b.textContent = 'Salvando…';
       try {
         const bio = { alunoId: a.id, data: d.querySelector('#bd').value, arquivo: arq || await lerArquivo(d.querySelector('#bf').files[0]) };
@@ -2276,7 +2299,7 @@ const Demo = (() => {
     apagarComentario(tk, cid) { const q = quem(tk), c = db.coments.find(x => x.id === cid); if (c.autor !== q.chave && !q.equipe) throw new Error('Sem permissão.'); c.oculto = true; grava(); return F.comentarios(tk, c.post); },
     moderarPost(tk, id) { const q = quem(tk), x = db.posts.find(p => p.id === id); if (x.autor !== q.chave && !q.equipe) throw new Error('Sem permissão.'); x.oculto = true; grava(); return true; },
     verArquivo() { return null; },
-    lerBio() { return { valores: { peso: 70.2, gordura: 24.1, massaGorda: 16.9, massaMuscular: 50.3, musculoEsq: 30.2, agua: 55.4, visceral: 6, tmb: 1520 }, data: hojeISO(), lidos: 8 }; },
+    lerBio() { return { valores: { peso: 70.2, gordura: 24.1, massaGorda: 16.9, massaMuscular: 50.3, musculoEsq: 30.2, agua: 55.4, visceral: 6, tmb: 1520 }, ok: { peso: true, gordura: true, massaGorda: true, massaMuscular: true, musculoEsq: true, agua: false, visceral: false, tmb: true }, data: hojeISO(), lidos: 8, confirmados: 6 }; },
     sabadoAluno(tk) { aDemo(tk); const hj = hojeISO(), dw = diaSemana(hj), data = somaDias(hj, dw === 6 ? 7 : 6 - dw), r = (db.sabado || {})[data] || {}, a = aDemo(tk); return { ativo: true, data, horario: '07:00', aberto: !(dw === 5 && new Date().getHours() >= 20), resposta: (r[a.id] || {}).resposta || '', total: Object.values(r).filter(x => x.resposta === 'Vou').length }; },
     responderSabado(tk, vai) { const a = aDemo(tk), x = F.sabadoAluno(tk); if (!x.aberto) throw new Error('A lista deste sábado já fechou.'); ((db.sabado = db.sabado || {})[x.data] = db.sabado[x.data] || {})[a.id] = { resposta: vai ? 'Vou' : 'Não vou', por: 'aluno' }; grava(); return F.sabadoAluno(tk); },
     listaSabado(tk, data) { eu(tk); const hj = hojeISO(), dw = diaSemana(hj); data = data || somaDias(hj, dw === 6 ? 0 : 6 - dw); const r = (db.sabado || {})[data] || {}, it = id => { const a = db.alunos.find(x => x.id === id) || { nome: id }; return { id, nome: a.nome, tel: a.tel, por: r[id].por }; }, o = (x, y) => x.nome.localeCompare(y.nome, 'pt'), ids = Object.keys(r).filter(id => (db.alunos.find(x => x.id === id) || {}).ativo); const prox = somaDias(hj, dw === 6 ? 7 : 6 - dw); return { data, horario: '07:00', turma: 'T5', aberto: data === prox && !(dw === 5 && new Date().getHours() >= 20), vao: ids.filter(i => r[i].resposta === 'Vou').map(it).sort(o), naoVao: ids.filter(i => r[i].resposta === 'Não vou').map(it).sort(o) }; },

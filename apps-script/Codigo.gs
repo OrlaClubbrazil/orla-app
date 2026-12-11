@@ -541,37 +541,53 @@ function ocrDrive_(blob) {
     UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id, { method: 'delete', headers: H, muteHttpExceptions: true });
   }
 }
-/* === LEITURA DO RELATÓRIO FITDAYS (texto do OCR -> 8 medidas) === */
+/* === LEITURA DO RELATÓRIO FITDAYS (texto do OCR -> 8 medidas + conferência) ===
+   O relatório do Fitdays repete cada número de outro jeito (kg e % do peso, peso livre de gordura, IMC x altura,
+   taxa metabólica pela massa magra). Um campo só fica "confirmado" quando duas fontes batem; os outros vão para conferência. */
 function lerFitdays(txt) {
   const t = String(txt || '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/(\d),(\d)/g, '$1.$2');
   const n = v => v == null ? null : parseFloat(String(v).replace(/[^\d.]/g, ''));
   // OCR às vezes perde o ponto decimal (28.1 vira 281): divide por 10 até caber na faixa plausível
   const faixa = (v, min, max) => { if (v == null || isNaN(v)) return null; for (let k = 0; k < 3; k++) { if (v >= min && v <= max) return Math.round(v * 10) / 10; v /= 10; } return null; };
-  const achar = (re, i = 1) => { const m = t.match(re); return m ? n(m[i]) : null; };
-  const NUM = '(\\d{1,4}(?:\\.\\d)?)', FX = '\\s*\\(?[^)\\n]{0,14}\\)?\\s*';
-  const linha = rot => new RegExp(rot + '\\s*:?\\s*' + NUM + FX + NUM + '?', 'i');
-  const r = {};
-  const peso = t.match(linha('(?:^|\\n|\\s)Peso(?!\\s*[-(a-z])'));
-  const gorda = t.match(linha('Massa\\s+gorda(?!\\s*\\()'));
-  const agua = t.match(linha('[ÁA]gua\\s+corporal'));
-  r.peso = faixa(n(peso && peso[1]), 25, 250);
-  r.massaGorda = faixa(n(gorda && gorda[1]), 1, 150);
-  r.massaMuscular = faixa(achar(/Massa\s+muscular(?!\s*\()\s*:?\s*(\d{1,4}(?:\.\d)?)/i), 10, 150);
-  r.musculoEsq = faixa(achar(/M[úu]sculo\s+esquel[ée]tico(?!\s*\()\s*:?\s*(\d{1,4}(?:\.\d)?)/i), 5, 90);
-  r.gordura = faixa(n(gorda && gorda[2]), 3, 70);
-  r.agua = faixa(n(agua && agua[2]), 25, 80);
-  r.visceral = faixa(achar(/gordura\s+visceral\s*:?\s*(\d{1,3}(?:\.\d)?)/i), 1, 40);
-  r.tmb = faixa(achar(/metab[óo]lica\s+basal\s*:?\s*(\d{3,4})/i), 700, 4000);
-  // Conferências: % calculado pelos kg quando a leitura falha ou não bate
-  if (r.peso && r.massaGorda) { const c = Math.round(r.massaGorda / r.peso * 1000) / 10; if (!r.gordura || Math.abs(r.gordura - c) > 2) r.gordura = c; }
-  const aguaKg = faixa(n(agua && agua[1]), 10, 120);
-  if (r.peso && aguaKg) { const c = Math.round(aguaKg / r.peso * 1000) / 10; if (!r.agua || Math.abs(r.agua - c) > 2) r.agua = c; }
-  if (r.musculoEsq && r.massaMuscular && r.musculoEsq >= r.massaMuscular) r.musculoEsq = null;
-  if (r.massaMuscular && r.peso && r.massaMuscular >= r.peso) r.massaMuscular = null;
+  const NUM = '(\\d{1,4}(?:\\.\\d)?)';
+  // linha da tabela: rótulo, medição (kg), faixa (a-b) e proporção do peso (%)
+  const linha = rot => t.match(new RegExp(rot + '\\s*:?\\s*' + NUM + '\\s*\\(?[^)\\n]{0,14}\\)?\\s*' + NUM + '?', 'i')) || [];
+  const achar = (re, min, max) => { const m = t.match(re); return m ? faixa(n(m[1]), min, max) : null; };
+  const lp = linha('(?:^|\\n|\\s)Peso(?![\\s(]*(?:kg|-|alvo|corporal|atual))'), lg = linha('Massa\\s+gorda(?!\\s*\\()'), la = linha('[ÁA]gua\\s+corporal'),
+    lm = linha('Massa\\s+muscular(?!\\s*\\()'), le = linha('M[úu]sculo\\s+esquel[ée]tico(?!\\s*\\()');
+  const v = {
+    peso: faixa(n(lp[1]), 25, 250), massaGorda: faixa(n(lg[1]), 1, 150), gordura: faixa(n(lg[2]), 3, 70),
+    massaMuscular: faixa(n(lm[1]), 10, 150), musculoEsq: faixa(n(le[1]), 5, 90), agua: faixa(n(la[2]), 25, 80),
+    visceral: achar(/gordura\s+visceral\s*:?\s*(\d{1,2}(?:\.\d)?)/i, 1, 40), tmb: achar(/metab[óo]lica\s+basal\s*:?\s*(\d{3,4})/i, 700, 4000)
+  };
+  const x = {   // segundas fontes
+    aguaKg: faixa(n(la[1]), 10, 120), pMusc: faixa(n(lm[2]), 20, 95), pEsq: faixa(n(le[2]), 10, 70),
+    livre: achar(/livre\s+de\s+gordura\s*:?\s*(\d{2,3}(?:\.\d)?)/i, 15, 200),
+    altura: achar(/Altura\s*:?\s*(\d{3}(?:\.\d)?)\s*cm/i, 120, 220), imc: achar(/IMC\s*(?:\(kg\/m.?\))?\s*:?\s*(\d{2}\.\d)\b/i, 12, 60)
+  };
+  const perto = (a, b, tol) => a != null && b != null && Math.abs(a - b) <= tol;
+  const pct = (kg, p) => kg != null && p ? kg / p * 100 : null;
+  const ok = {};
+  // peso: IMC x altura², ou massa gorda + peso livre de gordura
+  ok.peso = perto(v.peso, x.imc && x.altura ? x.imc * Math.pow(x.altura / 100, 2) : null, 0.7) || perto(v.peso, v.massaGorda != null && x.livre ? v.massaGorda + x.livre : null, 0.3)
+    || perto(pct(v.massaGorda, v.peso), v.gordura, 0.3) || perto(pct(v.massaMuscular, v.peso), x.pMusc, 0.3);
+  ok.massaGorda = perto(pct(v.massaGorda, v.peso), v.gordura, 0.3) || perto(v.massaGorda, v.peso != null && x.livre ? v.peso - x.livre : null, 0.3);
+  ok.gordura = perto(pct(v.massaGorda, v.peso), v.gordura, 0.3);
+  ok.massaMuscular = perto(pct(v.massaMuscular, v.peso), x.pMusc, 0.3);
+  ok.musculoEsq = perto(pct(v.musculoEsq, v.peso), x.pEsq, 0.3);
+  ok.agua = perto(pct(x.aguaKg, v.peso), v.agua, 0.3);
+  // Taxa metabólica do Fitdays segue a massa magra (Katch-McArdle: 370 + 21,6 x massa livre de gordura)
+  const magra = x.livre || (v.peso != null && v.massaGorda != null ? v.peso - v.massaGorda : null);
+  ok.tmb = perto(v.tmb, magra ? 370 + 21.6 * magra : null, 15);
+  ok.visceral = false;   // não aparece em outro lugar do relatório: sempre conferir
+  // Leitura falhou num campo mas as outras fontes permitem calcular
+  if (v.gordura == null && v.massaGorda != null && v.peso) v.gordura = Math.round(pct(v.massaGorda, v.peso) * 10) / 10;
+  if (v.agua == null && x.aguaKg && v.peso) v.agua = Math.round(pct(x.aguaKg, v.peso) * 10) / 10;
+  if (v.massaGorda == null && v.peso != null && x.livre) { v.massaGorda = Math.round((v.peso - x.livre) * 10) / 10; }
+  if (v.musculoEsq != null && v.massaMuscular != null && v.musculoEsq >= v.massaMuscular) { ok.musculoEsq = false; ok.massaMuscular = false; }
   const d = t.match(/teste\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})/i);
-  const data = d ? `${d[3]}-${d[2]}-${d[1]}` : '';
-  const lidos = Object.keys(r).filter(k => r[k] != null).length;
-  return { valores: r, data, lidos };
+  const lidos = Object.keys(v).filter(k => v[k] != null).length, confirmados = Object.keys(ok).filter(k => ok[k] && v[k] != null).length;
+  return { valores: v, ok, data: d ? `${d[3]}-${d[2]}-${d[1]}` : '', lidos, confirmados };
 }
 /* === fim da leitura Fitdays === */
 
