@@ -55,6 +55,7 @@ const ABAS = {
   Testes3km: ['ID', 'Data', 'Aluno', 'Tempo', 'Observação', 'Professor'],
   // Check-in da aula de sábado: uma linha por aluno e sábado. Resposta = Vou / Não vou. Por = aluno ou nome do professor.
   Recados: ['ID', 'Publicado em', 'Por', 'Recado', 'Fixado até', 'Apagado'],
+  Avatares: ['Chave', 'Foto', 'Atualizado em'],
   Sorteios: ['Mês', 'Sorteado em', 'Vencedor (ID)', 'Vencedor', 'Treinos no mês', 'Participantes', 'Lista de participantes'],
   Sabado: ['Data do sábado', 'Aluno', 'Nome', 'Resposta', 'Atualizado em', 'Por'],
   Bio: ['ID', 'Data', 'Aluno', 'Peso (kg)', 'Gordura (%)', 'Massa gorda (kg)', 'Massa muscular (kg)', 'Músculo esquelético (kg)', 'Água (%)', 'Gordura visceral', 'Taxa metabólica (kcal)', 'Arquivo', 'Professor']
@@ -79,7 +80,7 @@ function doGet() {
 const API = ['entrar', 'carregar', 'abrirChamada', 'salvarChamada', 'salvarAluno', 'salvarTurma', 'salvarProfessor', 'relatorio',
   'historicoAluno', 'salvarAvaliacao', 'salvarBio', 'acessoAluno', 'entrarAluno', 'meuPainel', 'verArquivo', 'ranking', 'mural', 'fotoMural', 'postar', 'curtir', 'moderarPost', 'comentarios', 'comentar', 'apagarComentario',
   'minhaCorrida', 'registrarCorrida', 'apagarCorrida', 'salvarTeste3k', 'turmasCadastro', 'cadastrarAluno', 'salvarCodigo',
-  'sabadoAluno', 'responderSabado', 'listaSabado', 'marcarSabado', 'assumirAluno', 'lerBio', 'moverBloco', 'recados', 'publicarRecado', 'apagarRecado', 'salvarNascimento'];
+  'sabadoAluno', 'responderSabado', 'listaSabado', 'marcarSabado', 'assumirAluno', 'lerBio', 'moverBloco', 'recados', 'publicarRecado', 'apagarRecado', 'salvarNascimento', 'salvarAvatar'];
 function doPost(e) {
   let out;
   try {
@@ -681,7 +682,7 @@ function meuPainel(token) {
   Object.keys(dias).forEach(d => { const m = d.slice(0, 7); treinosMes[m] = (treinosMes[m] || 0) + 1; });
   const t = turmas_().find(x => x.id === a.turma);
   return {
-    nome: a.nome, turma: t ? t.nome : '', professor: a.professor, desde: a.desde, modalidade: a.modalidade,
+    nome: a.nome, foto: avatares_()['A:' + a.id] || '', turma: t ? t.nome : '', professor: a.professor, desde: a.desde, modalidade: a.modalidade,
     treinosMes: treinosMes,
     avaliacoes: avaliacoes_(a.id).map(x => { delete x.prof; return x; }),
     bios: bios_(a.id).map(x => { delete x.prof; return x; }),
@@ -952,6 +953,26 @@ function apagarRecado(token, id) {
   return recados(token);
 }
 
+/* ---------- foto de perfil (Pedro, 15/12) ---------- */
+// Miniatura quadrada (160 px, JPEG) feita no celular, guardada como texto na aba Avatares. Chave = 'A:id' do aluno ou 'P:nome' da equipe.
+function avatares_() {
+  const m = {};
+  if (aba_('Avatares')) linhas_('Avatares').forEach(r => { if (r[0] && r[1]) m[r[0]] = r[1]; });
+  return m;
+}
+function salvarAvatar(token, foto) {
+  const q = quem_(token);
+  foto = String(foto || '');
+  if (foto && (!/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(foto) || foto.length > 45000)) throw new Error('Foto inválida. Tente outra imagem.');
+  return comTrava_(() => {
+    const a = abaMural_('Avatares'), L = a.getLastRow() > 1 ? a.getRange(2, 1, a.getLastRow() - 1, 1).getDisplayValues().map(r => r[0]) : [];
+    const i = L.indexOf(q.chave), agora = Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd HH:mm');
+    if (i >= 0) a.getRange(i + 2, 2, 1, 2).setValues([[foto, agora]]);
+    else if (foto) a.appendRow([q.chave, foto, agora]);
+    return true;
+  });
+}
+
 /* ---------- mural de fotos (alunos e equipe) ---------- */
 
 // Quem está usando: aluno (token ALUNO:) ou alguém da equipe
@@ -988,11 +1009,13 @@ function mural(token, antesDe) {
   if (antesDe) { const i = L.findIndex(r => r[0] === antesDe); if (i >= 0) L = L.slice(i + 1); }
   const pg = L.slice(0, 12);
   const nCom = {}; comentariosVisiveis_().forEach(r => nCom[r[1]] = (nCom[r[1]] || 0) + 1);
+  const avs = avatares_(), av = {}, avk = {};       // cada foto de perfil vai uma vez só por página
+  pg.forEach(r => { if (avs[r[3]] && !(r[3] in avk)) { avk[r[3]] = 'k' + Object.keys(avk).length; av[avk[r[3]]] = avs[r[3]]; } });
   return {
-    eu: q.chave, equipe: q.equipe, fim: L.length <= 12,
+    eu: q.chave, equipe: q.equipe, fim: L.length <= 12, av, meuAv: avs[q.chave] || '',
     posts: pg.map(r => {
       const c = String(r[7] || '').split(',').filter(Boolean), au = nomeAutor_(r[3], alunos);
-      return { id: r[0], data: r[1], hora: r[2], autor: au.nome, equipe: au.equipe, meu: r[3] === q.chave, legenda: r[4], curtidas: c.length, curti: c.indexOf(q.chave) >= 0, comentarios: nCom[r[0]] || 0 };
+      return { id: r[0], data: r[1], hora: r[2], autor: au.nome, ak: avk[r[3]] || '', equipe: au.equipe, meu: r[3] === q.chave, legenda: r[4], curtidas: c.length, curti: c.indexOf(q.chave) >= 0, comentarios: nCom[r[0]] || 0 };
     })
   };
 }
@@ -1057,10 +1080,10 @@ function moderarPost(token, id) {
 /* comentários: sem pontos; autor apaga o seu, equipe oculta qualquer um */
 function comentariosVisiveis_() { return aba_('Comentarios') ? linhas_('Comentarios').filter(r => r[0] && !r[6]) : []; }
 function comentarios(token, postId) {
-  const q = quem_(token), alunos = alunos_();
+  const q = quem_(token), alunos = alunos_(), avs = avatares_();
   return comentariosVisiveis_().filter(r => r[1] === postId).sort((a, b) => (a[2] + a[3]) < (b[2] + b[3]) ? -1 : 1).map(r => {
     const au = nomeAutor_(r[4], alunos);
-    return { id: r[0], data: r[2], hora: r[3], autor: au.nome, equipe: au.equipe, texto: r[5], meu: r[4] === q.chave, pode: r[4] === q.chave || q.equipe };
+    return { id: r[0], data: r[2], hora: r[3], autor: au.nome, av: avs[r[4]] || '', equipe: au.equipe, texto: r[5], meu: r[4] === q.chave, pode: r[4] === q.chave || q.equipe };
   });
 }
 function comentar(token, postId, texto) {
