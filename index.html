@@ -196,7 +196,7 @@ nav button:nth-child(6) i{border-radius:0 50% 50% 0}
 .lk i{width:24px;height:24px;border:2px solid var(--ink);border-radius:50%;display:block;transition:background .15s}
 .lk.on i{background:var(--y);border-color:var(--y)}
 .lk.cm i{border-radius:12px 12px 12px 0}
-.lk.sh{flex:none}.lk.sh b{font-weight:500;font-size:14px}
+.shr{margin-top:12px;gap:8px}.lk.sh{flex:none}.lk.sh b{font-weight:500;font-size:14px}
 .cms{margin-top:8px;background:var(--soft);border-radius:14px;padding:4px 12px 12px}
 .cmt{padding:9px 0;border-bottom:1px solid #e4e4e1;font-size:15px;line-height:1.35}
 .cmt b{font-weight:600}
@@ -872,6 +872,7 @@ function kmMesesHTML(porMes) {
 }
 function evolucaoHTML(d, ehAluno) {
   const av = d.avaliacoes || [], bi = d.bios || [];
+  if (ehAluno) S.evo = d;
   const c = d.corrida, mod = d.modalidade || 'Funcional';
   const corridaHTML = !ehAluno && c && (correMod(mod) || c.testes.length || c.corridas.length) ? `${testeHTML(c.testes, false)}
     <h2><span class="sq" style="border-radius:50%"></span>Km lançados por mês</h2>${kmMesesHTML(c.porMes)}` : '';
@@ -890,15 +891,16 @@ function evolucaoHTML(d, ehAluno) {
   return `
     <h2><span class="sq"></span>Força nos exercícios base</h2>
     <p class="sub" style="margin-top:-4px">Carga para 4 a 6 repetições, a cada avaliação trimestral.</p>
-    ${av.length ? `<div class="cds">${forca}</div>` : `<p class="empty">${ehAluno ? 'Sua primeira avaliação de força aparece aqui.' : 'Nenhuma avaliação de força ainda.'}</p>`}
+    ${av.length ? `<div class="cds">${forca}</div>${ehAluno ? `<button class="btn out full shr" data-shr="forca">${SHARE_ICON}Compartilhar minha força</button>` : ''}` : `<p class="empty">${ehAluno ? 'Sua primeira avaliação de força aparece aqui.' : 'Nenhuma avaliação de força ainda.'}</p>`}
     <h2><span class="sq" style="border-radius:50%"></span>Composição corporal</h2>
-    ${bi.length ? `<div class="cds">${graf}</div>${tabela}
+    ${bi.length ? `<div class="cds">${graf}</div>${tabela}${ehAluno ? `<button class="btn out full shr" data-shr="bio">${SHARE_ICON}Compartilhar minha evolução</button>` : ''}
       ${ultima.arquivo ? `<button class="btn out full" data-arq="${ultima.id}" style="margin-top:12px">Ver relatório completo de ${mesAno(ultima.data)}</button>` : ''}`
       : `<p class="empty">${ehAluno ? 'Sua bioimpedância aparece aqui depois da primeira medição.' : 'Nenhuma bioimpedância ainda.'}</p>`}${corridaHTML}`;
 }
 
 function ligarEvolucao(raiz, token) {
   desenharFigs(raiz);
+  raiz.querySelectorAll('[data-shr]').forEach(b => b.onclick = () => b.dataset.shr === 'forca' ? compartilharCard(b, () => cardForca(S.evo)) : escolherBio(b));
   raiz.querySelectorAll('[data-arq]').forEach(b => b.onclick = async () => {
     b.disabled = true; const t = b.textContent; b.textContent = 'Abrindo…';
     try {
@@ -1852,10 +1854,102 @@ function postHTML(p, equipe) {
     <div class="pf" data-foto="${esc(p.id)}"><span>carregando foto…</span></div>
     <div class="pa"><button class="lk${p.curti ? ' on' : ''}" data-lk="${esc(p.id)}" aria-pressed="${p.curti}" aria-label="Curtir"><i></i><b>${p.curtidas || ''}</b></button>
       <button class="lk cm" data-cm="${esc(p.id)}" aria-label="Comentários"><i></i><b>${p.comentarios || ''}</b></button>
-      ${p.meu ? `<button class="lk sh" data-sh="${esc(p.id)}" aria-label="Compartilhar no Instagram ou WhatsApp"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/></svg><b>Compartilhar</b></button>` : ''}
+      ${p.meu ? `<button class="lk sh" data-sh="${esc(p.id)}" aria-label="Compartilhar no Instagram ou WhatsApp">${SHARE_ICON}<b>Compartilhar</b></button>` : ''}
       ${p.legenda ? `<p>${esc(p.legenda)}</p>` : ''}</div>
     <div class="cms hidden" data-cms="${esc(p.id)}"></div>
   </article>`;
+}
+const SHARE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/></svg>';
+async function compartilharBlob(blob, nome, txt) {
+  const arq = new File([blob], nome, { type: blob.type || 'image/jpeg' });
+  if (navigator.canShare && navigator.canShare({ files: [arq] })) {
+    try { await navigator.share({ files: [arq], text: txt }); } catch (e) { if (e && e.name !== 'AbortError') throw e; }
+  } else {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('Imagem salva. Agora é só postar no Instagram.');
+  }
+}
+/* ---------- card de resultado para stories (1080x1920, identidade Orla) ---------- */
+async function compartilharCard(b, gerar) {
+  b.disabled = true;
+  try {
+    const c = await gerar();
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
+    await compartilharBlob(blob, 'orla-resultado.png', 'Minha evolução no Orla Club Brazil. @orlaclubbrazil');
+  } catch (e) { toast('Não consegui gerar a imagem agora. Tente de novo.'); }
+  finally { b.disabled = false; }
+}
+function escolherBio(b) {
+  const bi = (S.evo && S.evo.bios) || [];
+  const tem = BIO.filter(([k]) => serie(bi, k).length);
+  const pad = ['massaMuscular', 'musculoEsq'];
+  folha(`<h3>O que entra na imagem?</h3>
+    <p class="sub">Escolha só o que você quer mostrar. Os outros números continuam só com você e a equipe.</p>
+    ${tem.map(([k, n, u]) => { const s = serie(bi, k); return `<label class="chk" style="display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)"><input type="checkbox" value="${k}"${pad.includes(k) ? ' checked' : ''}><span style="flex:1">${n}</span><b>${fmtN(s[s.length - 1].v, u)}</b></label>`; }).join('')}
+    <button class="btn full" id="bshr" style="margin-top:14px">${SHARE_ICON}Gerar imagem e compartilhar</button>`, (d, fechar) => {
+    d.querySelector('#bshr').onclick = async () => {
+      const ks = [...d.querySelectorAll('input:checked')].map(i => i.value);
+      if (!ks.length) return toast('Escolha pelo menos uma medida.');
+      fechar(); await compartilharCard(b, () => cardBio(S.evo, ks));
+    };
+  });
+}
+function cardBase(titulo, sub) {
+  const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  // composição Bauhaus no topo
+  g.fillStyle = '#f3f3f1'; g.fillRect(0, 0, W, 460);
+  g.fillStyle = '#111'; g.beginPath(); g.arc(230, 290, 150, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#f2c300'; g.beginPath(); g.moveTo(1080, 100); g.arc(1080, 100, 300, Math.PI / 2, Math.PI); g.closePath(); g.fill();
+  g.strokeStyle = '#111'; g.lineWidth = 10; g.strokeRect(450, 230, 170, 170);
+  g.fillStyle = '#9a9a9a'; g.beginPath(); g.arc(860, 460, 135, Math.PI, 0); g.fill();
+  return { c, g, W, H, titulo, sub };
+}
+function quebra(g, t, max) { const ps = t.split(' '), ls = []; let l = ''; ps.forEach(p => { const n = l ? l + ' ' + p : p; if (g.measureText(n).width > max && l) { ls.push(l); l = p; } else l = n; }); if (l) ls.push(l); return ls; }
+async function cardDesenhar(k, linhas) {
+  try { await Promise.all(['400', '500', '700'].map(w => document.fonts.load(w + ' 40px Outfit'))); } catch (e) { }
+  const { c, g, W, H } = k, F = (w, px) => `${w} ${px}px Outfit, sans-serif`, X = 84;
+  const logo = await new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = LOGO; });
+  if (logo) g.drawImage(logo, X, 530, 400, 104);
+  g.fillStyle = '#6e6e6e'; g.font = F(600, 30); g.letterSpacing = '6px'; g.fillText('MINHA EVOLUÇÃO', X, 740); g.letterSpacing = '0px';
+  let tam = 72; g.font = F(700, tam); while (tam > 52 && g.measureText(k.titulo).width > W - 2 * X) { tam -= 2; g.font = F(700, tam); }
+  g.fillStyle = '#111'; g.fillText(k.titulo, X, 826);
+  g.fillStyle = '#6e6e6e'; g.font = F(400, 38); g.fillText(k.sub, X, 890);
+  let y = 950;
+  const alt = Math.min(150, (1600 - y) / Math.max(1, linhas.length));
+  linhas.forEach(L => {
+    g.fillStyle = '#e2e2e2'; g.fillRect(X, y, W - 2 * X, 2);
+    const mid = y + alt / 2;
+    g.fillStyle = '#111'; g.font = F(500, 44); g.textAlign = 'left'; g.fillText(L.nome, X, L.nota ? mid - 6 : mid + 15);
+    if (L.nota) { g.font = F(400, 30); g.fillStyle = L.up ? '#111' : '#6e6e6e';
+      if (L.up) { g.fillStyle = '#f2c300'; g.beginPath(); g.arc(X + 9, mid + 29, 9, 0, Math.PI * 2); g.fill(); g.fillStyle = '#111'; g.fillText(L.nota, X + 28, mid + 39); }
+      else g.fillText(L.nota, X, mid + 39); }
+    g.font = F(700, 62); g.fillStyle = '#111'; g.textAlign = 'right'; g.fillText(L.valor, W - X, mid + 22); g.textAlign = 'left';
+    y += alt;
+  });
+  g.fillStyle = '#e2e2e2'; g.fillRect(X, y, W - 2 * X, 2);
+  // rodapé
+  g.fillStyle = '#111'; g.fillRect(0, 1640, W, 280);
+  g.fillStyle = '#fff'; g.font = F(500, 36); g.fillText('Porque a vida já é corrida.', X, 1712); g.fillText('O treino precisa ser encontro.', X, 1760);
+  g.fillStyle = '#9a9a9a'; g.font = F(400, 30); g.fillText('@orlaclubbrazil · Praia de Camburi', X, 1820);
+  g.fillStyle = '#f2c300'; g.beginPath(); g.arc(W - X - 40, 1740, 40, 0, Math.PI * 2); g.fill();
+  return c;
+}
+function cardForca(d) {
+  const av = d.avaliacoes || [], ult = av[av.length - 1];
+  const linhas = EXS.map(([k, n]) => { const s = serie(av, k); if (!s.length) return null;
+    const a = s[0].v, b = s[s.length - 1].v, dif = b - a;
+    return { nome: n, valor: fmtN(b, 'kg'), up: dif > 0, nota: s.length < 2 ? 'primeira avaliação' : dif > 0 ? `+${fmtN(dif, 'kg')} desde ${mesAno(s[0].d)}` : dif === 0 ? `mesma carga desde ${mesAno(s[0].d)}` : 'nova referência' }; }).filter(Boolean);
+  return cardDesenhar(cardBase('Força nos 5 exercícios base', `${primeiroNome(d.nome || '')} · avaliação de ${mesAno(ult.data)}`), linhas);
+}
+function cardBio(d, ks) {
+  const bi = d.bios || [], ult = bi[bi.length - 1];
+  const linhas = BIO.filter(([k]) => ks.includes(k)).map(([k, n, u]) => { const s = serie(bi, k); if (!s.length) return null;
+    const dif = s.length > 1 ? s[s.length - 1].v - s[0].v : null;
+    return { nome: n, valor: fmtN(s[s.length - 1].v, u), up: false, nota: dif == null ? 'primeira medição' : dif === 0 ? `igual a ${mesAno(s[0].d)}` : `${dif > 0 ? '+' : '−'}${fmtN(Math.abs(dif), u)} desde ${mesAno(s[0].d)}` }; }).filter(Boolean);
+  return cardDesenhar(cardBase('Composição corporal', `${primeiroNome(d.nome || '')} · medição de ${mesAno(ult.data)}`), linhas);
 }
 // Compartilhar a própria foto (Instagram, WhatsApp...): abre a tela de compartilhar do celular com o arquivo.
 // Sem suporte (computador ou navegador antigo): baixa a foto para postar depois.
@@ -1863,17 +1957,7 @@ async function compartilharFoto(id, b) {
   b.disabled = true;
   try {
     const src = FOTOS[id] || (FOTOS[id] = await api('fotoMural', tokenAtual(), id));
-    const blob = await (await fetch(src)).blob();
-    const nome = 'orla-' + id.toLowerCase() + '.jpg';
-    const arq = new File([blob], nome, { type: blob.type || 'image/jpeg' });
-    const txt = 'Treino no Orla Club Brazil, Praia de Camburi. @orlaclubbrazil';
-    if (navigator.canShare && navigator.canShare({ files: [arq] })) {
-      try { await navigator.share({ files: [arq], text: txt }); } catch (e) { if (e && e.name !== 'AbortError') throw e; }
-    } else {
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome;
-      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      toast('Foto salva. Agora é só postar no Instagram.');
-    }
+    await compartilharBlob(await (await fetch(src)).blob(), 'orla-' + id.toLowerCase() + '.jpg', 'Treino no Orla Club Brazil, Praia de Camburi. @orlaclubbrazil');
   } catch (e) { toast('Não consegui compartilhar agora. Tente de novo.'); }
   finally { b.disabled = false; }
 }
@@ -2631,7 +2715,7 @@ const Demo = (() => {
 /* ---------- atualização automática (versão hospedada) ----------
    A cada publicação, VERSAO aqui e o arquivo version.json mudam juntos. Ao abrir o app ou voltar para ele,
    compara com o version.json publicado e recarrega sozinho (o login fica salvo no aparelho). */
-const VERSAO = '202612161746';
+const VERSAO = '202612161749';
 let versaoT = 0;
 async function checarVersao() {
   if (!API_URL || Date.now() - versaoT < 60000) return;
