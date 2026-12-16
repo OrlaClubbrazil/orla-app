@@ -190,6 +190,7 @@ nav button:nth-child(6) i{border-radius:0 50% 50% 0}
 .lk i{width:24px;height:24px;border:2px solid var(--ink);border-radius:50%;display:block;transition:background .15s}
 .lk.on i{background:var(--y);border-color:var(--y)}
 .lk.cm i{border-radius:12px 12px 12px 0}
+.lk.sh{flex:none}.lk.sh b{font-weight:500;font-size:14px}
 .cms{margin-top:8px;background:var(--soft);border-radius:14px;padding:4px 12px 12px}
 .cmt{padding:9px 0;border-bottom:1px solid #e4e4e1;font-size:15px;line-height:1.35}
 .cmt b{font-weight:600}
@@ -1845,9 +1846,30 @@ function postHTML(p, equipe) {
     <div class="pf" data-foto="${esc(p.id)}"><span>carregando foto…</span></div>
     <div class="pa"><button class="lk${p.curti ? ' on' : ''}" data-lk="${esc(p.id)}" aria-pressed="${p.curti}" aria-label="Curtir"><i></i><b>${p.curtidas || ''}</b></button>
       <button class="lk cm" data-cm="${esc(p.id)}" aria-label="Comentários"><i></i><b>${p.comentarios || ''}</b></button>
+      ${p.meu ? `<button class="lk sh" data-sh="${esc(p.id)}" aria-label="Compartilhar no Instagram ou WhatsApp"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/></svg><b>Compartilhar</b></button>` : ''}
       ${p.legenda ? `<p>${esc(p.legenda)}</p>` : ''}</div>
     <div class="cms hidden" data-cms="${esc(p.id)}"></div>
   </article>`;
+}
+// Compartilhar a própria foto (Instagram, WhatsApp...): abre a tela de compartilhar do celular com o arquivo.
+// Sem suporte (computador ou navegador antigo): baixa a foto para postar depois.
+async function compartilharFoto(id, b) {
+  b.disabled = true;
+  try {
+    const src = FOTOS[id] || (FOTOS[id] = await api('fotoMural', tokenAtual(), id));
+    const blob = await (await fetch(src)).blob();
+    const nome = 'orla-' + id.toLowerCase() + '.jpg';
+    const arq = new File([blob], nome, { type: blob.type || 'image/jpeg' });
+    const txt = 'Treino no Orla Club Brazil, Praia de Camburi. @orlaclubbrazil';
+    if (navigator.canShare && navigator.canShare({ files: [arq] })) {
+      try { await navigator.share({ files: [arq], text: txt }); } catch (e) { if (e && e.name !== 'AbortError') throw e; }
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast('Foto salva. Agora é só postar no Instagram.');
+    }
+  } catch (e) { toast('Não consegui compartilhar agora. Tente de novo.'); }
+  finally { b.disabled = false; }
 }
 async function carregarFotos(raiz) {
   const els = [...raiz.querySelectorAll('[data-foto]:not([data-ok])')];
@@ -1971,6 +1993,7 @@ function ligarPosts(box) {
     try { const r = await api('curtir', tokenAtual(), b.dataset.lk); b.classList.toggle('on', r.curti); n.textContent = r.curtidas || ''; }
     catch (e) { b.classList.toggle('on', !on); n.textContent = atual || ''; toast(erroTxt(e)); }
   }; });
+  box.querySelectorAll('[data-sh]:not([data-l])').forEach(b => { b.setAttribute('data-l', '1'); b.onclick = () => compartilharFoto(b.dataset.sh, b); });
   box.querySelectorAll('[data-cm]:not([data-l])').forEach(b => { b.setAttribute('data-l', '1'); b.onclick = async () => {
     const id = b.dataset.cm, box2 = document.querySelector(`[data-cms="${CSS.escape(id)}"]`);
     if (!box2.classList.contains('hidden')) return box2.classList.add('hidden');
@@ -2602,7 +2625,7 @@ const Demo = (() => {
 /* ---------- atualização automática (versão hospedada) ----------
    A cada publicação, VERSAO aqui e o arquivo version.json mudam juntos. Ao abrir o app ou voltar para ele,
    compara com o version.json publicado e recarrega sozinho (o login fica salvo no aparelho). */
-const VERSAO = '202612160708';
+const VERSAO = '202612161746';
 let versaoT = 0;
 async function checarVersao() {
   if (!API_URL || Date.now() - versaoT < 60000) return;
