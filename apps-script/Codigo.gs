@@ -140,7 +140,7 @@ function entrar(nome, pin) {
   const tent = Number(cache.get(chave) || 0);
   if (tent >= 5) throw new Error('Muitas tentativas. Espere 10 minutos.');
   const p = professores_().find(x => x.nome.toLowerCase() === nome.toLowerCase() && x.ativo);
-  if (!p || String(p.pin) !== String(pin || '').trim()) {
+  if (!p || !p.pin || p.pin !== pinN_(pin)) {
     cache.put(chave, String(tent + 1), 600);
     throw new Error('Nome ou PIN não conferem.');
   }
@@ -186,7 +186,7 @@ const sim_ = v => !/^(n|não|nao|0|false)$/i.test(String(v).trim());
 
 function professores_() {
   return linhas_('Professores').filter(r => r[0]).map(r => ({
-    nome: String(r[0]).trim(), pin: String(r[1]).trim(),
+    nome: String(r[0]).trim(), pin: pinN_(r[1]),
     direcao: /dire/i.test(r[2]), ativo: sim_(r[3])
   }));
 }
@@ -194,7 +194,7 @@ function turmas_() {
   return linhas_('Turmas').filter(r => r[0]).map(r => ({ id: r[0], nome: r[1], prof: String(r[2]).trim(), dias: r[3], horario: r[4], ativa: sim_(r[5]), tipo: tipo_(r[6]) }));
 }
 function alunos_() {
-  return linhas_('Alunos').filter(r => r[0]).map(r => ({ id: r[0], nome: r[1], tel: r[2], turma: r[3], ativo: sim_(r[4]), desde: r[5], por: r[6], pin: String(r[7] || '').trim(), sexo: r[8], nivel: r[9], modalidade: modalidade_(r[10]), professor: String(r[11] || '').trim(), nasc: nasc_(r[12]) }));
+  return linhas_('Alunos').filter(r => r[0]).map(r => ({ id: r[0], nome: r[1], tel: r[2], turma: r[3], ativo: sim_(r[4]), desde: r[5], por: r[6], pin: pinN_(r[7]), sexo: r[8], nivel: r[9], modalidade: modalidade_(r[10]), professor: String(r[11] || '').trim(), nasc: nasc_(r[12]) }));
 }
 // Período pela hora (fuso de São Paulo): M manhã (<12h), T tarde (12h-17h59), N noite
 function periodoHora_(h) { h = Number(h); return h < 12 ? 'M' : h < 18 ? 'T' : 'N'; }
@@ -651,6 +651,8 @@ function acessoAluno(token, alunoId, novo) {
 
 function soDigitos_(t) { return String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''); }
 
+// A planilha às vezes guarda o PIN como número e some o zero da frente (0904 vira 904). Compara sempre com 4 dígitos.
+function pinN_(v) { const s = String(v == null ? '' : v).trim().replace(/\.0+$/, ''); return /^\d{1,3}$/.test(s) ? s.padStart(4, '0') : s; }
 function entrarAluno(tel, pin) {
   const t = soDigitos_(tel);
   const cache = CacheService.getScriptCache();
@@ -658,7 +660,7 @@ function entrarAluno(tel, pin) {
   const tent = Number(cache.get(chave) || 0);
   if (tent >= 5) throw new Error('Muitas tentativas. Espere 10 minutos.');
   const a = alunos_().find(x => x.ativo && x.pin && soDigitos_(x.tel) === t);
-  if (!t || !a || a.pin !== String(pin || '').trim()) {
+  if (!t || !a || a.pin !== pinN_(pin)) {
     cache.put(chave, String(tent + 1), 600);
     throw new Error('WhatsApp ou PIN não conferem. Peça seu PIN ao professor.');
   }
