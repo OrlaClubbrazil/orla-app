@@ -1591,29 +1591,61 @@ function formTeste(a, h, depois) {
     };
   });
 }
-// Reduz a foto do relatório antes de enviar (lado maior 1600px, JPEG)
-function lerArquivo(f, lado = 1600) {
+/* ---------- abrir qualquer foto do celular (inclui HEIC do iPhone/Samsung) ---------- */
+// Devolve { img, w, h } pronto para desenhar no canvas. Tenta o decodificador do aparelho;
+// se ele não abrir HEIC/HEIF, converte com lib/heic2any.min.js (baixado só quando precisa).
+const ehHeic = async f => /hei[cf]/i.test(f.type || '') || /\.hei[cf]$/i.test(f.name || '') ||
+  /^ftyp(hei[cfmsx]|hev[cmsx]|mif1|msf1)/.test(await f.slice(4, 12).text().catch(() => ''));
+function decodificar(b) {
   return new Promise((ok, fail) => {
-    if (!f) return ok(null);
-    const rd = new FileReader();
-    rd.onerror = () => fail(new Error('Não consegui ler o arquivo.'));
-    rd.onload = () => {
-      if (f.type === 'application/pdf') {
-        if (f.size > 4e6) return fail(new Error('PDF maior que 4 MB.'));
-        return ok({ mime: f.type, base64: String(rd.result).split(',')[1] });
-      }
-      const im = new Image();
-      im.onload = () => {
-        const k = Math.min(1, lado / Math.max(im.width, im.height)), c = document.createElement('canvas');
-        c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
-        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-        ok({ mime: 'image/jpeg', base64: c.toDataURL('image/jpeg', .85).split(',')[1] });
-      };
-      im.onerror = () => fail(new Error('Formato de imagem não suportado.'));
-      im.src = rd.result;
-    };
-    rd.readAsDataURL(f);
+    const u = URL.createObjectURL(b), im = new Image();
+    im.onload = () => { ok({ img: im, w: im.naturalWidth, h: im.naturalHeight, fim: () => URL.revokeObjectURL(u) }); };
+    im.onerror = () => { URL.revokeObjectURL(u); fail(new Error('decode')); };
+    im.src = u;
   });
+}
+let heicLib = null;
+function carregarHeic() {
+  if (window.heic2any) return Promise.resolve(window.heic2any);
+  return heicLib = heicLib || new Promise((ok, fail) => {
+    const sc = document.createElement('script'); sc.src = 'lib/heic2any.min.js';
+    sc.onload = () => window.heic2any ? ok(window.heic2any) : fail(new Error('heic'));
+    sc.onerror = () => { heicLib = null; fail(new Error('heic')); };
+    document.head.appendChild(sc);
+  });
+}
+async function abrirImagem(f) {
+  if (!f) throw new Error('Escolha uma imagem.');
+  if (f.type && !/^image\//.test(f.type) && !(await ehHeic(f))) throw new Error('Escolha uma imagem.');
+  try { return await decodificar(f); } catch (e) { }
+  if (await ehHeic(f)) {
+    try {
+      toast('Convertendo a foto…');
+      const conv = await (await carregarHeic())({ blob: f, toType: 'image/jpeg', quality: .9 });
+      return await decodificar(Array.isArray(conv) ? conv[0] : conv);
+    } catch (e) { }
+  }
+  throw new Error('Não consegui abrir essa foto. Tente tirar um print da foto e enviar o print, ou escolha outra imagem.');
+}
+// Desenha reduzida (lado maior = lado) e devolve dataURL JPEG
+async function imagemJPEG(f, lado, q) {
+  const o = await abrirImagem(f);
+  try {
+    const k = Math.min(1, lado / Math.max(o.w, o.h)), c = document.createElement('canvas');
+    c.width = Math.round(o.w * k); c.height = Math.round(o.h * k);
+    c.getContext('2d').drawImage(o.img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', q);
+  } finally { o.fim(); }
+}
+// Reduz a foto do relatório antes de enviar (lado maior 1600px, JPEG)
+async function lerArquivo(f, lado = 1600) {
+  if (!f) return null;
+  if (f.type === 'application/pdf') {
+    if (f.size > 4e6) throw new Error('PDF maior que 4 MB.');
+    const d = await new Promise((ok, fail) => { const rd = new FileReader(); rd.onerror = () => fail(new Error('Não consegui ler o arquivo.')); rd.onload = () => ok(rd.result); rd.readAsDataURL(f); });
+    return { mime: f.type, base64: String(d).split(',')[1] };
+  }
+  return { mime: 'image/jpeg', base64: (await imagemJPEG(f, lado, .85)).split(',')[1] };
 }
 function formBio(a, h, depois) {
   const ult = h.bios[h.bios.length - 1] || {};
@@ -1773,25 +1805,9 @@ function desenharRel() {
 
 /* ---------- MURAL DE FOTOS ---------- */
 // Foto comprimida no celular (lado maior 1080 px) para o mural ficar leve.
-function fotoLeve(f) {
-  return new Promise((ok, fail) => {
-    if (!f) return ok(null);
-    if (!/^image\//.test(f.type)) return fail(new Error('Escolha uma imagem.'));
-    const rd = new FileReader();
-    rd.onerror = () => fail(new Error('Não consegui ler a foto.'));
-    rd.onload = () => {
-      const im = new Image();
-      im.onload = () => {
-        const k = Math.min(1, 1080 / Math.max(im.width, im.height)), c = document.createElement('canvas');
-        c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
-        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-        ok(c.toDataURL('image/jpeg', .78));
-      };
-      im.onerror = () => fail(new Error('Formato de foto não suportado.'));
-      im.src = rd.result;
-    };
-    rd.readAsDataURL(f);
-  });
+async function fotoLeve(f) {
+  if (!f) return null;
+  return imagemJPEG(f, 1080, .78);
 }
 const FOTOS = {};   // cache das fotos já baixadas nesta sessão
 function tokenAtual() { return S.modo === 'aluno' ? S.tokenAluno : S.token; }
@@ -1802,23 +1818,13 @@ function quando(d, hm) {
   return br(d) + ', ' + hr;
 }
 // Foto de perfil: miniatura quadrada 160 px
-function avatarDe(f) {
-  return new Promise((ok, fail) => {
-    if (!f || !/^image\//.test(f.type)) return fail(new Error('Escolha uma imagem.'));
-    const rd = new FileReader();
-    rd.onerror = () => fail(new Error('Não consegui ler a foto.'));
-    rd.onload = () => {
-      const im = new Image();
-      im.onload = () => {
-        const s = Math.min(im.width, im.height), c = document.createElement('canvas'); c.width = c.height = 160;
-        c.getContext('2d').drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 160, 160);
-        ok(c.toDataURL('image/jpeg', .8));
-      };
-      im.onerror = () => fail(new Error('Formato de imagem não suportado.'));
-      im.src = rd.result;
-    };
-    rd.readAsDataURL(f);
-  });
+async function avatarDe(f) {
+  const o = await abrirImagem(f);
+  try {
+    const m = Math.min(o.w, o.h), c = document.createElement('canvas'); c.width = c.height = 160;
+    c.getContext('2d').drawImage(o.img, (o.w - m) / 2, (o.h - m) / 2, m, m, 0, 0, 160, 160);
+    return c.toDataURL('image/jpeg', .8);
+  } finally { o.fim(); }
 }
 const avHTML = (nome, src, eq, cls = '') => src ? `<span class="av${cls}"><img src="${src}" alt=""></span>` : `<span class="av${eq ? ' eq' : ''}${cls}">${esc(primeiroNome(nome || '')[0] || '·')}</span>`;
 // Escolhe a foto, recorta, salva e chama depois(src)
@@ -2596,7 +2602,7 @@ const Demo = (() => {
 /* ---------- atualização automática (versão hospedada) ----------
    A cada publicação, VERSAO aqui e o arquivo version.json mudam juntos. Ao abrir o app ou voltar para ele,
    compara com o version.json publicado e recarrega sozinho (o login fica salvo no aparelho). */
-const VERSAO = '202612151645';
+const VERSAO = '202612160708';
 let versaoT = 0;
 async function checarVersao() {
   if (!API_URL || Date.now() - versaoT < 60000) return;
