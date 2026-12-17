@@ -1953,11 +1953,45 @@ function cardBio(d, ks) {
 }
 // Compartilhar a própria foto (Instagram, WhatsApp...): abre a tela de compartilhar do celular com o arquivo.
 // Sem suporte (computador ou navegador antigo): baixa a foto para postar depois.
+// Moldura Orla para stories (1080x1920): foto inteira com margem, logo, data e frase no rodapé
+async function molduraFoto(src, p) {
+  try { await Promise.all(['400', '500', '600'].map(w => document.fonts.load(w + ' 40px Outfit'))); } catch (e) { }
+  const carrega = u => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = u; });
+  const [foto, logo] = await Promise.all([carrega(src), carrega(LOGO)]);
+  if (!foto) throw new Error('foto');
+  const W = 1080, H = 1920, X = 72, F = (w, px) => `${w} ${px}px Outfit, sans-serif`;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.fillStyle = '#f3f3f1'; g.fillRect(0, 0, W, H);
+  // formas Bauhaus discretas no fundo
+  g.fillStyle = '#f2c300'; g.beginPath(); g.moveTo(W, 0); g.arc(W, 0, 230, Math.PI / 2, Math.PI); g.closePath(); g.fill();
+  if (logo) g.drawImage(logo, X, 104, 320, 83);
+  // área da foto (foto inteira, sem cortar)
+  const top = 250, base = 1580, aw = W - 2 * X, ah = base - top;
+  const k = Math.min(aw / foto.width, ah / foto.height), fw = Math.round(foto.width * k), fh = Math.round(foto.height * k);
+  const fx = Math.round((W - fw) / 2), fy = Math.round(top + (ah - fh) / 2);
+  g.fillStyle = '#fff'; g.fillRect(fx - 18, fy - 18, fw + 36, fh + 36);
+  g.drawImage(foto, fx, fy, fw, fh);
+  g.strokeStyle = '#111'; g.lineWidth = 4; g.strokeRect(fx - 18, fy - 18, fw + 36, fh + 36);
+  // selo de data
+  const dt = (p.data ? br(p.data) + '/' + p.data.slice(0, 4) : br(hojeISO()) + '/' + hojeISO().slice(0, 4)) + ' · Orla';
+  g.font = F(600, 30); const tw = g.measureText(dt).width;
+  g.fillStyle = '#111'; g.fillRect(fx - 18, fy + fh + 18 - 60, tw + 48, 60);
+  g.fillStyle = '#fff'; g.fillText(dt, fx + 6, fy + fh + 18 - 20);
+  // rodapé
+  g.fillStyle = '#111'; g.fillRect(0, 1660, W, 260);
+  g.fillStyle = '#fff'; g.font = F(500, 36); g.fillText('Porque a vida já é corrida.', X, 1730); g.fillText('O treino precisa ser encontro.', X, 1778);
+  g.fillStyle = '#9a9a9a'; g.font = F(400, 30); g.fillText('@orlaclubbrazil · Praia de Camburi', X, 1840);
+  g.fillStyle = '#f2c300'; g.beginPath(); g.arc(W - X - 40, 1760, 40, 0, Math.PI * 2); g.fill();
+  return c;
+}
 async function compartilharFoto(id, b) {
   b.disabled = true;
   try {
     const src = FOTOS[id] || (FOTOS[id] = await api('fotoMural', tokenAtual(), id));
-    await compartilharBlob(await (await fetch(src)).blob(), 'orla-' + id.toLowerCase() + '.jpg', 'Treino no Orla Club Brazil, Praia de Camburi. @orlaclubbrazil');
+    const p = (S.mural && S.mural.posts || []).find(x => x.id === id) || {};
+    const c = await molduraFoto(src, p);
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .92));
+    await compartilharBlob(blob, 'orla-' + id.toLowerCase() + '.jpg', 'Treino no Orla Club Brazil, Praia de Camburi. @orlaclubbrazil');
   } catch (e) { toast('Não consegui compartilhar agora. Tente de novo.'); }
   finally { b.disabled = false; }
 }
@@ -2715,7 +2749,7 @@ const Demo = (() => {
 /* ---------- atualização automática (versão hospedada) ----------
    A cada publicação, VERSAO aqui e o arquivo version.json mudam juntos. Ao abrir o app ou voltar para ele,
    compara com o version.json publicado e recarrega sozinho (o login fica salvo no aparelho). */
-const VERSAO = '202612161749';
+const VERSAO = '202612171124';
 let versaoT = 0;
 async function checarVersao() {
   if (!API_URL || Date.now() - versaoT < 60000) return;
