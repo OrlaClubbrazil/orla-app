@@ -85,7 +85,7 @@ function doGet() {
 const API = ['entrar', 'carregar', 'abrirChamada', 'salvarChamada', 'salvarAluno', 'salvarTurma', 'salvarProfessor', 'relatorio',
   'historicoAluno', 'salvarAvaliacao', 'salvarBio', 'acessoAluno', 'entrarAluno', 'meuPainel', 'verArquivo', 'ranking', 'mural', 'fotoMural', 'postar', 'curtir', 'moderarPost', 'comentarios', 'comentar', 'apagarComentario',
   'minhaCorrida', 'registrarCorrida', 'apagarCorrida', 'salvarTeste3k', 'turmasCadastro', 'cadastrarAluno', 'salvarCodigo',
-  'sabadoAluno', 'responderSabado', 'listaSabado', 'marcarSabado', 'assumirAluno', 'lerBio', 'moverBloco', 'recados', 'publicarRecado', 'apagarRecado', 'salvarNascimento', 'registrarConvite', 'registrarIndicacao', 'indicacoesAluno', 'salvarAvatar'];
+  'sabadoAluno', 'responderSabado', 'listaSabado', 'marcarSabado', 'assumirAluno', 'lerBio', 'moverBloco', 'recados', 'publicarRecado', 'apagarRecado', 'salvarNascimento', 'registrarConvite', 'registrarIndicacao', 'indicacoesAluno', 'salvarAvatar', 'fotosAlunos', 'soltarAluno'];
 function doPost(e) {
   let out;
   try {
@@ -352,6 +352,20 @@ function assumirAluno(token, alunoId) {
     const ids = a.getRange(2, 1, a.getLastRow() - 1, 1).getDisplayValues().map(r => r[0]);
     a.getRange(ids.indexOf(alunoId) + 2, 12).setValue(p.nome);
     return { ok: true, professor: p.nome };
+  });
+}
+
+/** Tira o aluno do bloco (volta para "Sem professor"). Professor só tira do próprio bloco; direção tira de qualquer um. */
+function soltarAluno(token, alunoId) {
+  const p = sessao_(token);
+  return comTrava_(() => {
+    const ex = alunos_().find(x => x.id === alunoId);
+    if (!ex) throw new Error('Aluno não encontrado.');
+    if (!p.direcao && !doBloco_(p, ex)) throw new Error('Este aluno não está no seu bloco.');
+    const a = aba_('Alunos');
+    const ids = a.getRange(2, 1, a.getLastRow() - 1, 1).getDisplayValues().map(r => r[0]);
+    a.getRange(ids.indexOf(alunoId) + 2, 12).setValue('');
+    return { ok: true };
   });
 }
 
@@ -1002,6 +1016,13 @@ function avatares_() {
   const m = {};
   if (aba_('Avatares')) linhas_('Avatares').forEach(r => { if (r[0] && r[1]) m[r[0]] = r[1]; });
   return m;
+}
+/** Equipe: fotos de perfil dos alunos ativos (id -> miniatura), para reconhecer a turma na lista e na chamada. */
+function fotosAlunos(token) {
+  sessao_(token);
+  const av = avatares_(), out = {};
+  alunos_().forEach(a => { if (a.ativo && av['A:' + a.id]) out[a.id] = av['A:' + a.id]; });
+  return out;
 }
 function salvarAvatar(token, foto) {
   const q = quem_(token);

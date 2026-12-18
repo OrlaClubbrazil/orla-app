@@ -176,6 +176,7 @@ nav button:nth-child(6) i{border-radius:0 50% 50% 0}
 .post{border-bottom:1px solid var(--line);padding:16px 0}
 .ph{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .av img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.al-av{width:40px;height:40px;font-size:16px;font-weight:600}.al-av img{border-radius:50%}
 .av.mini{width:24px;height:24px;display:inline-flex;vertical-align:middle;margin-right:6px}
 .av.gr{width:64px;height:64px;font-size:26px}
 .avbtn{display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;padding:0;cursor:pointer;color:var(--g);font:inherit}
@@ -449,7 +450,7 @@ async function iniciar() {
     if (!S.turma || (S.turma !== GERAL && !S.turmas.some(t => t.id === S.turma))) S.turma = turmaSugerida();
     if (S.aba === 'equipe' && !S.eu.direcao) S.aba = 'chamada';
     S.sorteio = d.sorteio || null;
-    moldura(); ir(S.aba); avisoSorteio();
+    moldura(); ir(S.aba); avisoSorteio(); carregarFotosAl();
   } catch (e) { if (/SESSAO/.test(erroTxt(e))) sair(); else telaLogin(erroTxt(e)); }
 }
 
@@ -462,6 +463,12 @@ function turmaSugerida(data = S.data) {
   return t ? t.id : GERAL;
 }
 const todosAl = () => S.alunos.concat(S.outros || []);
+// Fotos de perfil dos alunos para a equipe (lista e chamada). Carrega uma vez depois de abrir e preenche o que já está na tela.
+function avAl(a) { const f = S.fotosAl && S.fotosAl[a.id]; return `<span class="av al-av" data-avid="${esc(a.id)}">${f ? `<img src="${f}" alt="">` : esc(primeiroNome(a.nome || '')[0] || '·')}</span>`; }
+async function carregarFotosAl() {
+  try { S.fotosAl = await api('fotosAlunos', S.token) || {}; } catch (e) { return; }
+  document.querySelectorAll('[data-avid]').forEach(el => { const f = S.fotosAl[el.dataset.avid]; if (f) el.innerHTML = `<img src="${f}" alt="">`; });
+}
 const meuBloco = a => !!a.professor && a.professor.toLowerCase() === S.eu.nome.toLowerCase();
 const profTxt = a => a.professor ? (meuBloco(a) ? 'meu bloco' : 'bloco ' + a.professor) : 'sem professor';
 function minutos(h) { const m = String(h || '').match(/(\d{1,2})[:h]?(\d{2})?/); return m ? (+m[1]) * 60 + (+(m[2] || 0)) : 0; }
@@ -530,7 +537,7 @@ function desenharChamada() {
     <div class="status" id="st">${S.feita ? 'Chamada salva' + (S.salvoHora ? ' às ' + S.salvoHora : '') + (S.por && S.por !== S.eu.nome ? ' por ' + esc(S.por) : '') + '.' : 'Toque no nome de quem veio. Salva sozinho.'}</div>
     <ul class="list" id="ls">${al.map(a => `
       <li><button class="al${S.presentes.has(a.id) ? ' on' : ''}" data-id="${a.id}" aria-pressed="${S.presentes.has(a.id)}">
-        <span class="mk"></span><span class="nm">${esc(a.nome)}${S.emOutra.has(a.id) && !S.presentes.has(a.id) ? '<small>já marcado em outra lista neste dia</small>' : sab && !S.conf.has(a.id) ? '<small>veio sem confirmar</small>' : geral && !meuBloco(a) ? `<small>${esc(profTxt(a))}</small>` : ''}</span>
+        <span class="mk"></span>${avAl(a)}<span class="nm">${esc(a.nome)}${S.emOutra.has(a.id) && !S.presentes.has(a.id) ? '<small>já marcado em outra lista neste dia</small>' : sab && !S.conf.has(a.id) ? '<small>veio sem confirmar</small>' : geral && !meuBloco(a) ? `<small>${esc(profTxt(a))}</small>` : ''}</span>
       </button></li>`).join('')}</ul>
     ${busca}
     ${!geral && (S.feita || n) ? `
@@ -686,7 +693,7 @@ function telaAlunos() {
     if (q) l = l.filter(a => a.nome.toLowerCase().includes(q));
     l.sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
     $('#la').innerHTML = l.length ? `<p class="sub" style="margin:6px 0">${l.length} aluno${l.length > 1 ? 's' : ''}</p>` + l.map(a => `
-      <div class="item"><button class="al" style="padding:0;min-height:44px" data-id="${a.id}"><span class="nm">${esc(a.nome)}${a.por === 'autocadastro' && a.desde >= somaDias(hojeISO(), -14) ? ' <span class="tag y">novo</span>' : ''}<small>${esc(profTxt(a))}${correMod(a.modalidade) ? ' · ' + (a.modalidade === 'Ambos' ? 'funcional e corrida' : 'corrida') : ''}${a.tel ? ' · ' + esc(telFmt(a.tel)) : ''}</small></span></button>
+      <div class="item"><button class="al" style="padding:0;min-height:44px;gap:12px" data-id="${a.id}">${avAl(a)}<span class="nm">${esc(a.nome)}${a.por === 'autocadastro' && a.desde >= somaDias(hojeISO(), -14) ? ' <span class="tag y">novo</span>' : ''}<small>${esc(profTxt(a))}${correMod(a.modalidade) ? ' · ' + (a.modalidade === 'Ambos' ? 'funcional e corrida' : 'corrida') : ''}${a.tel ? ' · ' + esc(telFmt(a.tel)) : ''}</small></span></button>
       ${a.ativo && !a.professor ? `<button class="btn sm" data-as="${a.id}">+ Meu bloco</button>` : a.tel ? `<a class="wa" href="https://wa.me/${telBR(a.tel)}" target="_blank" rel="noopener" aria-label="WhatsApp de ${esc(a.nome)}">${WA_ICON}</a>` : '<span class="tag">sem telefone</span>'}
       ${a.ativo ? `<button class="lx" data-ind="${a.id}" aria-label="Indicações de ${esc(a.nome)}" title="Indicação: aula experimental ou matrícula">${AMIGO_ICON}</button>` : ''}
       ${a.ativo ? `<button class="lx" data-x="${a.id}" aria-label="Excluir ${esc(a.nome)}" title="Excluir aluno">${LIXO_ICON}</button>` : `<button class="wa" data-r="${a.id}">Reativar</button>`}</div>`).join('')
@@ -791,12 +798,20 @@ function formAluno(a) {
     <label class="field"><span>Nível</span><select id="fv">${['', 'Iniciante', 'Intermediário', 'Avançado'].map(o => `<option${o === (a.nivel || '') ? ' selected' : ''}>${o}</option>`).join('')}</select></label></div>
     <label class="field"><span>Data de nascimento (para o parabéns no aniversário)</span><input id="fnasc" type="date" max="${hojeISO()}" value="${esc(a.nasc || '')}"></label>
     ${novo ? '' : `<button class="btn out full" id="fe" style="margin:0 0 14px">Evolução, avaliações e acesso do aluno</button>`}
+    ${!novo && a.professor && (S.eu.direcao || meuBloco(a)) ? `<button class="btn out full" id="fsol" style="margin:0 0 14px">Tirar do ${meuBloco(a) ? 'meu bloco' : 'bloco de ' + esc(a.professor)}</button>` : ''}
     ${novo ? '' : `<label class="toggle"><input type="checkbox" id="fa" ${a.ativo ? 'checked' : ''}> Aluno ativo</label>`}
     <div class="msg" id="fm"></div>
     <div class="row"><button class="btn out" id="fc">Cancelar</button><button class="btn" id="fo" style="flex:1">Salvar</button></div>
     <p class="foot">Guarde aqui só nome, telefone e turma. Informações de saúde ficam fora deste app.</p>`, (d, fechar) => {
     d.querySelector('#fc').onclick = fechar;
     if (!novo) d.querySelector('#fe').onclick = () => painelAlunoProf(a);
+    const sol = d.querySelector('#fsol');
+    if (sol) sol.onclick = async () => {
+      if (sol.dataset.ok !== '1') { sol.dataset.ok = '1'; sol.textContent = `Confirmar: ${primeiroNome(a.nome)} fica sem professor`; sol.classList.remove('out'); return; }
+      sol.disabled = true;
+      try { await api('soltarAluno', S.token, a.id); a.professor = ''; fechar(); toast(`${primeiroNome(a.nome)} saiu do bloco`); ir(S.aba); }
+      catch (e) { d.querySelector('#fm').textContent = erroTxt(e); sol.disabled = false; }
+    };
     d.querySelector('#fo').onclick = async () => {
       const b = d.querySelector('#fo'); b.disabled = true;
       const dados = { id: a.id, nome: d.querySelector('#fn').value, tel: d.querySelector('#fp').value, turma: a.turma || '', professor: d.querySelector('#fs').value, sexo: d.querySelector('#fx').value, nivel: d.querySelector('#fv').value, modalidade: d.querySelector('#fmo').value, nasc: d.querySelector('#fnasc').value, ativo: novo ? true : d.querySelector('#fa').checked };
@@ -2691,6 +2706,8 @@ const Demo = (() => {
     registrarConvite(tk) { const a = aDemo(tk); (db.indicacoes = db.indicacoes || []).push({ id: 'I' + Date.now(), data: h, aluno: a.id, tipo: 'convite' }); grava(); return { whats: '5527999886423' }; },
     registrarIndicacao(tk, id, tipo, amigo) { const p = eu(tk); (db.indicacoes = db.indicacoes || []).push({ id: 'I' + Date.now(), data: h, aluno: id, tipo, amigo: String(amigo || '').trim(), por: p.nome }); grava(); return this.indicacoesAluno(tk, id); },
     indicacoesAluno(tk, id) { eu(tk); return (db.indicacoes || []).filter(x => x.aluno === id && x.tipo !== 'convite').slice().reverse(); },
+    soltarAluno(tk, id) { eu(tk); const a = db.alunos.find(x => x.id === id); a.professor = ''; grava(); return { ok: true }; },
+    fotosAlunos(tk) { eu(tk); const o = {}; Object.entries(db.avatares || {}).forEach(([k, v]) => { if (k.startsWith('A:') && v) o[k.slice(2)] = v; }); return o; },
     salvarAvatar(tk, foto) { const q = quem(tk); (db.avatares = db.avatares || {})[q.chave] = String(foto || ''); grava(); return true; },
     publicarRecado(tk, texto, dias) { const p = eu(tk); if (!p.direcao) throw new Error('Só a direção publica recados.'); texto = String(texto || '').trim(); if (!texto) throw new Error('Escreva o recado.'); const d = new Date(h + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + Math.max(1, +dias || 7) - 1); (db.recados = db.recados || []).push({ id: 'R' + Date.now(), em: h, por: p.nome, texto, ate: d.toISOString().slice(0, 10) }); grava(); return this.recados(tk); },
     apagarRecado(tk, id) { const p = eu(tk); if (!p.direcao) throw new Error('Só a direção apaga recados.'); const r = (db.recados || []).find(x => x.id === id); if (r) r.apagado = true; grava(); return this.recados(tk); },
@@ -2743,7 +2760,7 @@ const Demo = (() => {
 /* ---------- atualização automática (versão hospedada) ----------
    A cada publicação, VERSAO aqui e o arquivo version.json mudam juntos. Ao abrir o app ou voltar para ele,
    compara com o version.json publicado e recarrega sozinho (o login fica salvo no aparelho). */
-const VERSAO = '202612171124';
+const VERSAO = '202612180955';
 let versaoT = 0;
 async function checarVersao() {
   if (!API_URL || Date.now() - versaoT < 60000) return;
