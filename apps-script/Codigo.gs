@@ -980,7 +980,7 @@ function recados(token) {
   const niver = alunos_().filter(x => x.ativo && x.nasc && (x.nasc.slice(5) === md || (bis && x.nasc.slice(5) === '02-29')));
   if (q.aluno && niver.some(x => x.id === q.aluno.id)) out.push({ id: '_niver', tipo: 'niver', eu: true });
   const outros = niver.filter(x => !q.aluno || x.id !== q.aluno.id);
-  if (outros.length) out.push({ id: '_nivers', tipo: 'aniversarios', lista: outros.map(x => q.equipe ? { nome: x.nome, tel: x.tel, professor: x.professor } : { nome: String(x.nome).trim().split(/\s+/)[0] }) });
+  if (outros.length) out.push({ id: '_nivers', tipo: 'aniversarios', lista: outros.map(x => q.equipe ? { nome: x.nome, tel: x.tel, professor: x.professor } : { nome: nomeCurto_(x.nome), tel: x.tel }) });
   if (aba_('Recados')) linhas_('Recados').filter(r => r[0] && !r[5] && String(r[4]) >= hoje).reverse()
     .forEach(r => out.push({ id: r[0], tipo: 'recado', em: String(r[1]).slice(0, 10), por: r[2], texto: r[3], ate: String(r[4]) }));
   return { recados: out, podePublicar: !!q.direcao, pedirNasc: !!(q.aluno && !q.aluno.nasc) };
@@ -1018,6 +1018,8 @@ function avatares_() {
   return m;
 }
 /** Equipe: fotos de perfil dos alunos ativos (id -> miniatura), para reconhecer a turma na lista e na chamada. */
+// "Maria Souza Lima" -> "Maria L." (aniversariantes para os alunos)
+function nomeCurto_(n) { const p = String(n || '').trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1][0].toUpperCase() + '.' : p[0]; }
 function fotosAlunos(token) {
   sessao_(token);
   const av = avatares_(), out = {};

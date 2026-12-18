@@ -2052,7 +2052,7 @@ async function carregarRecados(r) {
     ? `<div class="sorte"><span class="ci"></span><small>Hoje é seu dia</small><b>Feliz aniversário, ${esc(primeiroNome(S.nomeAluno || ''))}!</b><span>Toda a equipe do Orla deseja um novo ano com saúde, movimento e bons encontros. Obrigado por treinar com a gente.</span></div>`
     : x.tipo === 'aniversarios'
     ? `<div class="recado"><small>Aniversariantes de hoje</small>${S.modo === 'aluno'
-        ? `<p>${x.lista.map(y => esc(y.nome)).join(', ')}. Deixe seu parabéns quando encontrar na praia.</p>`
+        ? x.lista.map(y => `<div class="item" style="padding:10px 0"><span class="nm">${esc(y.nome)}</span>${y.tel ? `<a class="wa" href="https://wa.me/${telBR(y.tel)}?text=${encodeURIComponent(`Feliz aniversário, ${primeiroNome(y.nome)}! Que seu novo ano tenha saúde, movimento e muitos encontros na praia. Abraço, ${primeiroNome(S.nomeAluno || '')} (Orla)`)}" target="_blank" rel="noopener">${WA_ICON}Parabéns</a>` : ''}</div>`).join('')
         : x.lista.map(y => `<div class="item" style="padding:10px 0"><span class="nm">${esc(y.nome)}<small>${y.professor ? 'bloco ' + esc(y.professor) : 'sem professor'}</small></span>${waBtn(y, MSG_NIVER, '', 'Parabéns')}</div>`).join('')}</div>`
     : x.tipo === 'sorteio'
     ? (x.eu
@@ -2699,7 +2699,7 @@ const Demo = (() => {
       (db.recados || []).filter(r => !r.apagado && r.ate >= h).slice().reverse().forEach(r => out.push(Object.assign({ tipo: 'recado' }, r)));
       const aid2 = aid, niver = db.alunos.filter(x => x.ativo && x.nasc && x.nasc.slice(5) === h.slice(5));
       if (niver.some(x => x.id === aid2)) out.push({ id: '_niver', tipo: 'niver', eu: true });
-      const ot = niver.filter(x => x.id !== aid2); if (ot.length) out.push({ id: '_nivers', tipo: 'aniversarios', lista: ot.map(x => q.equipe ? { nome: x.nome, tel: x.tel, professor: x.professor } : { nome: x.nome.split(' ')[0] }) });
+      const ot = niver.filter(x => x.id !== aid2); if (ot.length) out.push({ id: '_nivers', tipo: 'aniversarios', lista: ot.map(x => q.equipe ? { nome: x.nome, tel: x.tel, professor: x.professor } : { nome: x.nome.split(' ')[0], tel: x.tel }) });
       return { recados: out, podePublicar: q.equipe && eu(tk).direcao, pedirNasc: !q.equipe && !(db.alunos.find(x => x.id === aid2) || {}).nasc };
     },
     salvarNascimento(tk, d) { const a = aDemo(tk); if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) throw new Error('Data inválida.'); a.nasc = d; grava(); return true; },
@@ -2760,7 +2760,7 @@ const Demo = (() => {
 /* ---------- atualização automática (versão hospedada) ----------
    A cada publicação, VERSAO aqui e o arquivo version.json mudam juntos. Ao abrir o app ou voltar para ele,
    compara com o version.json publicado e recarrega sozinho (o login fica salvo no aparelho). */
-const VERSAO = '202612180955';
+const VERSAO = '202612180959';
 let versaoT = 0;
 async function checarVersao() {
   if (!API_URL || Date.now() - versaoT < 60000) return;
