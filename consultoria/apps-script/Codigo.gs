@@ -7,7 +7,8 @@
 const FUSO = 'America/Sao_Paulo';
 const PUBLICAS = ['enviarAnamnese', 'entrar', 'entrarDirecao', 'painel', 'concluirTreino', 'desfazerHoje', 'fecharSerie',
   'dirCarregar', 'dirAluno', 'dirRefazer', 'dirTrocar', 'dirLiberar', 'dirSituacao', 'dirObs', 'dirNovoPin', 'dirExcluir', 'dirRecado', 'dirApagarRecado', 'dirConfig', 'dirBoasVindas',
-  'enviarFoto', 'foto', 'comentarFoto', 'apagarFoto', 'dirMetas', 'dirCurtir', 'dirQuemIndicou', 'dirAssinou', 'dirMesGratis'];
+  'enviarFoto', 'foto', 'comentarFoto', 'apagarFoto', 'dirMetas', 'dirCurtir', 'dirQuemIndicou', 'dirAssinou', 'dirMesGratis',
+  'avisarPagamento', 'dirPagamento', 'dirApagarPagamento', 'dirPix'];
 const PASTA_FOTOS = 'Orla Consultoria · Fotos dos alunos';   // pasta privada no Drive desta conta
 
 function doGet() { return ContentService.createTextOutput('Orla Consultoria: servidor no ar.'); }

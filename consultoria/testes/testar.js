@@ -1,7 +1,7 @@
 /* node consultoria/testes/testar.js · confere o motor em todas as combinações de anamnese e o fluxo completo */
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-const M = new Function(ler('banco.js') + ler('nucleo.js') + ler('memoria.js') + ';return { EX, ANAM, SELECOES, METODOS, MODELOS_C, gerarSerie, listarBanco, abrirDoBanco, podeUsar, criarNucleo, memoria, nivelSeguro, volumeSemana };')();
+const M = new Function(ler('banco.js') + ler('nucleo.js') + ler('memoria.js') + ';return { EX, ANAM, SELECOES, METODOS, MODELOS_C, gerarSerie, listarBanco, abrirDoBanco, podeUsar, criarNucleo, memoria, nivelSeguro, volumeSemana, pixCodigo, chavePix, somaMeses };')();
 Object.keys(M.EX).forEach(k => { const e = M.EX[k]; assert(e.nome && e.como && e.cuidado && e.poses && e.g && e.sente, 'ficha incompleta: ' + k); });
 let vt = 0, va = 0, pior = {}, n = 0, curtos = {}, maxMin = {}, soma = {}, qt = {};
 const limites = [[], ...M.ANAM.limites.map(l => [l[0]]), ['joelho', 'lombar'], ['ombro', 'punho'], ['joelho', 'lombar', 'ombro', 'quadril', 'tornozelo', 'punho', 'cervical']];
@@ -95,6 +95,25 @@ console.log('troca por dias da semana: ok');
   const p = N2.painel(a), t = p.serie.plano.sessoes[0], r = N2.concluirTreino(a, { serie: p.serie.id, sessao: 0, feitos: [...Array(t.princ.length + t.metab.itens.length).keys()], esforco: 'certo' }); assert(r.mes.feitos === 1 && r.mes.meta === 8);
   N2.dirMetas(D2, 1, 5); assert.strictEqual(N2.painel(a).mes.batidos, 1); assert.strictEqual(N2.painel(a).indica.meta, 5); falha(() => N2.dirMetas(D2, 0, 3), /1 a 31/); falha(() => N2.dirMetas(a, 8, 3), /SESSAO/);
   N2.dirExcluir(D2, idDe('Ana Um')); assert(!io2.ler('Fotos').length && !io2.ler('Indicacoes').length); console.log('fotos, meta do mês e indicação: ok');
+}
+
+/* planos e Pix */
+{
+  // exemplo do Manual de Padrões do Pix (Banco Central): o CRC precisa dar 1D3D
+  const crc = s => { let k = 0xFFFF; for (const c of s) { k ^= c.charCodeAt(0) << 8; for (let j = 0; j < 8; j++) k = k & 0x8000 ? (k << 1 ^ 0x1021) & 0xFFFF : k << 1 & 0xFFFF; } return k.toString(16).toUpperCase().padStart(4, '0'); };
+  assert.strictEqual(crc('00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR5913Fulano de Tal6008BRASILIA62070503***6304'), '1D3D');
+  const x = M.pixCodigo({ chave: 'teste@exemplo.com', nome: 'José da Conceição', cidade: 'Vitória', valor: '179.7', ref: 'ORLAi1' }); assert(x.includes('5406179.70') && x.includes('5917Jose da Conceicao') && x.includes('6007Vitoria') && x.slice(-4) === crc(x.slice(0, -4)), x);
+  let r = x; while (r.length) { const n = +r.slice(2, 4); assert(n > 0 && r.length >= 4 + n, 'campo Pix'); r = r.slice(4 + n); }
+  assert.strictEqual(M.chavePix('celular', '(27) 90000-0009'), '+5527900000009'); assert.strictEqual(M.chavePix('cpf', '529.982.247-25'), '52998224725'); assert.strictEqual(M.chavePix('cpf', '27900000009'), ''); assert.strictEqual(M.chavePix('email', 'x'), '');
+  assert.strictEqual(M.somaMeses('2027-01-31', 1), '2027-02-28'); assert.strictEqual(M.somaMeses('2026-12-23', 6), '2027-06-23');
+  const N2 = M.criarNucleo(M.memoria(null)), D2 = N2.entrarDirecao('0000').token, a = N2.enviarAnamnese({ ...an, tel: '27900000031', nome: 'Ana Um' }).token, i = N2.dirCarregar(D2).alunos[0].id; N2.dirLiberar(D2, i);
+  assert(!N2.painel(a).plano.ligado); falha(() => N2.avisarPagamento(a, 'mensal'), /Escolha um plano/); falha(() => N2.dirPix(D2, { tipo: 'cpf', chave: '123', nome: 'Teste', mensal: '59,90', trimestral: '149,70', semestral: '179,70' }), /não combina/); falha(() => N2.dirPix(D2, { mensal: '0', trimestral: '1', semestral: '1' }), /preços/); falha(() => N2.dirPix(a, {}), /SESSAO/);
+  N2.dirPix(D2, { tipo: 'email', chave: 'teste@exemplo.com', nome: 'Titular Teste', cidade: 'Vitória', mensal: '59,90', trimestral: '149,70', semestral: '1.179,70' }); assert.strictEqual(N2.painel(a).plano.opcoes[2].valor, 1179.7);
+  const b = N2.enviarAnamnese({ ...an, tel: '27900000032', nome: 'Bia Dois', indicado: N2.painel(a).indica.cod }).token, ib = N2.dirCarregar(D2).alunos[1].id; N2.avisarPagamento(b, 'mensal'); N2.avisarPagamento(b, 'semestral');
+  assert.strictEqual(N2.dirAluno(D2, ib).pagamentos.length, 1); falha(() => N2.dirPagamento(b, ib, 'semestral'), /SESSAO/); assert.strictEqual(N2.painel(a).indica.ok, 0); const h = N2.dirCarregar(D2), fim = N2.dirPagamento(D2, ib, 'semestral'); assert(h.alunos[1].plano.aviso);
+  assert.strictEqual(N2.painel(a).indica.ok, 1, 'pagamento conta a indicação'); assert.strictEqual(N2.painel(b).plano.fim, fim); assert.strictEqual(N2.dirPagamento(D2, ib, 'mensal'), M.somaMeses(fim, 1), 'renovação soma no fim');
+  N2.dirPagamento(D2, i, 'cortesia1'); N2.dirMetas(D2, 8, 1); const f0 = N2.painel(a).plano.fim; N2.dirMesGratis(D2, i); assert.strictEqual(N2.painel(a).plano.fim, M.somaMeses(f0, 1), 'mês grátis entra no fim');
+  console.log('planos e Pix: ok');
 }
 
 /* Apps Script com planilha simulada */

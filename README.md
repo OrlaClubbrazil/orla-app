@@ -14,5 +14,8 @@ App separado para alunos de consultoria em academia (`/orla-app/consultoria/`). 
 - `apps-script/Codigo.gs`: ligação com a planilha. No projeto Apps Script, colar também `banco.js` (Banco.gs) e `nucleo.js` (Nucleo.gs) e rodar `instalar`.
 - `app.js`, `figuras.js`, `index.html`: tela. Com `API_URL` vazio, abre em demonstração com dados fictícios (`memoria.js`).
 - Dor ou rigidez no ombro sem sinal de alerta aciona `SERIE_OMBRO` (mobilidade, ativação e força em 2 dias da semana). Dor forte não recebe exercícios preventivos e espera a direção.
+- Fotos do treino: só o aluno e a direção veem. Imagens em pasta privada do Drive; a aba `Fotos` guarda a referência.
+- Indicação: o link do aluno leva `?i=código`. O amigo conta quando o pagamento é confirmado; a cada 3 (ajustável), um mês grátis.
+- Planos e Pix: código estático com valor, gerado no `nucleo.js`. Chave, titular e preços ficam na aba `Config` (nunca no repositório). Sem chave, os planos não aparecem. A direção confirma o pagamento pelo extrato. `lib/qrcode.js` é o qrcode-generator 1.4.4 (MIT).
 - Testes: `node consultoria/testes/testar.js`.
 - Ao publicar mudança: subir juntos `VERSAO` (app.js), `version.json` e os `?v=` do `index.html`.

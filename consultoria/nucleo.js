@@ -373,6 +373,28 @@ function abrirDoBanco(cod) {
   delete r.base_; delete r.extra_; return r;
 }
 
+/* ---------- Planos e Pix ----------
+   O código é o Pix estático do Banco Central (copia e cola e QR Code), já com o valor. O dinheiro cai direto na conta da chave;
+   o app não recebe nem confere pagamento: a direção confirma depois de ver no extrato. */
+const PLANOS = { mensal: ['Mensal', 1], trimestral: ['Trimestral', 3], semestral: ['Semestral', 6] };
+const CONF_PIX = { pixtipo: '', pixchave: '', pixnome: '', pixcidade: 'Vitoria', precomensal: '59.90', precotrimestral: '149.70', precosemestral: '239.40' };
+const cpfOk = c => { if (!/^\d{11}$/.test(c) || /^(\d)\1+$/.test(c)) return false; const d = n => { let t = 0; for (let i = 0; i < n; i++) t += c[i] * (n + 1 - i); return t * 10 % 11 % 10; }; return d(9) === +c[9] && d(10) === +c[10]; };
+function chavePix(tipo, v) {              // devolve a chave no formato oficial, ou '' se não for válida
+  v = String(v || '').trim(); const n = v.replace(/\D/g, '');
+  if (tipo === 'cpf') return cpfOk(n) ? n : ''; if (tipo === 'cnpj') return n.length === 14 ? n : '';
+  if (tipo === 'celular') { const t = n.replace(/^55(?=\d{11}$)/, ''); return /^[1-9]\d9\d{8}$/.test(t) ? '+55' + t : ''; }
+  if (tipo === 'email') return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && v.length <= 77 ? v.toLowerCase() : '';
+  if (tipo === 'aleatoria') return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v) ? v.toLowerCase() : ''; return '';
+}
+const semAcento = (t, n) => String(t || '').normalize('NFD').replace(/[^A-Za-z0-9 ]/g, '').replace(/\s+/g, ' ').trim().slice(0, n).trim();
+function pixCodigo(x) {
+  const c = (id, v) => id + String(v.length).padStart(2, '0') + v;
+  const b = c('00', '01') + c('26', c('00', 'br.gov.bcb.pix') + c('01', x.chave)) + c('52', '0000') + c('53', '986') + c('54', Number(x.valor).toFixed(2)) + c('58', 'BR') + c('59', semAcento(x.nome, 25)) + c('60', semAcento(x.cidade, 15)) + c('62', c('05', String(x.ref || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 25) || '***')) + '6304';
+  let k = 0xFFFF; for (let i = 0; i < b.length; i++) { k ^= b.charCodeAt(i) << 8; for (let j = 0; j < 8; j++) k = k & 0x8000 ? (k << 1 ^ 0x1021) & 0xFFFF : k << 1 & 0xFFFF; }
+  return b + k.toString(16).toUpperCase().padStart(4, '0');
+}
+function somaMeses(iso, n) { const [a, m, d] = iso.split('-').map(Number), t = new Date(Date.UTC(a, m - 1 + n, 1)), u = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); t.setUTCDate(Math.min(d, u)); return t.toISOString().slice(0, 10); }
+
 /* ---------- Regras de acesso e fluxo ----------
    io: { ler(aba), inserir(aba, obj), mudar(aba, id, patch), apagar(aba, campo, valor), hoje(), agora(), ms(), id(), assinar(txt), hash(txt), trava(fn), tentativas(chave), erroTentativa(chave), zerarTentativas(chave), pinDirecaoHash() } */
 function criarNucleo(io) {
@@ -384,7 +406,7 @@ function criarNucleo(io) {
   const opc = (v, campo, pad) => ANAM[campo].some(o => o[0] === v) ? v : pad;
   const um = (v, campo) => ANAM[campo].some(o => o[0] === String(v)) ? String(v) : erro('Falta responder: ' + { objetivo: 'objetivo', nivel: 'nível', tempo: 'tempo de treino', local: 'onde treina', freq: 'vezes por semana', minutos: 'tempo por treino' }[campo] + '.');
   const dif = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
-  const conf = () => { const o = { renovacao: 'auto', boasvindas: BOAS_VINDAS, metames: String(REGRAS.META_MES), indicacoes: String(REGRAS.INDICACOES) }; io.ler('Config').forEach(r => { o[r.id] = r.valor; }); return o; };
+  const conf = () => { const o = { renovacao: 'auto', boasvindas: BOAS_VINDAS, metames: String(REGRAS.META_MES), indicacoes: String(REGRAS.INDICACOES), ...CONF_PIX }; io.ler('Config').forEach(r => { o[r.id] = r.valor; }); return o; };
 
   const token = (tipo, id, chave) => { const b = tipo + '.' + id + '.' + (io.ms() + REGRAS.HORAS_SESSAO * 36e5); return b + '.' + io.assinar(b + '|' + chave); };
   const abrir = (t, tipo, chaveDe) => {
@@ -434,6 +456,17 @@ function criarNucleo(io) {
   }
   const indicar = (de, al) => io.inserir('Indicacoes', { id: io.id(), data: io.hoje(), aluno: de, amigo: al.id, nome: al.nome.split(/\s+/)[0], situacao: 'respondeu' });
 
+  /* Plano do aluno: vale até a maior data já paga ou dada de cortesia. Vencido só avisa; quem pausa o acesso é a direção. */
+  function planoDe(al, comPix) {
+    const c = conf(), L = io.ler('Pagamentos').filter(p => p.aluno === al.id), ok = L.filter(p => p.situacao === 'pago'), fim = ok.reduce((m, p) => p.fim > m ? p.fim : m, ''), av = L.filter(p => p.situacao === 'avisado').pop(), ult = ok[ok.length - 1];
+    const o = { ligado: !!(c.pixchave && c.pixnome), fim, dias: fim ? dif(io.hoje(), fim) : null, nome: ult ? ult.plano : '', aviso: av ? { id: av.id, plano: av.plano, valor: Number(av.valor), data: av.data } : null };
+    if (comPix && o.ligado) o.opcoes = Object.keys(PLANOS).map(k => ({ id: k, nome: PLANOS[k][0], meses: PLANOS[k][1], valor: Number(c['preco' + k]), pix: pixCodigo({ chave: c.pixchave, nome: c.pixnome, cidade: c.pixcidade, valor: c['preco' + k], ref: 'ORLA' + al.id }) }));
+    return o;
+  }
+  // soma o tempo a partir de hoje ou do fim do plano atual, o que for maior
+  function periodo(id, meses) { const f = planoDe({ id }).fim, inicio = f > io.hoje() ? f : io.hoje(); return { inicio, fim: somaMeses(inicio, meses) }; }
+  const contaIndicacao = id => { const x = io.ler('Indicacoes').find(q => q.amigo === id); if (x && x.situacao === 'respondeu') io.mudar('Indicacoes', x.id, { situacao: 'assinou' }); };
+
   function criarSerie(al, situacao, extra) {
     const x = Object.assign({ num: 1, giro: 0, nivel: Number(al.nivel), volume: 0, motivo: 'Primeira série' }, extra);
     const plano = gerarSerie({ id: al.id, anam: J(al.anamnese), nivel: x.nivel, num: x.num, giro: x.giro, volume: x.volume });
@@ -482,7 +515,7 @@ function criarNucleo(io) {
 
     /* aluno */
     painel(t) {
-      const al = doAluno(t), a = { nome: al.nome, situacao: al.situacao, recados: al.situacao === 'analise' ? boas(al) : recadosDe(al) };
+      const al = doAluno(t), a = { nome: al.nome, situacao: al.situacao, recados: al.situacao === 'analise' ? boas(al) : recadosDe(al), plano: planoDe(al, true) };
       if (al.situacao !== 'ativo') return a;
       const s = ativa(al.id); if (!s) return a;
       const tr = treinosDe(al.id), plano = J(s.plano);
@@ -519,6 +552,13 @@ function criarNucleo(io) {
     comentarFoto(t, id, texto) {
       const { al, f } = fotoDe(t, id); texto = txt(texto, 400); if (!texto) erro('Escreva o comentário.');
       return io.trava(() => { io.inserir('Comentarios', { id: io.id(), foto: f.id, data: io.hoje(), de: al ? 'aluno' : 'direcao', texto }); io.mudar('Fotos', f.id, { visto: al ? '' : 'Sim' }); return true; });
+    },
+    avisarPagamento(t, plano) {
+      const al = doAluno(t), o = (planoDe(al, true).opcoes || []).find(x => x.id === plano) || erro('Escolha um plano.');
+      return io.trava(() => {
+        io.ler('Pagamentos').filter(p => p.aluno === al.id && p.situacao === 'avisado').forEach(p => io.apagar('Pagamentos', 'id', p.id));
+        io.inserir('Pagamentos', { id: io.id(), aluno: al.id, data: io.hoje(), plano, valor: o.valor.toFixed(2), situacao: 'avisado', inicio: '', fim: '' }); return true;
+      });
     },
     apagarFoto(t, id) { const { f } = fotoDe(t, id); return io.trava(() => { apagarFotos([f]); return true; }); },
     desfazerHoje(t) {
@@ -557,12 +597,12 @@ function criarNucleo(io) {
       return { conf: conf(), recados: io.ler('Recados').slice().reverse().slice(0, 40), fotos: io.ler('Fotos').reverse().slice(0, 80).map(f => Object.assign(fotoTela(f), { aluno: f.aluno, nome: nomeDe(f.aluno) })), alunos: AL.map(al => {
         const a = J(al.anamnese), tr = T.filter(x => x.aluno === al.id), s = S.filter(x => x.aluno === al.id && x.situacao === 'ativa').pop(), pend = S.some(x => x.aluno === al.id && x.situacao === 'proposta'), u = tr[tr.length - 1];
         const parado = al.situacao === 'ativo' && s ? dif(u && u.data > s.inicio ? u.data : s.inicio, hoje) : 0;
-        return { id: al.id, nome: al.nome, tel: al.tel, situacao: al.situacao, criado: al.criado, nivel: Number(al.nivel), pendente: pend, vermelho: cuidadoAlto(a) || false, objetivo: rotulo('objetivo', a.objetivo), prog: s ? progresso(s, tr) : null, serie: s ? Number(s.num) : 0, mes: mesDe(tr), gratis: indicacoesDe(al.id).meses, ultimo: u ? u.data : '', parado, dor: u && u.dor ? u.dor : '' };
+        return { id: al.id, nome: al.nome, tel: al.tel, situacao: al.situacao, criado: al.criado, nivel: Number(al.nivel), pendente: pend, vermelho: cuidadoAlto(a) || false, objetivo: rotulo('objetivo', a.objetivo), prog: s ? progresso(s, tr) : null, serie: s ? Number(s.num) : 0, mes: mesDe(tr), gratis: indicacoesDe(al.id).meses, plano: planoDe(al), ultimo: u ? u.data : '', parado, dor: u && u.dor ? u.dor : '' };
       }) };
     },
     dirAluno(t, id) {
       direcao(t); const al = alunoPor(id) || erro('Aluno não encontrado.'), a = J(al.anamnese), f = s => s && ({ id: s.id, num: Number(s.num), nivel: Number(s.nivel), motivo: s.motivo, inicio: s.inicio, plano: J(s.plano) }), s = ativa(id), tr = treinosDe(id);
-      return { id, nome: al.nome, tel: al.tel, situacao: al.situacao, criado: al.criado, nivel: Number(al.nivel), obs: al.obs, anam: a, alertas: alertasAnamnese(a), indica: indicacoesDe(id), mes: mesDe(tr), indicou: (x => x && ({ de: x.aluno, situacao: x.situacao }))(io.ler('Indicacoes').find(x => x.amigo === id)),
+      return { id, nome: al.nome, tel: al.tel, situacao: al.situacao, criado: al.criado, nivel: Number(al.nivel), obs: al.obs, anam: a, alertas: alertasAnamnese(a), plano: planoDe(al), pagamentos: io.ler('Pagamentos').filter(p => p.aluno === id).reverse().slice(0, 12), indica: indicacoesDe(id), mes: mesDe(tr), indicou: (x => x && ({ de: x.aluno, situacao: x.situacao }))(io.ler('Indicacoes').find(x => x.amigo === id)),
         dicas: (a.objecoes || []).map(o => DICAS_OBJECAO[o]).filter(Boolean), ativa: f(s), proposta: f(proposta(id)), prog: s ? progresso(s, tr) : null,
         treinos: tr.slice(-30).reverse().map(x => ({ data: x.data, nome: x.nome, bloco: x.bloco, completo: x.completo, feitos: x.feitos, esforco: x.esforco, dor: x.dor, comentario: x.comentario, cargas: J(x.cargas) })), fechamentos: series(id).filter(x => x.fechamento).map(x => Object.assign({ num: Number(x.num) }, J(x.fechamento))).reverse() };
     },
@@ -592,7 +632,7 @@ function criarNucleo(io) {
     dirSituacao(t, id, pausar) { direcao(t); return io.trava(() => { io.mudar('Alunos', id, { situacao: pausar ? 'pausado' : (ativa(id) ? 'ativo' : 'analise') }); return true; }); },
     dirObs(t, id, obs) { direcao(t); return io.trava(() => { io.mudar('Alunos', id, { obs: txt(obs, 1000) }); return true; }); },
     dirNovoPin(t, id) { direcao(t); return io.trava(() => { const p = String(1000 + io.sorte(9000)); io.mudar('Alunos', id, { pin: io.hash(id + ':' + p) }); return p; }); },
-    dirExcluir(t, id) { direcao(t); return io.trava(() => { apagarFotos(io.ler('Fotos').filter(f => f.aluno === id)); ['Treinos', 'Series', 'Indicacoes'].forEach(n => io.apagar(n, 'aluno', id)); io.ler('Indicacoes').filter(x => x.amigo === id && x.situacao === 'respondeu').forEach(x => io.apagar('Indicacoes', 'id', x.id)); io.apagar('Recados', 'para', id); io.apagar('Alunos', 'id', id); return true; }); },
+    dirExcluir(t, id) { direcao(t); return io.trava(() => { apagarFotos(io.ler('Fotos').filter(f => f.aluno === id)); ['Treinos', 'Series', 'Indicacoes', 'Pagamentos'].forEach(n => io.apagar(n, 'aluno', id)); io.ler('Indicacoes').filter(x => x.amigo === id && x.situacao === 'respondeu').forEach(x => io.apagar('Indicacoes', 'id', x.id)); io.apagar('Recados', 'para', id); io.apagar('Alunos', 'id', id); return true; }); },
     dirRecado(t, para, texto) { direcao(t); texto = txt(texto, 600); if (!texto) erro('Escreva o recado.'); if (para !== '*' && !alunoPor(para)) erro('Aluno não encontrado.'); return io.trava(() => { io.inserir('Recados', { id: io.id(), data: io.hoje(), para, texto }); return true; }); },
     dirApagarRecado(t, id) { direcao(t); return io.trava(() => { io.apagar('Recados', 'id', id); return true; }); },
     dirBoasVindas(t, texto) { direcao(t); return gravarConf('boasvindas', txt(texto, 600)); },
@@ -609,7 +649,23 @@ function criarNucleo(io) {
       direcao(t); return io.trava(() => { const x = io.ler('Indicacoes').find(q => q.amigo === id) || erro('Indicação não encontrada.'); if (x.situacao === 'usada') erro('Essa indicação já virou mês grátis.'); io.mudar('Indicacoes', x.id, { situacao: sim ? 'assinou' : 'respondeu' }); return true; });
     },
     dirMesGratis(t, id) {                 // registra que o mês grátis foi dado e usa as indicações mais antigas
-      direcao(t); return io.trava(() => { const n = Number(conf().indicacoes), L = io.ler('Indicacoes').filter(x => x.aluno === id && x.situacao === 'assinou'); if (L.length < n) erro('Ainda não completou as indicações.'); L.slice(0, n).forEach(x => io.mudar('Indicacoes', x.id, { situacao: 'usada' })); return true; });
+      direcao(t); return io.trava(() => { const n = Number(conf().indicacoes), L = io.ler('Indicacoes').filter(x => x.aluno === id && x.situacao === 'assinou'); if (L.length < n) erro('Ainda não completou as indicações.'); L.slice(0, n).forEach(x => io.mudar('Indicacoes', x.id, { situacao: 'usada' }));
+        io.inserir('Pagamentos', Object.assign({ id: io.id(), aluno: id, data: io.hoje(), plano: 'indicacao', valor: '0', situacao: 'pago' }, periodo(id, 1))); return true; });
+    },
+    dirPagamento(t, id, plano) {          // confirma o aviso do aluno ou registra direto (plano: mensal, trimestral, semestral, cortesia1, cortesia6)
+      direcao(t); return io.trava(() => {
+        alunoPor(id) || erro('Aluno não encontrado.'); const cort = /^cortesia([16])$/.exec(plano), av = io.ler('Pagamentos').find(p => p.aluno === id && p.situacao === 'avisado'); if (!cort && !PLANOS[plano]) erro('Escolha um plano.');
+        const valor = cort ? '0' : av && av.plano === plano ? av.valor : Number(conf()['preco' + plano]).toFixed(2), per = periodo(id, cort ? Number(cort[1]) : PLANOS[plano][1]);
+        if (av) io.apagar('Pagamentos', 'id', av.id);
+        io.inserir('Pagamentos', Object.assign({ id: io.id(), aluno: id, data: io.hoje(), plano: cort ? 'cortesia' : plano, valor, situacao: 'pago' }, per)); if (!cort) contaIndicacao(id); return per.fim;
+      });
+    },
+    dirApagarPagamento(t, id) { direcao(t); return io.trava(() => { io.apagar('Pagamentos', 'id', id); return true; }); },
+    dirPix(t, d) {
+      direcao(t); d = d || {}; const preco = v => { const n = Number(String(v || '').replace(/[R$\s]/g, '').replace(/\.(?=\d{3})/g, '').replace(',', '.')); return n >= 1 && n <= 9999 ? n.toFixed(2) : erro('Confira os preços.'); };
+      const o = { pixtipo: '', pixchave: '', pixnome: semAcento(d.nome, 25), pixcidade: semAcento(d.cidade, 15) || 'Vitoria', precomensal: preco(d.mensal), precotrimestral: preco(d.trimestral), precosemestral: preco(d.semestral) };
+      if (String(d.chave || '').trim()) { o.pixtipo = String(d.tipo || ''); o.pixchave = chavePix(o.pixtipo, d.chave) || erro('Essa chave não combina com o tipo escolhido.'); if (o.pixnome.length < 3) erro('Escreva o nome do titular da conta.'); }
+      Object.keys(o).forEach(k => gravarConf(k, o[k])); return true;
     }
   };
 }
@@ -621,5 +677,6 @@ const ABAS_DADOS = {
   Config: ['id', 'valor'],
   Fotos: ['id', 'aluno', 'data', 'legenda', 'curtida', 'visto', 'arquivo'],
   Comentarios: ['id', 'foto', 'data', 'de', 'texto'],
+  Pagamentos: ['id', 'aluno', 'data', 'plano', 'valor', 'situacao', 'inicio', 'fim'],
   Indicacoes: ['id', 'data', 'aluno', 'amigo', 'nome', 'situacao']
 };

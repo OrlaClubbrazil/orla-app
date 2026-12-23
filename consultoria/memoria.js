@@ -1,6 +1,6 @@
 /* Guarda os dados na memória do navegador: só para a demonstração e os testes. Não vai para o Apps Script. */
 function memoria(estado) {
-  const B = estado || { Alunos: [], Series: [], Treinos: [], Recados: [], Config: [], Fotos: [], Comentarios: [], Indicacoes: [], dia: 0 }, img = {}, tent = {};
+  const B = estado || { Alunos: [], Series: [], Treinos: [], Recados: [], Config: [], Fotos: [], Comentarios: [], Indicacoes: [], Pagamentos: [], dia: 0 }, img = {}, tent = {};
   const data = () => new Date(Date.now() + B.dia * 864e5), h = s => { let a = 5381, b = 52711; for (const c of String(s)) { a = (a * 33) ^ c.charCodeAt(0); b = (b * 31) ^ c.charCodeAt(0); } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
   let q = 0;
   return {
