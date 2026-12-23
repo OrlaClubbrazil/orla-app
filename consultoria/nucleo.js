@@ -3,7 +3,7 @@
    No Apps Script, colar como Nucleo.gs. */
 
 const REGRAS = {
-  MIN_TREINOS: 12,     // treinos completos para liberar a troca de série
+  SEMANAS_SERIE: 4,    // treinos para trocar = dias por semana × 4 (2x = 8, 3x = 12, 4x = 16, 5x = 20)
   MIN_DIAS: 28,        // e pelo menos 4 semanas na mesma série
   PCT_COMPLETO: 0.7,   // o treino conta quando 70% dos exercícios foram marcados
   SERIES_POR_NIVEL: [3, 6, 99],   // séries com evolução antes de sugerir subir de nível
@@ -238,7 +238,8 @@ function criarNucleo(io) {
 
   function progresso(s, treinos) {
     const L = treinos.filter(t => t.serie === s.id), ok = L.filter(t => t.completo === 'Sim').length, dias = dif(s.inicio, io.hoje());
-    return { feitos: ok, meta: REGRAS.MIN_TREINOS, dias, minDias: REGRAS.MIN_DIAS, pode: ok >= REGRAS.MIN_TREINOS && dias >= REGRAS.MIN_DIAS, faltamDias: Math.max(0, REGRAS.MIN_DIAS - dias) };
+    const meta = (Number(J(s.plano).freq) || 3) * REGRAS.SEMANAS_SERIE;
+    return { feitos: ok, meta, dias, minDias: REGRAS.MIN_DIAS, pode: ok >= meta && dias >= REGRAS.MIN_DIAS, faltamDias: Math.max(0, REGRAS.MIN_DIAS - dias) };
   }
   // próxima sessão = a que vem depois da última feita nesta série
   function proxima(s, plano, treinos) { const L = treinos.filter(t => t.serie === s.id); return L.length ? (Number(L[L.length - 1].sessao) + 1) % plano.sessoes.length : 0; }
@@ -290,7 +291,7 @@ function criarNucleo(io) {
 
     /* aluno */
     painel(t) {
-      const al = doAluno(t), a = { nome: al.nome, situacao: al.situacao, recados: al.situacao === 'analise' ? [] : recadosDe(al), regras: { min: REGRAS.MIN_TREINOS, dias: REGRAS.MIN_DIAS } };
+      const al = doAluno(t), a = { nome: al.nome, situacao: al.situacao, recados: al.situacao === 'analise' ? [] : recadosDe(al) };
       if (al.situacao !== 'ativo') return a;
       const s = ativa(al.id); if (!s) return a;
       const tr = treinosDe(al.id), plano = J(s.plano);

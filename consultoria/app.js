@@ -117,7 +117,7 @@ function abaTreino() {
   const p = S.p, g = p.prog, L = p.serie.plano.sessoes, s = L[p.prox], f = Math.min(g.feitos, g.meta), r = p.recados[0], visto = guarda.get('rec');
   const status = p.novaEmAnalise ? `Sua nova série está com o ${PROF}. Enquanto isso, continue nesta.` : g.pode ? '' : g.feitos >= g.meta ? `Treinos completos. A nova série abre em ${plural(g.faltamDias, 'dia', 'dias')}. Continue nesta e busque subir as cargas.` : `${f} de ${g.meta} treinos para a próxima série.`;
   $('#main').innerHTML = `<h1>Oi, ${esc(prim(p.nome))}</h1><p class="sub" style="margin:0">Série ${p.serie.num} · ${esc(p.serie.plano.metodoNome)}</p>
-    <div class="dots" role="img" aria-label="${f} de ${g.meta} treinos">${[...Array(g.meta)].map((_, i) => `<i class="${i < f ? 'on' : ''}"></i>`).join('')}</div><p class="sub" style="margin:0;font-size:14px">${status}</p>
+    <div class="dots" style="grid-template-columns:repeat(${g.meta > 8 ? g.meta / 2 : 8},minmax(0,34px))" role="img" aria-label="${f} de ${g.meta} treinos">${[...Array(g.meta)].map((_, i) => `<i class="${i < f ? 'on' : ''}"></i>`).join('')}</div><p class="sub" style="margin:0;font-size:14px">${status}</p>
     ${g.pode && !p.novaEmAnalise ? '<div class="nova"><b>Hora da nova série</b><p>Conte como foram as cargas e o corpo. São três perguntas.</p><button class="btn full" id="nova">Trocar minha série</button></div>' : ''}
     ${r && r.id !== visto ? `<div class="comoe" style="margin-top:14px"><b>Recado do ${PROF}</b>${esc(r.texto)} <button class="link" id="li">Já li</button></div>` : ''}
     <div class="hoje"><div class="tp">${fig(s.princ[0].ex)}<div><span class="bl ${s.bloco}">${s.bloco}</span><h3 style="margin-top:8px">${esc(s.nome)}</h3><p>${BLOCOS[s.bloco]}<br>cerca de ${s.min} min</p></div></div>
@@ -209,7 +209,7 @@ function dAlunos() {
   $('#main').innerHTML = `<h1>Alunos</h1><p class="sub">${plural(L.filter(a => a.situacao === 'ativo').length, 'aluno ativo', 'alunos ativos')} na consultoria.</p>${pend.length ? '' : '<p class="empty">Ninguém esperando você agora.</p>'}
     ${bloco('Esperando você', pend, a => li(a, a.situacao === 'analise' ? 'Avaliação nova · ' + a.objetivo : 'Nova série para conferir', a.vermelho ? ['saúde', 1] : null), 'ci')}
     ${bloco('De olho', olho, a => li(a, a.dor ? 'Relatou dor no último treino' : `${a.parado} dias sem treinar`), 'sq')}
-    ${bloco('Em dia', at, a => li(a, `Série ${a.serie} · ${NIVEIS[a.nivel].toLowerCase()} · ${a.prog ? a.prog.feitos + ' treinos' : ''}`), 'sq')}${bloco('Pausados', pa, a => li(a, 'Acesso pausado'), 'sq')}
+    ${bloco('Em dia', at, a => li(a, `Série ${a.serie} · ${NIVEIS[a.nivel].toLowerCase()} · ${a.prog ? a.prog.feitos + ' de ' + a.prog.meta + ' treinos' : ''}`), 'sq')}${bloco('Pausados', pa, a => li(a, 'Acesso pausado'), 'sq')}
     <div style="margin-top:24px">${convite('Convidar aluno novo', 'btn out full')}</div>`;
   $$('[data-a]').forEach(b => b.onclick = () => dAluno(b.dataset.a));
 }
@@ -273,7 +273,7 @@ function dRecados() {
   $('#nr').onclick = () => folhaRecado('*'); $$('[data-ap]').forEach(b => b.onclick = () => com(b, async () => { await api('dirApagarRecado', S.tk, b.dataset.ap); await recarregarDir(); telaDirecao(); }));
 }
 function dAjustes() {
-  $('#main').innerHTML = `<h1>Ajustes</h1><h2><span class="sq"></span>Troca mensal de série</h2><p class="sub">Abre com ${REGRAS.MIN_TREINOS} treinos completos e ${REGRAS.MIN_DIAS / 7} semanas na mesma série. A primeira série sempre passa por você.</p>
+  $('#main').innerHTML = `<h1>Ajustes</h1><h2><span class="sq"></span>Troca mensal de série</h2><p class="sub">Abre depois de 4 semanas e conforme os dias de treino do aluno: 2 por semana = 8 treinos, 3 = 12, 4 = 16 e 5 = 20. A primeira série sempre passa por você.</p>
     ${opcoes([['auto', 'Automática, com trava', 'Libera na hora. Vem para você quando há dor, mudança na saúde, condição de saúde marcada ou subida de nível.'], ['ok', 'Sempre com meu OK', 'Toda série nova espera sua conferência.']], S.d.conf.renovacao)}
     <h2><span class="ci"></span>Link para vender</h2><p class="sub">Envie este link a quem quer a consultoria. A pessoa responde a avaliação e aparece em Alunos.</p>${convite('Enviar pelo WhatsApp', 'btn full')}<p style="margin-top:30px"><button class="link" id="sa">Sair</button></p>`;
   $$('#main .op').forEach(b => b.onclick = () => com(b, async () => { await api('dirConfig', S.tk, b.dataset.v); S.d.conf.renovacao = b.dataset.v; dAjustes(); toast('Ajuste salvo'); })); $('#sa').onclick = sair;
@@ -304,6 +304,6 @@ if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = ''; S.modo = 'aluno'
 inicio();
 
 /* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
-const VERSAO = '2';
+const VERSAO = '3';
 async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); location.replace(location.pathname + '?v=' + v); } } catch (e) { } }
 if (!DEMO) { conferirVersao(); document.addEventListener('visibilitychange', () => { if (!document.hidden) conferirVersao(); }); }

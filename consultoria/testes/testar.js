@@ -58,6 +58,9 @@ for (let i = 0; i < 6; i++) falha(() => N.entrar('27900000009', '9999'), /não c
 N.dirExcluir(D, id); assert(!io.ler('Treinos').length); falha(() => N.painel(t2), /SESSAO/);
 console.log('fluxo completo: ok');
 
+for (const [freq, meta] of [['2', 8], ['3', 12], ['4', 16], ['5', 20]]) { const t = N.enviarAnamnese({ ...an, tel: '2790000010' + freq, freq }).token, i = N.dirCarregar(D).alunos.find(a => a.situacao === 'analise').id; N.dirLiberar(D, i); assert.strictEqual(N.painel(t).prog.meta, meta); for (let k = 1; k <= meta; k++) { treinar(t, k === 1 ? 0 : 7 / +freq); } io.avancar(8); assert(N.painel(t).prog.pode); }
+console.log('troca por dias da semana: ok');
+
 /* Apps Script com planilha simulada */
 const abas = {}, props = {}, cch = {}, cr = require('crypto');
 const Sheet = () => { const L = []; return { L, getMaxRows: () => 1000, getLastRow: () => L.length, setFrozenRows() { }, deleteRow: n => L.splice(n - 1, 1), getRange: (r, c, h = 1, w = 1) => { const g = { setNumberFormat: () => g, setFontWeight: () => g, setValue: v => g.setValues([[v]]), setValues: V => { V.forEach((l, i) => { L[r - 1 + i] = L[r - 1 + i] || []; l.forEach((v, j) => { L[r - 1 + i][c - 1 + j] = String(v).replace(/^'/, ''); }); }); return g; }, getDisplayValues: () => [...Array(h)].map((_, i) => [...Array(w)].map((_, j) => (L[r - 1 + i] || [])[c - 1 + j] || '')) }; return g; } }; };
