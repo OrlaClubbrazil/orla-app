@@ -16,9 +16,13 @@ const ANAM = {
   nivel: [['0', 'Iniciante', 'Nunca treinei ou ainda não conheço bem os exercícios'], ['1', 'Intermediário', 'Já treino e conheço agachamento, supino e terra'], ['2', 'Avançado', 'Treino há anos, com carga e boa técnica']],
   tempo: [['parado', 'Estou parado(a) há mais de 3 meses'], ['menos6', 'Treino há menos de 6 meses'], ['ate2', 'Treino entre 6 meses e 2 anos'], ['mais2', 'Treino há mais de 2 anos']],
   local: [['completa', 'Academia completa', 'Barras, máquinas, polias e aparelhos de cardio'], ['pequena', 'Academia pequena ou de condomínio', 'Halteres, banco e esteira ou bike']],
+  foco: [['geral', 'Corpo todo, em equilíbrio'], ['gluteos', 'Glúteos'], ['pernas', 'Pernas'], ['peito', 'Peito'], ['costas', 'Costas'], ['ombros', 'Ombros'], ['bracos', 'Braços']],
   freq: [['2', '2 vezes'], ['3', '3 vezes'], ['4', '4 vezes'], ['5', '5 vezes']],
-  minutos: [['30', '30 minutos'], ['45', '45 minutos'], ['60', '1 hora']],
-  limites: [['joelho', 'Joelho'], ['lombar', 'Lombar'], ['ombro', 'Ombro'], ['quadril', 'Quadril'], ['tornozelo', 'Tornozelo ou pé'], ['punho', 'Punho ou cotovelo'], ['cervical', 'Pescoço']],
+  minutos: [['30', '30 minutos'], ['45', '45 minutos'], ['60', '1 hora'], ['75', 'Mais de 1 hora']],
+  gosto: [['curto', 'Quanto mais rápido, melhor'], ['medio', 'Gosto na medida'], ['longo', 'Gosto de treinar bastante']],
+  perna: [['junto', 'Distribuída nos treinos da semana'], ['dia', 'Um dia só de perna']],
+  dorTipo: [['antiga', 'É antiga ou leve e já foi avaliada'], ['semaval', 'Nunca foi avaliada por um profissional'], ['forte', 'É forte, começou há pouco ou está piorando']],
+  limites: [['joelho', 'Joelho'], ['lombar', 'Lombar'], ['ombro', 'Ombro'], ['quadril', 'Quadril'], ['tornozelo', 'Tornozelo ou pé'], ['cotovelo', 'Cotovelo (epicondilite)'], ['punho', 'Punho'], ['cervical', 'Pescoço']],
   saude: [['peito', 'Dor no peito durante esforço'], ['tontura', 'Tontura ou desmaio recente'], ['coracao', 'Problema no coração ou pressão alta'], ['cirurgia', 'Cirurgia nos últimos 6 meses'], ['gestante', 'Gestação ou parto nos últimos 6 meses'], ['medico', 'Orientação médica para evitar esforço'], ['outra', 'Outra condição de saúde ou remédio contínuo']],
   objecoes: [['tempo', 'Falta de tempo'], ['inseguranca', 'Insegurança ou vergonha na academia'], ['aparelhos', 'Não sei usar os aparelhos'], ['animo', 'Começo animado(a) e paro'], ['machuquei', 'Já me machuquei treinando'], ['repetitivo', 'Acho treino repetitivo'], ['nenhuma', 'Nada disso']]
 };
@@ -37,12 +41,14 @@ function alertasAnamnese(a) {
   const L = [];
   (a.saude || []).forEach(s => L.push({ n: s === 'outra' ? 'medio' : 'alto', t: rotulo('saude', s) }));
   (a.limites || []).forEach(s => L.push({ n: 'medio', t: 'Dor ou limitação: ' + rotulo('limites', s).toLowerCase() }));
+  if ((a.limites || []).length && a.dorTipo === 'forte') L.push({ n: 'alto', t: 'Dor forte, recente ou piorando: oriente avaliação médica ou de fisioterapia antes de liberar' });
+  if ((a.limites || []).length && a.dorTipo === 'semaval') L.push({ n: 'medio', t: 'Dor nunca avaliada: os preventivos entram leves; sugira uma avaliação' });
   if (a.idade && a.idade < 18) L.push({ n: 'alto', t: 'Menor de 18 anos: precisa do responsável' });
   if (a.idade && a.idade >= 65) L.push({ n: 'medio', t: '65 anos ou mais: confira cargas e equilíbrio' });
   if (nivelSeguro(a) < Number(a.nivel)) L.push({ n: 'medio', t: 'Marcou ' + NIVEIS[a.nivel].toLowerCase() + ', mas o histórico indica ' + NIVEIS[nivelSeguro(a)].toLowerCase() });
   return L;
 }
-const cuidadoAlto = a => (a.saude || []).some(s => s !== 'outra') || (a.idade && a.idade < 18);
+const cuidadoAlto = a => (a.saude || []).some(s => s !== 'outra') || ((a.limites || []).length > 0 && a.dorTipo === 'forte') || (a.idade && a.idade < 18);
 /* O nível é o menor entre o que a pessoa marcou e o que o histórico sustenta */
 function nivelSeguro(a) {
   const teto = { parado: 0, menos6: 0, ate2: 1, mais2: 2 }[a.tempo];
@@ -53,7 +59,7 @@ function nivelSeguro(a) {
 function semente_(s) { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
 
 const EQ_LOCAL = { completa: null, pequena: ['livre', 'halter', 'cardio'] };   // null = tudo
-const TROCA_GRUPO = { ombro: ['triceps'], vert: ['remada', 'post'], uni: ['gluteo'], post: ['remada'], gluteo: ['hip'], triceps: ['supino'], biceps: ['remada'], terra: ['gluteo'], agach: ['gluteo'], pot: [], core: [], mob: [], ativ: ['core'], calma: [], cardio: [] };
+const TROCA_GRUPO = { supino: ['peito'], peito: ['supino'], pant: [], ombro: ['triceps'], vert: ['remada', 'post'], uni: ['gluteo'], post: ['remada'], gluteo: ['hip'], triceps: ['supino'], biceps: ['remada'], terra: ['gluteo'], agach: ['gluteo'], pot: [], core: [], mob: [], ativ: ['core'], calma: [], cardio: [] };
 const CARDIO_SUAVE = ['bike', 'eliptico', 'esteira', 'remoergo'];
 
 function podeUsar(id, c) {
@@ -97,13 +103,70 @@ function duracao(P) {
 /* Finais possíveis: quem precisa de cuidado fica só no leve; do intermediário em diante, o leve sai */
 const finaisDe = c => FINAIS.filter(f => f.niv <= c.nivel && (c.suave ? f.leve : (c.nivel === 0 || !f.leve)));
 
-/* Sessão de força (blocos A e B) */
-function montarForca(bloco, sel, codMet, c, k) {
-  const m = METODOS[codMet], n = c.nivel, us = [], pega = b => { const id = escolher(nivelDe(b, n), c, us); if (id) us.push(id); return id; };
+/* Complementares por cota: primeiro o que a seleção já indica, depois o banco inteiro daquela vaga, variando o material */
+// com o bloco 2x ou mais na semana o volume já dobra: o foco entra só pela meta de séries, sem exercício extra
+const focoDe = (tipo, c) => c.vezes >= 2 ? null : (FOCO[c.foco] || {})[tipo];
+const UNICAS = ['desenv', 'lateral', 'frontal', 'afundo', 'subida'];      // se a base já tem, não repete
+function complementares(tipo, sel, c, k, base, us) {
+  let fila = COTA[tipo].slice(); const f = focoDe(tipo, c), out = [], max = (MAX_EX[c.minutos] || MAX_EX[60])[c.nivel];
+  const bate = (p, id) => p instanceof RegExp ? p.test(id) : EX[id].g === p.slice(1), tem = g => base.some(b => EX[b].g === g);
+  if (c.minutos === '30' && tipo === 'A') fila = ['desenv', 'mesa', 'press', 'lateral'];
+  if (f) fila.splice(c.minutos === '30' ? 1 : 4, 0, f);
+  fila = fila.filter(v => UNICAS.indexOf(v) < 0 || !base.some(b => bate(VAGAS[v][0], b)));
+  if (tipo[0] === 'A' && !tem('supino')) fila.unshift('press');
+  if ((tipo === 'B' || tipo === 'P') && !tem('agach')) fila.unshift('agach');
+  const pref = sel.comp.map(x => nivelDe(x, c.nivel));
+  for (const v of fila) {
+    if (base.length + out.length >= max) break;
+    const tenta = v === 'leg' && us.some(i => /^legpress|^hack/.test(i)) ? ['@agach'] : VAGAS[v];
+    for (const p of tenta) {
+      let L = Object.keys(EX).filter(id => podeUsar(id, c) && us.indexOf(id) < 0 && bate(p, id)); if (!L.length) continue;
+      L = L.slice(k % L.length).concat(L.slice(0, k % L.length));
+      const nota = id => (pref.indexOf(id) >= 0 ? 0 : 2) + (us.some(u => EX[u].g === EX[id].g && EX[u].eq2 === EX[id].eq2) ? 3 : 0) + (c.nivel && EX[id].eq2 === 'livre' && EX[id].g !== 'core' ? 1 : 0);
+      L.sort((x, y) => nota(x) - nota(y)); us.push(L[0]); out.push(L[0]); break;
+    }
+  }
+  return out;
+}
+/* Preventivos das regiões marcadas: um de cada queixa por vez, até o limite do tempo */
+function preventivos(c, fora) {
+  if (c.dorTipo === 'forte') return [];
+  const L = c.limites.filter(r => PREVENTIVOS[r]), max = c.minutos === '30' ? 2 : 4, out = [];
+  for (let i = 0; i < 3; i++) L.forEach(r => { const x = PREVENTIVOS[r][i]; if (!x || out.length >= max || (fora || []).indexOf(x[0]) >= 0 || out.some(o => o[0] === x[0])) return;
+    const outros = { ...c, limites: c.limites.filter(q => q !== r) }; if (podeUsar(x[0], outros) && (x[0] === 'panturrilha' || podeUsar(x[0], c))) out.push(x); });
+  return out;
+}
+/* Em duplas e trisets, vizinhos trabalham regiões diferentes sempre que dá */
+const REGIAO = { supino: 1, peito: 1, ombro: 1, triceps: 1, remada: 2, vert: 2, post: 2, biceps: 2 };
+function intercalar(L) {
+  const r = L.slice(), out = []; let u = null;
+  while (r.length) { let i = r.findIndex(id => (REGIAO[EX[id].g] || 3) !== u); if (i < 0) i = 0; const id = r.splice(i, 1)[0]; u = REGIAO[EX[id].g] || 3; out.push(id); }
+  return out;
+}
+/* Séries por músculo de uma parte principal */
+function volumeDe(P) { const v = {}; P.forEach(l => { const q = EX[l.ex].g === 'pot' ? {} : contaDe(l.ex); Object.keys(q).forEach(m => { v[m] = (v[m] || 0) + l.s * q[m]; }); }); return v; }
+/* Metas da semana e volume entregue pela série inteira (rodízio dividido pelos dias de treino) */
+function metasSemana(a, nivel, suave) {
+  const t = META_SEMANA[a.objetivo === 'forca' && !suave ? 'forca' : 'geral'][nivel], f = (FOCO[a.foco] || {}).m || [], o = {};
+  Object.keys(MUSCULOS).forEach(m => { o[m] = Math.round(t * (m === 'triceps' || m === 'biceps' ? META_SEMANA.bracos : 1)) + (f.indexOf(m) >= 0 ? META_SEMANA.foco : 0); }); return o;
+}
+function volumeSemana(plano, a) {
+  const v = {}, p = plano.freq / plano.sessoes.length, meta = metasSemana(a, plano.nivel, cuidadoAlto(a));
+  plano.sessoes.filter(s => s.bloco !== 'C').forEach(s => { const q = volumeDe(s.princ); Object.keys(q).forEach(m => { v[m] = (v[m] || 0) + q[m] * p; }); });
+  return Object.keys(MUSCULOS).map(m => ({ m, nome: MUSCULOS[m], feito: Math.round((v[m] || 0) * 2) / 2, meta: meta[m] }));
+}
+
+/* Mobilidade, ativação e, para quem marcou dor ou limitação, os preventivos (que tomam o lugar de parte da ativação) */
+function partesInicio(bloco, c, prev) {
+  const curto = c.minutos === '30', tem = prev.map(x => x[0]), ativ = filtraPartes(PARTES['ativ' + bloco], c).filter(x => tem.indexOf(x[0]) < 0);
+  return { mob: filtraPartes(PARTES['mob' + bloco], c).slice(0, curto || prev.length ? 2 : 3), ativ: ativ.slice(0, curto || prev.length ? 1 : 2), prev, prevDe: prev.length ? c.limites.map(r => rotulo('limites', r).toLowerCase()).join(', ') : '' };
+}
+/* Sessão de força (blocos A, B e dia de perna) */
+function montarForca(tipo, sel, codMet, c, k) {
+  const bloco = tipo[0], prev = preventivos(c), m = METODOS[codMet], n = c.nivel, us = prev.map(x => x[0]), pega = b => { const id = escolher(nivelDe(b, n), c, us); if (id) us.push(id); return id; };
   const pos = Math.max(0, m.niv.indexOf(n)), nv = s => { const p = String(s).split('|'); return p[Math.min(p.length === m.niv.length ? pos : n, p.length - 1)]; };
   const base = sel.princ.map(pega).filter(Boolean);
-  const nComp = { 30: bloco === 'A' ? 0 : 1, 45: bloco === 'A' ? 1 : 2, 60: 9 }[c.minutos];
-  const comp = sel.comp.slice(0, nComp == null ? 9 : nComp).map(pega).filter(Boolean);
+  const comp = complementares(tipo, sel, c, k, base, us);
   let org = m.org, pot = null, nota = '';
   if (org === 'contraste') {
     pot = (POTENCIA[EX[base[0]].g] || []).find(p => podeUsar(p, c)) || null;
@@ -117,27 +180,31 @@ function montarForca(bloco, sel, codMet, c, k) {
   const repsFixas = /,/.test(nv(m.base[1]));
   if (!repsFixas) sb = Math.max(2, sb + (c.volume || 0));
   if (c.minutos === '30') { if (!repsFixas) sb = Math.min(sb, 3); sc = Math.min(sc, 2); }
+  const extra = {}; let duplas = false;
   const linha = (g, id, tipo) => {
     const core = EX[id].g === 'core', L = tipo === 'base' ? [sb, nv(m.base[1]), nv(m.base[2]), m.notaBase] : [sc, nv(m.comp[1]), nv(m.comp[2]), m.notaComp];
     const nb = enxuto ? 1 : m.nBase;
     if (tipo === 'base' && nb && org !== 'circuito' && org !== 'pares' && base.indexOf(id) >= nb) { L[0] = enxuto ? 2 : 3; L[1] = enxuto ? '8 a 10' : '6 a 8'; L[2] = enxuto ? '60 s' : '90 s'; L[3] = ''; }
     let r = L[1], nt = L[3] || '';
     if (org === 'circuito') L[0] = sb;
+    if (tipo === 'comp' && org !== 'circuito') L[0] += extra[id] || 0;
     if (core) { r = { prancha: '20 a 30 s|30 a 40 s|40 a 60 s', pranchalateral: '15 a 20 s cada|20 a 30 s cada|30 a 40 s cada', fazendeiro: '20 a 30 m', deadbug: '6 a 8 cada lado', birddog: '6 a 8 cada lado', pallof: '8 a 10 cada lado' }[id]; r = nivelDe(r, n); nt = ''; }
-    else if (/uni$|^terraunihalter|^afundo|^passada|^bulgaro|^stepup|^coice|^abducao/.test(id)) r += ' cada lado';
-    const dor = c.limites.find(x => ({ joelho: ['agach', 'uni'], lombar: ['terra', 'hip', 'remada'], ombro: ['supino', 'vert', 'triceps'], quadril: ['agach', 'hip', 'terra'], cervical: ['supino', 'vert'] }[x] || []).indexOf(EX[id].g) >= 0);
+    else if (/uni$|^terraunihalter|^afundo|^passada|^bulgaro|^stepup|^coice|^abducao|^lateralpolia/.test(id)) r += ' cada lado';
+    const dor = c.limites.find(x => ({ joelho: ['agach', 'uni'], lombar: ['terra', 'hip', 'remada'], ombro: ['supino', 'vert', 'triceps'], cotovelo: ['remada', 'vert', 'biceps', 'triceps', 'supino'], quadril: ['agach', 'hip', 'terra'], cervical: ['supino', 'vert'] }[x] || []).indexOf(EX[id].g) >= 0);
     if (dor) nt += (nt ? '. ' : '') + 'Só na amplitude sem dor (' + rotulo('limites', dor).toLowerCase() + ')';
     return { g, ex: id, s: L[0], r, d: L[2], n: nt };
   };
   const montar = () => {
-  const P = [];
+  const P = [], comps = duplas || org === 'pares' || org === 'triset' ? intercalar(comp) : comp;
+  // complementares em duplas economizam tempo sem perder séries
+  const emDuplas = ini => comps.forEach((id, i) => { const so = comps.length % 2 && i === comps.length - 1, l = linha((ini + Math.floor(i / 2)) + (so ? '' : 'AB'[i % 2]), id, 'comp'); if (!so) l.d = parseInt(l.d, 10) + ' s ao fim da dupla'; P.push(l); });
   if (org === 'pares') {
     const pares = (L, tipo, ini) => L.forEach((id, i) => P.push(linha((ini + Math.floor(i / 2)) + (L.length % 2 && i === L.length - 1 ? '' : 'AB'[i % 2]), id, tipo)));
-    pares(base, 'base', 1); pares(comp, 'comp', 1 + Math.ceil(base.length / 2));
+    pares(base, 'base', 1); pares(comps, 'comp', 1 + Math.ceil(base.length / 2));
     P.forEach(l => { if (!/[AB]$/.test(l.g)) l.d = '60 a 90 s'; });
   } else if (org === 'triset') {
     base.forEach((id, i) => P.push(linha(String(i + 1), id, 'base')));
-    comp.forEach((id, i) => P.push(linha(comp.length > 1 ? (base.length + 1 + Math.floor(i / 3)) + 'ABC'[i % 3] : String(base.length + 1), id, 'comp')));
+    comps.forEach((id, i) => P.push(linha(comp.length > 1 ? (base.length + 1 + Math.floor(i / 3)) + 'ABC'[i % 3] : String(base.length + 1), id, 'comp')));
   } else if (org === 'circuito') {
     base.concat(comp).forEach((id, i) => P.push(linha(String(i + 1), id, i < base.length ? 'base' : 'comp')));
   } else if (org === 'contraste') {
@@ -145,17 +212,35 @@ function montarForca(bloco, sel, codMet, c, k) {
       if (i === 0) { P.push(linha('1A', id, 'base')); P.push({ g: '1B', ex: pot, s: Number(m.pot[0]), r: m.pot[1], d: '120 s', n: 'Rápido e com qualidade' }); P[0].d = '20 s antes do 1B'; }
       else { const l = linha(String(i + 1), id, 'base'); l.s = enxuto ? 2 : 3; l.r = n === 2 ? '6 a 8' : '8'; if (/uni$|halter$|^bulgaro|^stepup/.test(id) && /cada lado$/.test(linha('', id, 'base').r)) l.r += ' cada lado'; l.d = '90 s'; P.push(l); }
     });
-    comp.forEach((id, i) => P.push(linha(String(base.length + 1 + i), id, 'comp')));
-  } else base.concat(comp).forEach((id, i) => P.push(linha(String(i + 1), id, i < base.length ? 'base' : 'comp')));
+    if (duplas) emDuplas(base.length + 1); else comp.forEach((id, i) => P.push(linha(String(base.length + 1 + i), id, 'comp')));
+  } else if (duplas) { base.forEach((id, i) => P.push(linha(String(i + 1), id, 'base'))); emDuplas(base.length + 1); }
+  else base.concat(comp).forEach((id, i) => P.push(linha(String(i + 1), id, i < base.length ? 'base' : 'comp')));
 
   return P;
   };
-  // Cabe no tempo do aluno? Primeiro saem complementares (os de menor prioridade), depois séries da base.
-  let enxuto = false, P = montar(); const alvo = ALVO_MIN[c.minutos] || 38;
-  while (duracao(P) > alvo && comp.length > 1) { comp.pop(); P = montar(); }
-  while (duracao(P) > alvo && !repsFixas && sb > 3) { sb--; P = montar(); }
-  while (duracao(P) > alvo && comp.length) { comp.pop(); P = montar(); }
-  if (duracao(P) > alvo + 2) { enxuto = true; P = montar(); }   // método só no 1º exercício base; os outros ficam em 2 séries simples
+  // Cabe no tempo do aluno? Primeiro os complementares viram duplas; depois saem os de menor prioridade, sem furar a cota mínima; por fim, menos séries.
+  let enxuto = false, P = montar(); const alvo = (ALVO_MIN[c.minutos] || 43) - (prev.length > 2 ? 3 : 0), passa = f => duracao(P) > alvo + (f || 0), min = Math.max(0, (MIN_EX[c.minutos] || MIN_EX[60])[n] - base.length);
+  if (passa() && (org === 'retas' || org === 'contraste') && codMet !== 'RPC' && codMet !== 'DRP') { duplas = true; P = montar(); }
+  while (passa() && comp.length > min) { comp.pop(); P = montar(); }
+  while (passa() && !repsFixas && sb > 3) { sb--; P = montar(); }
+  if (passa(2) && org !== 'pares' && org !== 'circuito') { enxuto = true; P = montar(); }   // método só no 1º exercício base; os outros ficam em 2 séries simples
+  if (passa(2) && sc > 2) { sc = 2; P = montar(); }
+  if (passa(2) && !repsFixas && sb > 2) { sb = 2; P = montar(); }
+  while (passa(9) && comp.length) { comp.pop(); P = montar(); }
+  // Sobrou tempo e faltam séries para a meta do músculo? Soma séries nos complementares dele (até 4 por exercício).
+  if (org !== 'circuito' && c.metas) for (let volta = 0; volta < 6; volta++) {
+    const v = volumeDe(P), falta = Object.keys(c.metas[tipo] || {}).filter(q => (v[q] || 0) < c.metas[tipo][q]).sort((x, y) => (c.metas[tipo][y] - (v[y] || 0)) - (c.metas[tipo][x] - (v[x] || 0)));
+    let fez = false;
+    for (const q of falta) {
+      const l = P.find(x => comp.indexOf(x.ex) >= 0 && x.s < 4 && contaDe(x.ex)[q] === 1); if (!l) continue;
+      const junto = /[ABC]$/.test(l.g) ? P.filter(x => /[ABC]$/.test(x.g) && parseInt(x.g, 10) === parseInt(l.g, 10)) : [l], ids = junto.map(x => x.ex);
+      ids.forEach(i => { extra[i] = (extra[i] || 0) + 1; }); const nova = montar();
+      if (duracao(nova) <= alvo) { P = nova; fez = true; break; }
+      ids.forEach(i => { extra[i]--; });
+    }
+    if (!fez) break;
+  }
+  if (duplas && P.some(l => /B$/.test(l.g) && l.ex !== pot)) nota += (nota ? ' ' : '') + 'Nos complementares com o mesmo número (A e B), faça os dois seguidos e descanse ao final.';
 
   const fins = finaisDe(c);
   let metab = null;
@@ -163,8 +248,8 @@ function montarForca(bloco, sel, codMet, c, k) {
     const f = fins[(k + i) % fins.length], itens = doseItens(f.itens, c);
     if (itens.length) metab = { cod: f.id, tipo: f.tipo, nome: f.nome, tempo: nivelDe(TEMPO_FINAL, n), formato: f.formato, itens };
   }
-  return { cod: sel.id + '-' + NIV_COD[n] + '-' + codMet, bloco, nome: sel.nome, metodo: m.nome, como: m.como + (nota ? ' ' + nota : ''), min: 5 * Math.round((Math.round(duracao(P)) + (c.minutos === '30' ? 12 : 20)) / 5),
-    mob: filtraPartes(PARTES['mob' + bloco], c).slice(0, c.minutos === '30' ? 2 : 3), ativ: filtraPartes(PARTES['ativ' + bloco], c).slice(0, c.minutos === '30' ? 1 : 2), princ: P, metab, calma: filtraPartes(PARTES['calma' + bloco], c) };
+  return { cod: sel.id + '-' + NIV_COD[n] + '-' + codMet, bloco, nome: sel.nome, metodo: m.nome, como: m.como + (nota ? ' ' + nota : ''), min: 5 * Math.round((Math.round(duracao(P)) + (c.minutos === '30' ? 12 : 20) + (prev.length > 2 ? 3 : 0)) / 5), ...(ROTULOS[tipo] ? { rot: ROTULOS[tipo] } : {}),
+    ...partesInicio(bloco, c, prev), princ: P, metab, calma: filtraPartes(PARTES['calma' + bloco], c) };
 }
 /* Sessão metabólica (bloco C): modelo principal + metabólico final em outro formato */
 function montarC(mod, c, k) {
@@ -172,15 +257,17 @@ function montarC(mod, c, k) {
   const fins = finaisDe(c).filter(f => f.tipo !== mod.tipo);
   const f = fins.length ? fins[k % fins.length] : FINAIS[0], fi = doseItens(f.itens, c);
   return { cod: mod.id + '-' + NIV_COD[n], bloco: 'C', nome: mod.nome, metodo: mod.tipo, como: mod.formato, min: 5 * Math.round((Number(nivelDe(mod.dur, n)) + (c.minutos === '30' ? 14 : 20)) / 5),
-    mob: filtraPartes(PARTES.mobC, c).slice(0, c.minutos === '30' ? 2 : 3), ativ: filtraPartes(PARTES.ativC, c).slice(0, c.minutos === '30' ? 1 : 2),
+    ...partesInicio('C', c, preventivos(c, itens.map(q => q[0]))),
     princ: itens.map(([ex, r], i) => ({ g: String(i + 1), ex, s: 0, r, d: '', n: '' })), tempo: nivelDe(mod.dur, n) + ' min',
     metab: { cod: f.id, tipo: f.tipo, nome: f.nome, tempo: nivelDe(TEMPO_FINAL, n), formato: f.formato, itens: fi }, calma: filtraPartes(PARTES.calmaC, c) };
 }
 /* x: { id, anam, nivel, num (número que o aluno vê), giro (posição no rodízio do banco), volume (-1, 0, +1) } */
 function gerarSerie(x) {
-  const a = x.anam, c = { nivel: x.nivel, local: a.local || 'completa', limites: a.limites || [], minutos: String(a.minutos || '60'), suave: cuidadoAlto(a), volume: x.volume || 0 };
+  const a = x.anam, c = { nivel: x.nivel, local: a.local || 'completa', limites: a.limites || [], minutos: String(a.minutos || '60'), suave: cuidadoAlto(a), volume: x.volume || 0, foco: a.foco || 'geral', dorTipo: a.dorTipo };
+  if (a.gosto === 'curto') c.minutos = { 75: '60', 60: '45' }[c.minutos] || '30';      // não gosta de treinar: sessão um degrau mais curta e mais densa
+  const curto = c.minutos === '30' || a.gosto === 'curto';
   const gasto = a.objetivo === 'emagrecer' || a.objetivo === 'condic', seed = semente_(x.id), k = x.giro || 0;
-  const ordem = ORDEM_METODOS[c.nivel][gasto ? 'gasto' : 'padrao'];
+  const ordem = curto ? ORDEM_CURTO[c.nivel] : ORDEM_METODOS[c.nivel][gasto ? 'gasto' : 'padrao'].filter(m => c.minutos !== '45' || ['OND', 'CLU'].indexOf(m) < 0);   // ondas e cluster pedem descanso longo: só com 1 hora ou mais
   const met = c.suave ? 'BAS' : ordem[k % ordem.length];
   // Primeira série de iniciante ou de quem tem insegurança: máquinas primeiro
   const maquinas = c.local === 'completa' && (c.nivel === 0 || (a.objecoes || []).some(o => o === 'inseguranca' || o === 'aparelhos'));
@@ -189,8 +276,17 @@ function gerarSerie(x) {
     const teto = { 30: 18, 45: 24 }[c.minutos] || 99, L = MODELOS_C.filter(m => m.niv <= c.nivel && m.niv >= c.nivel - 1 && Number(nivelDe(m.dur, c.nivel)) <= teto && (!c.suave || m.leve) && doseItens(m.itens, c).length >= Math.min(2, m.itens.length));
     return (L.length ? L : MODELOS_C)[(seed + k * 5 + d) % (L.length || 1)];
   };
-  const f = Number(a.freq) || 3, A = d => montarForca('A', sel('A', d), met, c, seed + k * 3 + d), B = d => montarForca('B', sel('B', d), met, c, seed + k * 3 + d + 2), C = d => montarC(modC(d), c, seed + k + d);
-  const sess = f <= 2 ? [A(0), B(0)] : f === 3 ? [A(0), B(0), C(0)] : f === 4 && !gasto ? [A(0), B(0), A(4), B(4)] : [A(0), B(0), C(0), A(4), B(4)];
+  /* Rodízio de blocos. Perna em um dia só (a partir de 3x por semana): empurrada, puxada e perna; quem busca gasto e treina 4x ou mais mantém o bloco C. */
+  const f = Number(a.freq) || 3, dia = a.perna === 'dia' && f >= 3;
+  const rod = dia ? (f === 3 || !gasto ? (f === 3 ? ['AP', 'BP', 'P'] : ['AP', 'BP', 'P', 'AP', 'BP', 'P']) : ['AP', 'BP', 'P', 'C']) : f <= 2 ? ['A', 'B'] : f === 3 ? ['A', 'B', 'C'] : f === 4 && !gasto ? ['A', 'B', 'A', 'B'] : ['A', 'B', 'C', 'A', 'B'];
+  // meta por sessão = meta da semana dividida pelas vezes que o bloco aparece nela
+  const ms = metasSemana(a, c.nivel, c.suave), vezes = f * rod.filter(b => b === rod[0]).length / rod.length;
+  const porSessao = L => L.reduce((o, m) => { o[m] = Math.min(9, Math.ceil(ms[m] / vezes)); return o; }, {});
+  c.vezes = vezes; c.metas = { A: porSessao(['peito', 'ombros', 'triceps', 'gluteos', 'posterior']), B: porSessao(['costas', 'quadriceps', 'biceps', 'gluteos']), AP: porSessao(['peito', 'ombros', 'triceps']), BP: porSessao(['costas', 'biceps']), P: porSessao(['quadriceps', 'posterior', 'gluteos']) };
+  const visto = {}, sess = rod.map(b => {
+    const d = (visto[b] = visto[b] == null ? 0 : visto[b] + 4), pos = { A: 0, B: 2, P: 4 }[b[0]];
+    return b === 'C' ? montarC(modC(d), c, seed + k + d) : montarForca(b, sel(b, d), met, c, seed + k * 3 + d + pos);
+  });
   return { num: x.num, nivel: c.nivel, metodo: met, metodoNome: METODOS[met].nome, como: METODOS[met].como, freq: f, sessoes: sess };
 }
 /* Lista completa do banco (para a direção consultar) */
@@ -198,15 +294,16 @@ function listarBanco(filtro) {
   const L = [], f = filtro || {};
   [0, 1, 2].forEach(n => {
     if (f.nivel != null && f.nivel !== '' && Number(f.nivel) !== n) return;
-    ['A', 'B'].forEach(b => { if (!f.bloco || f.bloco === b) SELECOES[b].forEach(s => Object.keys(METODOS).forEach(m => { if (METODOS[m].niv.indexOf(n) >= 0) L.push({ cod: s.id + '-' + NIV_COD[n] + '-' + m, bloco: b, nivel: n, nome: s.nome, metodo: METODOS[m].nome }); })); });
+    ['A', 'B', 'AP', 'BP', 'P'].forEach(b => { if (!f.bloco || f.bloco === b[0]) SELECOES[b].forEach(s => Object.keys(METODOS).forEach(m => { if (METODOS[m].niv.indexOf(n) >= 0) L.push({ cod: s.id + '-' + NIV_COD[n] + '-' + m, bloco: b[0], nivel: n, nome: s.nome + (b[1] ? ' · só ' + ROTULOS[b].toLowerCase() : ''), metodo: METODOS[m].nome }); })); });
     if (!f.bloco || f.bloco === 'C') MODELOS_C.forEach(m => { if (m.niv <= n) L.push({ cod: m.id + '-' + NIV_COD[n], bloco: 'C', nivel: n, nome: m.nome, metodo: m.tipo }); });
   });
   return L;
 }
 function abrirDoBanco(cod) {
-  const [s, nv, m] = cod.split('-'), c = { nivel: NIV_COD.indexOf(nv), local: 'completa', limites: [], minutos: '60', suave: false };
+  const [s, nv, m] = cod.split('-'), c = { nivel: NIV_COD.indexOf(nv), local: 'completa', limites: [], minutos: '60', suave: false, foco: 'geral' };
   if (s[0] === 'C') return montarC(MODELOS_C.find(x => x.id === s), c, Number(s.slice(1)));
-  return montarForca(s[0], SELECOES[s[0]].find(x => x.id === s), m, c, Number(s[1]) + (METODOS[m] ? Object.keys(METODOS).indexOf(m) : 0));
+  const t = s.replace(/\d+/, '');
+  return montarForca(t, SELECOES[t].find(x => x.id === s), m, c, Number(s.slice(t.length)) + (METODOS[m] ? Object.keys(METODOS).indexOf(m) : 0));
 }
 
 /* ---------- Regras de acesso e fluxo ----------
@@ -217,6 +314,7 @@ function criarNucleo(io) {
   const txt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
   const J = s => { try { return JSON.parse(s || '{}'); } catch (e) { return {}; } };
   const lista = (v, campo) => (Array.isArray(v) ? v : []).filter(x => ANAM[campo].some(o => o[0] === x));
+  const opc = (v, campo, pad) => ANAM[campo].some(o => o[0] === v) ? v : pad;
   const um = (v, campo) => ANAM[campo].some(o => o[0] === String(v)) ? String(v) : erro('Falta responder: ' + { objetivo: 'objetivo', nivel: 'nível', tempo: 'tempo de treino', local: 'onde treina', freq: 'vezes por semana', minutos: 'tempo por treino' }[campo] + '.');
   const dif = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
   const conf = () => { const o = { renovacao: 'auto' }; io.ler('Config').forEach(r => { o[r.id] = r.valor; }); return o; };
@@ -269,6 +367,8 @@ function criarNucleo(io) {
       if (!(idade >= 12 && idade <= 100)) erro('Confira a idade.');
       pinOk(d.pin); if (!d.aceite) erro('É preciso autorizar o uso das respostas para montar o treino.');
       const a = { idade, objetivo: um(d.objetivo, 'objetivo'), nivel: um(d.nivel, 'nivel'), tempo: um(d.tempo, 'tempo'), local: um(d.local, 'local'), freq: um(d.freq, 'freq'), minutos: um(d.minutos, 'minutos'),
+        foco: d.objetivo === 'forca' && ANAM.foco.some(o => o[0] === d.foco) ? d.foco : 'geral',
+        gosto: opc(d.gosto, 'gosto', 'medio'), perna: opc(d.perna, 'perna', 'junto'), dorTipo: lista(d.limites, 'limites').length ? opc(d.dorTipo, 'dorTipo', 'semaval') : '',
         limites: lista(d.limites, 'limites'), limitesTxt: txt(d.limitesTxt, 400), saude: lista(d.saude, 'saude'), saudeTxt: txt(d.saudeTxt, 400), objecoes: lista(d.objecoes, 'objecoes'), objecoesTxt: txt(d.objecoesTxt, 400), detalhe: txt(d.detalhe, 400) };
       return io.trava(() => {
         if (io.ler('Alunos').some(x => digitos(x.tel) === tel)) erro('Este WhatsApp já tem cadastro. Entre com seu PIN ou fale com a equipe.');
