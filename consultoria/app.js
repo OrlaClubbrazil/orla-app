@@ -297,13 +297,14 @@ let demo = null;
 function barraDemo() {
   if (!DEMO) return; const el = $('#demo'); el.className = 'demo';
   const ativo = !S.tk ? 'nova' : S.modo === 'direcao' ? 'dir' : 'aluna';
-  el.innerHTML = `<b>Demonstração</b>${[['aluna', 'Ver como aluna'], ['dir', 'Ver como ' + PROF], ['nova', 'Aluno novo']].map(([k, t]) => `<button data-dm="${k}" aria-pressed="${k === ativo}">${t}</button>`).join('')}`;
+  document.body.classList.add('com-demo');
+  el.innerHTML = `<b>Demonstração: escolha a tela</b>${[['aluna', 'Aluno'], ['dir', 'Administrador'], ['nova', 'Cadastro novo']].map(([k, t]) => `<button data-dm="${k}" aria-pressed="${k === ativo}">${t}</button>`).join('')}`;
   $$('[data-dm]', el).forEach(b => b.onclick = () => { const k = b.dataset.dm; if (k === 'nova') sair(); else entrarCom(k === 'dir' ? 'direcao' : 'aluno', k === 'dir' ? demo.D() : demo.ana); window.scrollTo(0, 0); });
 }
-if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = ''; S.modo = 'aluno'; guarda.set('rec', ''); }
+if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = demo.ana; S.modo = 'aluno'; guarda.set('rec', ''); }
 inicio();
 
 /* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
-const VERSAO = '3';
+const VERSAO = '4';
 async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); location.replace(location.pathname + '?v=' + v); } } catch (e) { } }
 if (!DEMO) { conferirVersao(); document.addEventListener('visibilitychange', () => { if (!document.hidden) conferirVersao(); }); }
