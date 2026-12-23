@@ -187,6 +187,25 @@ function aplicarTeto(sessoes, freq, a, nivel) {
     }); }); });
     if (!melhor) break; melhor.g.forEach(x => { x.s--; });
   }
+  // Ainda acima? Sai um complementar por vez, sempre deixando o treino completo (pelo menos 6 exercícios e o mínimo de cada padrão).
+  const PADRAO = [[/^(supino|peito)$/, 2], [/^(ombro|omb|post)$/, 2], [/^(terra|hip|gluteo)$/, 2], [/^(remada|vert)$/, 3], [/^(agach|uni)$/, 3]];
+  for (let volta = 0; volta < 20; volta++) {
+    const v = somaSemana(sessoes, freq), acima = Object.keys(teto).filter(m => v[m] > teto[m]).sort((x, y) => (v[y] - teto[y]) - (v[x] - teto[x])); let alvo = null;
+    for (const m of acima) {
+      sessoes.filter(s => s.bloco !== 'C' && s.princ.length > 6).forEach(s => s.princ.forEach((l, i) => {
+        const g = EX[l.ex].g, pd = PADRAO.find(p => p[0].test(g)); if (contaDe(l.ex)[m] !== 1 || g === 'pot' || s.base_.indexOf(l.ex) >= 0 || (/Série do ombro/.test(l.n) && l.ex !== 'landmine')) return;
+        if (pd && s.princ.filter(x => pd[0].test(EX[x.ex].g)).length <= pd[1]) return;
+        const d = { ...v }; Object.keys(contaDe(l.ex)).forEach(q => { d[q] -= l.s * contaDe(l.ex)[q] * freq / sessoes.length; });
+        if (Object.keys(meta).some(q => (d[q] || 0) < meta[q] && (v[q] || 0) >= meta[q])) return;
+        const nota = s.princ.length * 100 + i; if (!alvo || nota > alvo.nota) alvo = { nota, s, l };
+      }));
+      if (alvo) break;
+    }
+    if (!alvo) break;
+    const { s, l } = alvo, n = num(l.g); s.princ.splice(s.princ.indexOf(l), 1);
+    if (par(l.g)) { const resto = s.princ.filter(x => par(x.g) && num(x.g) === n); resto.forEach((x, i) => { x.g = resto.length > 1 ? n + 'ABC'[i] : String(n); if (resto.length === 1) x.d = x.d.replace(/ ao fim.*/, ''); }); }
+    let ant = null, k = 0; s.princ.forEach(x => { const q = num(x.g); if (q !== ant) { k++; ant = q; } x.g = k + x.g.replace(/\d+/, ''); });
+  }
   sessoes.forEach(s => { if (s.base_) s.min = 5 * Math.round((Math.round(duracao(s.princ)) + s.extra_) / 5); });
 }
 function volumeSemana(plano, a) {
@@ -319,8 +338,9 @@ function gerarSerie(x) {
     return (L.length ? L : MODELOS_C)[(seed + k * 5 + d) % (L.length || 1)];
   };
   /* Rodízio de blocos. Perna em um dia só (a partir de 3x por semana): empurrada, puxada e perna; quem busca gasto e treina 4x ou mais mantém o bloco C. */
+  // Hipertrofia: só A e B, para cada músculo ter mais séries na semana (decisão do Pedro, 23/12/2026). O metabólico continua no fim de todo treino.
   const f = Number(a.freq) || 3, dia = a.perna === 'dia' && f >= 3;
-  const rod = dia ? (f === 3 || !gasto ? (f === 3 ? ['AP', 'BP', 'P'] : ['AP', 'BP', 'P', 'AP', 'BP', 'P']) : ['AP', 'BP', 'P', 'C']) : f <= 2 ? ['A', 'B'] : f === 3 ? ['A', 'B', 'C'] : f === 4 && !gasto ? ['A', 'B', 'A', 'B'] : ['A', 'B', 'C', 'A', 'B'];
+  const rod = dia ? (f === 3 || !gasto ? (f === 3 ? ['AP', 'BP', 'P'] : ['AP', 'BP', 'P', 'AP', 'BP', 'P']) : ['AP', 'BP', 'P', 'C']) : f <= 2 || (f === 3 && a.objetivo === 'forca') ? ['A', 'B'] : a.objetivo === 'forca' ? ['A', 'B', 'A', 'B'] : f === 3 ? ['A', 'B', 'C'] : f === 4 && !gasto ? ['A', 'B', 'A', 'B'] : ['A', 'B', 'C', 'A', 'B'];
   // meta por sessão = meta da semana dividida pelas vezes que o bloco aparece nela
   const ms = metasSemana(a, c.nivel, c.suave), vezes = f * rod.filter(b => b === rod[0]).length / rod.length;
   const porSessao = L => L.reduce((o, m) => { o[m] = Math.min(9, Math.ceil(ms[m] / vezes)); return o; }, {});

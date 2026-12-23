@@ -9,6 +9,7 @@ for (const local of ['completa', 'pequena']) for (const nivel of [0, 1, 2]) for 
   const nv = saude.length ? 0 : nivel, anam = { local, minutos, objetivo, limites: lim, saude, freq: ['2', '3', '4', '5'][giro % 4], objecoes: [], foco: ['geral', 'gluteos', 'peito', 'costas', 'ombros', 'bracos', 'pernas'][giro % 7], perna: giro % 3 ? 'junto' : 'dia', gosto: ['medio', 'curto', 'longo'][(giro >> 1) % 3], dorTipo: ['antiga', 'semaval', 'forte'][giro % 3], ombroDor: ['0', '1', '2', '3'][giro % 4], ombroMov: giro % 5 ? ['acima'] : ['empurrar'] }, forte = lim.length && (anam.dorTipo === 'forte' || (lim.includes('ombro') && anam.ombroDor === '3'));
   const s = M.gerarSerie({ id: 'x' + giro, anam, nivel: nv, num: 1, giro, volume: [-1, 0, 1][giro % 3] }), c = { nivel: nv, local, limites: lim };
   assert(s.sessoes.length >= 2);
+  if (anam.perna !== 'dia') assert.strictEqual(s.sessoes.some(x => x.bloco === 'C'), objetivo !== 'forca' && +anam.freq >= 3, 'bloco C ' + objetivo + anam.freq);
   M.volumeSemana(s, anam).forEach(v => { vt++; if (v.feito > v.teto) { va++; const k = v.m + ' ' + ['ini', 'int', 'ava'][nv] + ' ' + anam.freq + 'x'; pior[k] = Math.max(pior[k] || 0, v.feito - v.teto); } });
   s.sessoes.forEach(t => assert(!('base_' in t) && (t.bloco === 'C' || t.princ.every(l => l.s >= 2)), 'séries ' + t.cod));
   if (lim.join() === 'ombro' && !forte) { const om = s.sessoes.filter(t => t.ombro); assert(om.length && om.length / s.sessoes.length * anam.freq >= (+anam.freq === 2 || +anam.freq === 3 ? 2 : 4 / 3), 'ombro 2x ' + anam.freq); om.forEach(t => assert(t.princ.filter(l => /Série do ombro/.test(l.n)).length >= 2, 'série do ombro ' + minutos + t.cod + JSON.stringify(t.princ.map(l => l.ex)))); }
@@ -28,7 +29,7 @@ for (const local of ['completa', 'pequena']) for (const nivel of [0, 1, 2]) for 
         if (t.bloco === 'A' && !so) assert(q(['terra', 'hip', 'gluteo']) >= 2, 'cota A quadril ' + t.cod + p);
         if (t.bloco === 'B') assert(q(['remada', 'vert']) >= 3 && (so || q(['agach', 'uni']) >= 3), 'cota B ' + real + t.cod + p);
         if (t.bloco === 'P') assert(q(['agach', 'uni']) >= 3 && q(['hip', 'terra']) >= 2, 'cota P ' + t.cod + p);
-        assert(p.length >= (real === '45' ? 6 : 7), real + t.cod + p); } }
+        assert(p.length >= 6, real + t.cod + p); } }
     if (t.bloco === 'A' && !so) assert(p.some(i => M.EX[i].g === 'hip'), 'A sem quadril ' + t.cod + lim + p);
     if (t.bloco === 'B') assert((so || p.some(i => M.EX[i].g === 'agach')) && p.some(i => M.EX[i].g === 'remada'), 'B sem base ' + t.cod);
     if (t.bloco !== 'C') { maxMin[real] = Math.max(maxMin[real] || 0, t.min); assert(t.min <= +real + 10, t.cod + ' ' + t.min + ' min para ' + minutos); }
