@@ -3,7 +3,7 @@
    No Apps Script, colar como Nucleo.gs. */
 
 const REGRAS = {
-  MIN_TREINOS: 8,      // treinos completos para liberar a troca de série
+  MIN_TREINOS: 12,     // treinos completos para liberar a troca de série
   MIN_DIAS: 28,        // e pelo menos 4 semanas na mesma série
   PCT_COMPLETO: 0.7,   // o treino conta quando 70% dos exercícios foram marcados
   SERIES_POR_NIVEL: [3, 6, 99],   // séries com evolução antes de sugerir subir de nível

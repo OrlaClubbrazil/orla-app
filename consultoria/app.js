@@ -287,7 +287,7 @@ function criarDemo() {
   io.avancar(-32);
   const ana = novo({ nome: 'Ana Exemplo', tel: '27900000001', idade: 41, objetivo: 'emagrecer', nivel: '0', tempo: 'parado', freq: '3', minutos: '45', objecoes: ['inseguranca', 'tempo'] }); N.dirLiberar(D(), idDe('Ana Exemplo')); N.dirRecado(D(), '*', 'Bem-vindos à consultoria. Qualquer dúvida no treino, me chamem no WhatsApp.');
   const rui = novo({ nome: 'Rui Exemplo', tel: '27900000002', idade: 36, objetivo: 'forca', nivel: '1', tempo: 'ate2', freq: '4', minutos: '60' }); N.dirLiberar(D(), idDe('Rui Exemplo')); treina(rui, 2); treina(rui, 2); treina(rui, 1);
-  for (let i = 0; i < 9; i++) treina(ana, i ? 3 : 2); io.avancar(-(io.B.dia));
+  for (let i = 0; i < 12; i++) treina(ana, 2); io.avancar(-(io.B.dia));
   N.dirRecado(D(), idDe('Ana Exemplo'), 'Ana, vi que você completou os treinos da série. Capricha na resposta da troca, que é ela que define o próximo estímulo.');
   novo({ nome: 'Bia Exemplo', tel: '27900000003', idade: 34, objetivo: 'forca', nivel: '1', tempo: 'menos6', freq: '3', minutos: '60', limites: ['joelho'], limitesTxt: 'Incomoda ao descer escada', objecoes: ['aparelhos', 'machuquei'] });
   novo({ nome: 'Caio Exemplo', tel: '27900000004', idade: 58, objetivo: 'saude', nivel: '0', tempo: 'parado', freq: '2', minutos: '45', saude: ['coracao'], saudeTxt: 'Pressão alta controlada com remédio', objecoes: ['animo'] });
@@ -304,6 +304,6 @@ if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = ''; S.modo = 'aluno'
 inicio();
 
 /* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
-const VERSAO = '1';
+const VERSAO = '2';
 async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); location.replace(location.pathname + '?v=' + v); } } catch (e) { } }
 if (!DEMO) { conferirVersao(); document.addEventListener('visibilitychange', () => { if (!document.hidden) conferirVersao(); }); }

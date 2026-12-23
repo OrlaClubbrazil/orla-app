@@ -374,5 +374,5 @@ const SEMANAS = [
   ['Semana 1', 'Ache as cargas. Termine as séries com 3 a 4 repetições sobrando.'],
   ['Semana 2', 'Mesmas cargas ou um pouco mais. 2 a 3 repetições sobrando.'],
   ['Semana 3', 'Tente subir a carga em pelo menos dois exercícios base.'],
-  ['Semana 4', 'Consolide a carga nova com boa técnica. Depois vem a nova série.']
+  ['Semana 4 em diante', 'Consolide a carga nova com boa técnica. Depois vem a nova série.']
 ];
