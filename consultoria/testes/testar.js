@@ -1,7 +1,7 @@
 /* node consultoria/testes/testar.js · confere o motor em todas as combinações de anamnese e o fluxo completo */
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-const M = new Function(ler('banco.js') + ler('nucleo.js') + ler('memoria.js') + ';return { EX, ANAM, SELECOES, METODOS, MODELOS_C, gerarSerie, listarBanco, abrirDoBanco, podeUsar, criarNucleo, memoria, nivelSeguro, volumeSemana };')();
+const M = new Function(ler('banco.js') + ler('nucleo.js') + ler('memoria.js') + ';return { EX, ANAM, SELECOES, METODOS, MODELOS_C, gerarSerie, listarBanco, abrirDoBanco, podeUsar, criarNucleo, memoria, nivelSeguro, volumeSemana, pixCodigo, chavePix, somaMeses };')();
 Object.keys(M.EX).forEach(k => { const e = M.EX[k]; assert(e.nome && e.como && e.cuidado && e.poses && e.g && e.sente, 'ficha incompleta: ' + k); });
 let vt = 0, va = 0, pior = {}, n = 0, curtos = {}, maxMin = {}, soma = {}, qt = {};
 const limites = [[], ...M.ANAM.limites.map(l => [l[0]]), ['joelho', 'lombar'], ['ombro', 'punho'], ['joelho', 'lombar', 'ombro', 'quadril', 'tornozelo', 'punho', 'cervical']];
@@ -77,14 +77,56 @@ console.log('fluxo completo: ok');
 for (const [freq, meta] of [['2', 8], ['3', 12], ['4', 16], ['5', 20]]) { const t = N.enviarAnamnese({ ...an, tel: '2790000010' + freq, freq }).token, i = N.dirCarregar(D).alunos.find(a => a.situacao === 'analise').id; N.dirLiberar(D, i); assert.strictEqual(N.painel(t).prog.meta, meta); for (let k = 1; k <= meta; k++) { treinar(t, k === 1 ? 0 : 7 / +freq); } io.avancar(8); assert(N.painel(t).prog.pode); }
 console.log('troca por dias da semana: ok');
 
+/* fotos, meta do mês e indicação */
+{
+  const io2 = M.memoria(null), N2 = M.criarNucleo(io2), D2 = N2.entrarDirecao('0000').token, img = 'data:image/jpeg;base64,AAAA', cad = (tel, nome, x) => N2.enviarAnamnese({ ...an, tel, nome, ...x }).token, idDe = n => N2.dirCarregar(D2).alunos.find(a => a.nome === n).id;
+  const a = cad('27900000021', 'Ana Um'); falha(() => N2.enviarFoto(a, { img }), /pausado/); N2.dirLiberar(D2, idDe('Ana Um')); const cod = N2.painel(a).indica.cod;
+  falha(() => N2.enviarFoto(a, { img: 'data:image/svg+xml;base64,AAAA' }), /Não consegui/); for (let i = 0; i < 3; i++) N2.enviarFoto(a, { img, legenda: 'Foto ' + i }); falha(() => N2.enviarFoto(a, { img }), /3 fotos/);
+  const b = cad('27900000022', 'Bia Dois', { indicado: cod }); N2.dirLiberar(D2, idDe('Bia Dois')); const f = N2.painel(a).fotos[0];
+  assert.strictEqual(f.legenda, 'Foto 2'); assert.strictEqual(N2.painel(b).fotos.length, 0); assert.strictEqual(N2.foto(a, f.id), img); assert.strictEqual(N2.foto(D2, f.id), img);
+  falha(() => N2.foto(b, f.id), /não encontrada/); falha(() => N2.comentarFoto(b, f.id, 'oi'), /não encontrada/); falha(() => N2.apagarFoto(b, f.id), /não encontrada/); falha(() => N2.foto('', f.id), /SESSAO/); falha(() => N2.foto('D.dir.9999999999999.x', f.id), /SESSAO/); falha(() => N2.dirCurtir(a, f.id, true), /SESSAO/);
+  N2.dirCurtir(D2, f.id, true); N2.comentarFoto(D2, f.id, 'Boa!'); N2.comentarFoto(a, f.id, 'Valeu'); const v = N2.painel(a).fotos[0]; assert(v.curtida && !v.visto && v.com.map(c => c.de).join() === 'direcao,aluno'); assert.strictEqual(N2.dirCarregar(D2).fotos[0].nome, 'Ana Um');
+  N2.apagarFoto(a, f.id); assert.strictEqual(io2.ler('Comentarios').length, 0); assert.strictEqual(io2.lerFoto(f.id), '');
+  assert.strictEqual(N2.painel(a).indica.lista[0].situacao, 'respondeu'); assert.strictEqual(N2.painel(a).indica.ok, 0);
+  cad('27900000023', 'Cai Tres', { indicado: cod }); cad('27900000024', 'Duda Quatro', { indicado: 'inexistente' }); assert(!N2.dirAluno(D2, idDe('Duda Quatro')).indicou);
+  falha(() => N2.dirQuemIndicou(D2, idDe('Ana Um'), idDe('Ana Um')), /outro aluno/); N2.dirQuemIndicou(D2, idDe('Duda Quatro'), idDe('Ana Um'));
+  N2.dirAssinou(D2, idDe('Bia Dois'), true); N2.dirAssinou(D2, idDe('Cai Tres'), true); assert.strictEqual(N2.painel(a).indica.ok, 2); falha(() => N2.dirMesGratis(D2, idDe('Ana Um')), /não completou/);
+  N2.dirAssinou(D2, idDe('Duda Quatro'), true); assert.strictEqual(N2.painel(a).indica.meses, 1); assert.strictEqual(N2.dirCarregar(D2).alunos.find(x => x.nome === 'Ana Um').gratis, 1); N2.dirMesGratis(D2, idDe('Ana Um')); const q = N2.painel(a).indica; assert(q.meses === 0 && q.ok === 0 && q.usadas === 3); falha(() => N2.dirAssinou(D2, idDe('Bia Dois'), false), /já virou/);
+  const p = N2.painel(a), t = p.serie.plano.sessoes[0], r = N2.concluirTreino(a, { serie: p.serie.id, sessao: 0, feitos: [...Array(t.princ.length + t.metab.itens.length).keys()], esforco: 'certo' }); assert(r.mes.feitos === 1 && r.mes.meta === 8);
+  N2.dirMetas(D2, 1, 5); assert.strictEqual(N2.painel(a).mes.batidos, 1); assert.strictEqual(N2.painel(a).indica.meta, 5); falha(() => N2.dirMetas(D2, 0, 3), /1 a 31/); falha(() => N2.dirMetas(a, 8, 3), /SESSAO/);
+  N2.dirExcluir(D2, idDe('Ana Um')); assert(!io2.ler('Fotos').length && !io2.ler('Indicacoes').length); console.log('fotos, meta do mês e indicação: ok');
+}
+
+/* planos e Pix */
+{
+  // exemplo do Manual de Padrões do Pix (Banco Central): o CRC precisa dar 1D3D
+  const crc = s => { let k = 0xFFFF; for (const c of s) { k ^= c.charCodeAt(0) << 8; for (let j = 0; j < 8; j++) k = k & 0x8000 ? (k << 1 ^ 0x1021) & 0xFFFF : k << 1 & 0xFFFF; } return k.toString(16).toUpperCase().padStart(4, '0'); };
+  assert.strictEqual(crc('00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR5913Fulano de Tal6008BRASILIA62070503***6304'), '1D3D');
+  const x = M.pixCodigo({ chave: 'teste@exemplo.com', nome: 'José da Conceição', cidade: 'Vitória', valor: '179.7', ref: 'ORLAi1' }); assert(x.includes('5406179.70') && x.includes('5917Jose da Conceicao') && x.includes('6007Vitoria') && x.slice(-4) === crc(x.slice(0, -4)), x);
+  let r = x; while (r.length) { const n = +r.slice(2, 4); assert(n > 0 && r.length >= 4 + n, 'campo Pix'); r = r.slice(4 + n); }
+  assert.strictEqual(M.chavePix('celular', '(27) 90000-0009'), '+5527900000009'); assert.strictEqual(M.chavePix('cpf', '529.982.247-25'), '52998224725'); assert.strictEqual(M.chavePix('cpf', '27900000009'), ''); assert.strictEqual(M.chavePix('email', 'x'), '');
+  assert.strictEqual(M.somaMeses('2027-01-31', 1), '2027-02-28'); assert.strictEqual(M.somaMeses('2026-12-23', 6), '2027-06-23');
+  const N2 = M.criarNucleo(M.memoria(null)), D2 = N2.entrarDirecao('0000').token, a = N2.enviarAnamnese({ ...an, tel: '27900000031', nome: 'Ana Um' }).token, i = N2.dirCarregar(D2).alunos[0].id; N2.dirLiberar(D2, i);
+  assert(!N2.painel(a).plano.ligado); falha(() => N2.avisarPagamento(a, 'mensal'), /Escolha um plano/); falha(() => N2.dirPix(D2, { tipo: 'cpf', chave: '123', nome: 'Teste', mensal: '59,90', trimestral: '149,70', semestral: '179,70' }), /não combina/); falha(() => N2.dirPix(D2, { mensal: '0', trimestral: '1', semestral: '1' }), /preços/); falha(() => N2.dirPix(a, {}), /SESSAO/);
+  N2.dirPix(D2, { tipo: 'email', chave: 'teste@exemplo.com', nome: 'Titular Teste', cidade: 'Vitória', mensal: '59,90', trimestral: '149,70', semestral: '1.179,70' }); assert.strictEqual(N2.painel(a).plano.opcoes[2].valor, 1179.7);
+  const b = N2.enviarAnamnese({ ...an, tel: '27900000032', nome: 'Bia Dois', indicado: N2.painel(a).indica.cod }).token, ib = N2.dirCarregar(D2).alunos[1].id; N2.avisarPagamento(b, 'mensal'); N2.avisarPagamento(b, 'semestral');
+  assert.strictEqual(N2.dirAluno(D2, ib).pagamentos.length, 1); falha(() => N2.dirPagamento(b, ib, 'semestral'), /SESSAO/); assert.strictEqual(N2.painel(a).indica.ok, 0); const h = N2.dirCarregar(D2), fim = N2.dirPagamento(D2, ib, 'semestral'); assert(h.alunos[1].plano.aviso);
+  assert.strictEqual(N2.painel(a).indica.ok, 1, 'pagamento conta a indicação'); assert.strictEqual(N2.painel(b).plano.fim, fim); assert.strictEqual(N2.dirPagamento(D2, ib, 'mensal'), M.somaMeses(fim, 1), 'renovação soma no fim');
+  N2.dirPagamento(D2, i, 'cortesia1'); N2.dirMetas(D2, 8, 1); const f0 = N2.painel(a).plano.fim; N2.dirMesGratis(D2, i); assert.strictEqual(N2.painel(a).plano.fim, M.somaMeses(f0, 1), 'mês grátis entra no fim');
+  console.log('planos e Pix: ok');
+}
+
 /* Apps Script com planilha simulada */
 const abas = {}, props = {}, cch = {}, cr = require('crypto');
 const Sheet = () => { const L = []; return { L, getMaxRows: () => 1000, getLastRow: () => L.length, setFrozenRows() { }, deleteRow: n => L.splice(n - 1, 1), getRange: (r, c, h = 1, w = 1) => { const g = { setNumberFormat: () => g, setFontWeight: () => g, setValue: v => g.setValues([[v]]), setValues: V => { V.forEach((l, i) => { L[r - 1 + i] = L[r - 1 + i] || []; l.forEach((v, j) => { L[r - 1 + i][c - 1 + j] = String(v).replace(/^'/, ''); }); }); return g; }, getDisplayValues: () => [...Array(h)].map((_, i) => [...Array(w)].map((_, j) => (L[r - 1 + i] || [])[c - 1 + j] || '')) }; return g; } }; };
+const arq = {}, pasta = { getId: () => 'pasta', createFile: b => { arq['f' + b.n] = b.b; return { getId: () => 'f' + b.n }; } };
 const amb = { SpreadsheetApp: { flush() { }, getActiveSpreadsheet: () => ({ getSheetByName: n => abas[n], insertSheet: n => (abas[n] = Sheet()) }) }, PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) }, CacheService: { getScriptCache: () => ({ get: k => cch[k] || null, put: (k, v) => { cch[k] = v; }, remove: k => { delete cch[k]; } }) }, LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() { } }) }, Logger: { log() { } },
-  ContentService: { MimeType: {}, createTextOutput: t => ({ t, setMimeType() { return this; } }) }, Utilities: { getUuid: () => cr.randomUUID(), base64EncodeWebSafe: b => Buffer.from(b).toString('base64url'), computeHmacSha256Signature: (t, k) => cr.createHmac('sha256', k).update(t).digest(), formatDate: (d, f, p) => d.toISOString().slice(0, 10) } };
+  DriveApp: { createFolder: () => pasta, getFolderById: () => pasta, getFileById: i => ({ getBlob: () => ({ getBytes: () => arq[i] }), setTrashed: () => { delete arq[i]; } }) },
+  ContentService: { MimeType: {}, createTextOutput: t => ({ t, setMimeType() { return this; } }) }, Utilities: { base64Decode: t => Buffer.from(t, 'base64'), base64Encode: b => Buffer.from(b).toString('base64'), newBlob: (b, t, n) => ({ b, n }), getUuid: () => cr.randomUUID(), base64EncodeWebSafe: b => Buffer.from(b).toString('base64url'), computeHmacSha256Signature: (t, k) => cr.createHmac('sha256', k).update(t).digest(), formatDate: (d, f, p) => d.toISOString().slice(0, 10) } };
 const G = new Function(...Object.keys(amb), ler('banco.js') + ler('nucleo.js') + ler('apps-script/Codigo.gs') + ';return { doPost, instalar };')(...Object.values(amb));
 const senha = G.instalar().match(/\d{6}/)[0], ch = (fn, ...args) => { const r = JSON.parse(G.doPost({ postData: { contents: JSON.stringify({ fn, args }) } }).t); if (!r.ok) throw new Error(r.erro); return r.r; };
 const gt = ch('enviarAnamnese', { ...an, nome: '=HYPERLINK("x")', pin: '0904' }).token; assert.strictEqual(ch('painel', gt).nome, '=HYPERLINK("x")'); ch('entrar', an.tel, '0904');
 const gd = ch('entrarDirecao', senha).token, ga = ch('dirCarregar', gd).alunos[0]; ch('dirLiberar', gd, ga.id); const gp = ch('painel', gt); ch('concluirTreino', gt, { serie: gp.serie.id, sessao: 0, feitos: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], cargas: { [gp.serie.plano.sessoes[0].princ[0].ex]: '22,5' }, esforco: 'certo' });
 assert.strictEqual(ch('painel', gt).prog.feitos, 1); assert(!JSON.stringify(abas.Alunos.L).includes('0904'), 'PIN não fica legível'); falha(() => ch('segredo_'), /inválido/); falha(() => ch('constructor'), /inválido/);
-ch('dirExcluir', gd, ga.id); assert.strictEqual(abas.Alunos.L.length, 1); console.log('Apps Script simulado: ok');
+ch('enviarFoto', gt, { img: 'data:image/jpeg;base64,/9j/4AAQ', legenda: '=1+1' }); const gf = ch('painel', gt).fotos[0]; assert(gf.legenda === '=1+1' && ch('foto', gd, gf.id) === 'data:image/jpeg;base64,/9j/4AAQ'); ch('comentarFoto', gd, gf.id, 'Boa!'); assert.strictEqual(ch('painel', gt).fotos[0].com.length, 1);
+ch('dirExcluir', gd, ga.id); assert.strictEqual(Object.keys(arq).length, 0); assert.strictEqual(abas.Alunos.L.length, 1); console.log('Apps Script simulado: ok');
