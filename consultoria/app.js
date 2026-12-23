@@ -1,0 +1,324 @@
+/* Tela da consultoria: aluno (avaliação, treino, progresso, recados) e direção (alunos, banco, recados, ajustes). */
+const API_URL = 'https://script.google.com/macros/s/AKfycbxqtFi9Za9Wcm9aRm1NChd9LNWIGMOYM42EWoHezyKLGUHkNiU_z-3LTGKkDSeFbIwK/exec';   // Apps Script da planilha Orla Consultoria. Vazio = demonstração com dados fictícios
+const WHATS = '5527999886423';         // WhatsApp que recebe as dúvidas
+const PROF = 'Pedro';
+const LINK = location.origin.indexOf('http') === 0 ? location.origin + location.pathname : '';
+const DEMO = !API_URL;
+
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const br = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '';
+const prim = n => String(n || '').trim().split(/\s+/)[0];
+const kg = v => String(v).replace('.', ',') + ' kg';
+const plural = (n, s, p) => n + ' ' + (n === 1 ? s : p);
+const tel = t => t.length === 11 ? `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slice(7)}` : t;
+const guarda = { get(k) { try { return localStorage.getItem('orlacons_' + k) || ''; } catch (e) { return ''; } }, set(k, v) { try { v ? localStorage.setItem('orlacons_' + k, v) : localStorage.removeItem('orlacons_' + k); } catch (e) { } } };
+const waLink = (n, t) => `https://wa.me/${n}?text=${encodeURIComponent(t)}`;
+const waBt = (n, t, r, cls = 'wa hot') => `<a class="${cls}" href="${esc(waLink(n, t))}" target="_blank" rel="noopener">${WA_ICON}${esc(r)}</a>`;
+let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2600); }
+function folha(html, montar) { const d = document.createElement('div'); d.className = 'sheet'; d.innerHTML = `<div class="pn" role="dialog" aria-modal="true">${html}</div>`; d.onclick = e => { if (e.target === d) d.remove(); }; document.body.appendChild(d); montar(d, () => d.remove()); }
+
+/* ---------- comunicação ---------- */
+let nucleoDemo = null;
+async function api(fn, ...args) {
+  if (DEMO) return JSON.parse(JSON.stringify(nucleoDemo[fn](...args)));
+  const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) }).then(x => x.json()).catch(() => { throw new Error('Sem conexão. Tente de novo.'); });
+  if (!r.ok) throw new Error(r.erro); return r.r;
+}
+async function com(botao, f, msg) {        // roda com o botão travado e mostra o erro no lugar certo
+  if (botao) botao.disabled = true;
+  try { return await f(); } catch (e) {
+    if (e.message === 'SESSAO') { sair(); return; }
+    if (msg) msg.textContent = e.message; else toast(e.message);
+  } finally { if (botao) botao.disabled = false; }
+}
+const S = { modo: guarda.get('modo') || 'aluno', tk: guarda.get('tk'), aba: '', p: null, d: null };
+function entrarCom(modo, tk) { S.modo = modo; S.tk = tk; S.aba = ''; guarda.set('modo', modo); guarda.set('tk', tk); inicio(); }
+function sair() { S.tk = ''; S.p = S.d = null; guarda.set('tk', ''); guarda.set('modo', ''); document.querySelectorAll('.sheet').forEach(x => x.remove()); inicio(); }
+function topo(direita) { return `<header><span class="mc"><img src="${LOGO}" alt="Orla Club Brazil"><small>Consultoria</small></span>${direita || ''}</header>`; }
+function nav(itens) { return `<nav><div class="in">${itens.map(([k, t]) => `<button data-aba="${k}" ${S.aba === k ? 'aria-current="page"' : ''}><i></i>${t}</button>`).join('')}</div></nav>`; }
+function ligarNav(f) { $$('nav [data-aba]').forEach(b => b.onclick = () => { S.aba = b.dataset.aba; window.scrollTo(0, 0); f(); }); }
+const figs = r => $$('[data-fx]', r).forEach((e, i) => { if (!e.firstChild && EX[e.dataset.fx]) vfFigura(e, EX[e.dataset.fx], (i % 4) * .25); });
+const fig = id => `<span class="vfig" data-fx="${esc(id)}"></span>`;
+const opcoes = (L, sel, multi) => L.map(([v, t, s]) => `<button type="button" class="op" data-v="${v}" aria-pressed="${multi ? sel.indexOf(v) >= 0 : sel === v}"><i></i><span>${esc(t)}${s ? `<small>${esc(s)}</small>` : ''}</span></button>`).join('');
+
+async function inicio() {
+  barraDemo(); const m = $('#app');
+  if (!S.tk) return telaEntrada();
+  m.innerHTML = topo() + '<p class="empty">Carregando…</p>';
+  try { if (S.modo === 'direcao') { S.d = await api('dirCarregar', S.tk); S.aba = S.aba || 'alunos'; telaDirecao(); } else { S.p = await api('painel', S.tk); S.aba = S.aba || 'treino'; telaAluno(); } }
+  catch (e) { if (e.message === 'SESSAO') return sair(); m.innerHTML = topo() + `<p class="empty">${esc(e.message)}</p><button class="btn" id="tn">Tentar de novo</button>`; $('#tn').onclick = inicio; }
+}
+
+/* ---------- entrada ---------- */
+function telaEntrada() {
+  $('#app').innerHTML = `<div class="login"><img src="${LOGO}" alt="Orla Club Brazil"><div class="art" aria-hidden="true"><span class="c"></span><span></span><span class="q"></span><span class="h"></span></div>
+    <h1 class="tt">Seu treino de academia, montado para você.</h1>
+    <p class="sub">Responda uma avaliação de 3 minutos. O ${PROF} confere e libera seu treino, com o Sistema Orla.</p>
+    <button class="btn full" id="nv">Fazer minha avaliação</button><hr class="sep">
+    <form id="fe"><b style="display:block;margin-bottom:12px">Já tenho acesso</b>
+    <label class="field"><span>WhatsApp com DDD</span><input id="et" type="tel" inputmode="tel" autocomplete="tel" placeholder="(27) 99999-9999"></label>
+    <label class="field"><span>PIN</span><input id="ep" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6"></label>
+    <div class="msg" id="em"></div><button class="btn out full" id="eb">Entrar</button></form>
+    <p style="margin-top:26px;text-align:center"><button class="link" id="eq">Sou da equipe</button></p></div>`;
+  $('#nv').onclick = () => anamnese();
+  $('#fe').onsubmit = e => { e.preventDefault(); com($('#eb'), async () => entrarCom('aluno', (await api('entrar', $('#et').value, $('#ep').value)).token), $('#em')); };
+  $('#eq').onclick = () => folha(`<h3>Área da equipe</h3><form id="fd"><label class="field"><span>Senha</span><input type="password" id="sd" autocomplete="current-password"></label>${DEMO ? '<p class="sub">Na demonstração, a senha é 0000.</p>' : ''}<div class="msg" id="sm"></div><button class="btn full" id="sb">Entrar</button></form>`, (d, f) => {
+    $('#sd', d).focus(); $('#fd', d).onsubmit = e => { e.preventDefault(); com($('#sb', d), async () => { const r = await api('entrarDirecao', $('#sd', d).value); f(); entrarCom('direcao', r.token); }, $('#sm', d)); };
+  });
+}
+
+/* ---------- anamnese: uma pergunta por tela ---------- */
+function anamnese() {
+  const R = { limites: [], saude: [], objecoes: [] }; let i = 0;
+  const uma = (k, t, s) => ({ t, s, h: () => opcoes(ANAM[k], R[k]), l: () => $$('#q .op').forEach(b => b.onclick = () => { R[k] = b.dataset.v; $$('#q .op').forEach(x => x.setAttribute('aria-pressed', x === b)); setTimeout(ir, 180, 1); }), ok: () => R[k] ? 1 : 'Escolha uma opção.' });
+  const varias = (k, t, s, rot, dica) => ({ t, s, pular: 1, h: () => opcoes(ANAM[k], R[k], true) + `<label class="field" style="margin-top:14px"><span>${rot}</span><textarea id="tx" maxlength="400" placeholder="${dica}">${esc(R[k + 'Txt'])}</textarea></label>`,
+    l: () => $$('#q .op').forEach(b => b.onclick = () => { const v = b.dataset.v, on = R[k].indexOf(v) < 0; R[k] = v === 'nenhuma' ? (on ? [v] : []) : R[k].filter(x => x !== v && x !== 'nenhuma').concat(on ? [v] : []); $$('#q .op').forEach(x => x.setAttribute('aria-pressed', R[k].indexOf(x.dataset.v) >= 0)); }), ler: () => { R[k + 'Txt'] = $('#tx').value; }, ok: () => 1 });
+  const Q = [
+    { t: 'Vamos nos conhecer', s: 'Seu WhatsApp será também o seu login.', h: () => `<label class="field"><span>Nome completo</span><input id="qn" type="text" autocomplete="name" value="${esc(R.nome)}"></label><label class="field"><span>WhatsApp com DDD</span><input id="qt" type="tel" inputmode="tel" autocomplete="tel" placeholder="(27) 99999-9999" value="${esc(R.tel)}"></label><label class="field"><span>Idade</span><input id="qi" type="tel" inputmode="numeric" maxlength="3" value="${esc(R.idade)}"></label><input id="qs" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px">`, l: () => { }, ler: () => { R.nome = $('#qn').value.trim(); R.tel = $('#qt').value; R.idade = $('#qi').value.trim(); R.site = $('#qs').value; },
+      ok: () => R.nome.length < 3 ? 'Escreva seu nome.' : !/^(55)?\d{10,11}$/.test(R.tel.replace(/\D/g, '')) ? 'Confira o WhatsApp com DDD.' : !(R.idade >= 12 && R.idade <= 100) ? 'Confira a idade.' : 1 },
+    uma('objetivo', 'Qual é o seu principal objetivo?', 'Escolha o que mais importa agora.'), { ...uma('foco', 'Quer dar mais atenção a alguma região?', 'O corpo todo é treinado de qualquer forma. A região escolhida ganha mais séries.'), se: () => R.objetivo === 'forca' },
+    uma('nivel', 'Como você se vê na academia?', ''), uma('tempo', 'E como está sua rotina de treino?', ''), uma('local', 'Onde você vai treinar?', ''),
+    uma('freq', 'Quantas vezes por semana dá para treinar?', 'Pense na sua semana real, não na ideal.'), { ...uma('perna', 'Como prefere treinar perna?', 'Nos dois casos o treino termina com um metabólico curto.'), se: () => R.freq >= 3 }, uma('minutos', 'Quanto tempo você tem por treino?', 'Conte só o tempo de treino, sem o deslocamento.'), uma('gosto', 'E quanto você gosta de treinar?', 'Pode ser sincero(a). Quem prefere treino rápido recebe um treino mais curto e mais denso.'),
+    varias('limites', 'Tem dor ou limitação em alguma região?', 'Marque as que tiver. Se não tiver, é só continuar.', 'Conte mais, se quiser', 'Ex.: dói ao agachar fundo'),
+    { t: 'Conte mais sobre o ombro', s: 'Isso define a mobilidade, a ativação e a força do seu treino.', se: () => R.limites.indexOf('ombro') >= 0,
+      h: () => [['ombroLado', 'Qual ombro?'], ['ombroTempo', 'Há quanto tempo incomoda?'], ['ombroMov', 'O que dói ou trava? Marque todos.'], ['ombroDor', 'No pior momento, quanto dói?']].map(([k, t]) => `<p style="margin:18px 0 8px;font-weight:600">${t}</p><div class="chips" style="flex-wrap:wrap">${ANAM[k].map(([v, r]) => `<button type="button" class="chip" data-o="${k}" data-v="${v}" aria-pressed="${k === 'ombroMov' ? (R[k] || []).indexOf(v) >= 0 : R[k] === v}">${r}</button>`).join('')}</div>`).join(''),
+      l: () => $$('#q [data-o]').forEach(b => b.onclick = () => { const k = b.dataset.o, v = b.dataset.v; if (k === 'ombroMov') { const a = R[k] || []; R[k] = a.indexOf(v) >= 0 ? a.filter(x => x !== v) : a.concat(v); } else R[k] = v; $$(`#q [data-o="${k}"]`).forEach(x => x.setAttribute('aria-pressed', k === 'ombroMov' ? R[k].indexOf(x.dataset.v) >= 0 : R[k] === x.dataset.v)); }),
+      ok: () => R.ombroLado && R.ombroTempo && R.ombroDor ? 1 : 'Responda qual ombro, há quanto tempo e quanto dói.' },
+    { ...uma('dorTipo', 'Como é essa dor ou limitação?', 'Se for forte ou recente, procure um médico ou fisioterapeuta. O ' + PROF + ' também fala com você antes de liberar o treino.'), se: () => R.limites.length > 0 },
+    varias('saude', 'Alguma destas situações vale para você?', 'Se marcar alguma, seu treino começa mais leve e o ' + PROF + ' fala com você antes de liberar.', 'Conte mais, se quiser', 'Ex.: tomo remédio para pressão'),
+    varias('objecoes', 'O que costuma atrapalhar seu treino?', 'Isso ajuda a montar algo que caiba na sua vida.', 'Algo mais que a gente deva saber?', 'Ex.: não gosto de esteira'),
+    { t: 'Crie seu PIN', s: 'De 4 a 6 números, para entrar no app.', h: () => `<label class="field"><span>PIN</span><input id="qp" type="tel" inputmode="numeric" maxlength="6" autocomplete="new-password"></label><button type="button" class="op" id="qa" aria-pressed="${!!R.aceite}"><i></i><span style="font-weight:400;font-size:15px">Autorizo o uso destas respostas, inclusive as de saúde, só para montar e acompanhar meu treino. Elas ficam restritas à equipe e posso pedir a exclusão quando quiser.</span></button>`, l: () => { $('#qa').onclick = () => { R.aceite = !R.aceite; $('#qa').setAttribute('aria-pressed', R.aceite); }; }, ler: () => { R.pin = $('#qp').value.trim(); }, ok: () => !/^\d{4,6}$/.test(R.pin) ? 'O PIN precisa ter de 4 a 6 números.' : !R.aceite ? 'Marque a autorização para continuar.' : 1 }
+  ];
+  function ir(n) {
+    const q = Q[i]; if (q.ler) q.ler();
+    if (n > 0) { const o = q.ok(); if (o !== 1) { $('#qm').textContent = o; return; } }
+    while (Q[i + n] && Q[i + n].se && !Q[i + n].se()) n += Math.sign(n);
+    if (i + n < 0) return telaEntrada();
+    if (i + n >= Q.length) return com($('#qv'), async () => { const r = await api('enviarAnamnese', R); entrarCom('aluno', r.token); }, $('#qm'));
+    i += n; ver();
+  }
+  function ver() {
+    const q = Q[i], V = Q.filter(x => !x.se || x.se()), v = V.indexOf(q); window.scrollTo(0, 0);
+    $('#app').innerHTML = topo(`<span class="who">${v + 1} de ${V.length}</span>`) + `<div class="pg"><i style="width:${100 * (v + 1) / V.length}%"></i></div><h1 style="margin-top:0;text-wrap:balance">${q.t}</h1><p class="sub">${q.s || ''}</p><form id="q">${q.h()}</form><div class="msg" id="qm" role="alert"></div><div class="pe"><button class="btn out" id="qb">Voltar</button><button class="btn" id="qv">${i === Q.length - 1 ? 'Enviar avaliação' : 'Continuar'}</button></div>`;
+    q.l(); $('#qb').onclick = () => ir(-1); $('#qv').onclick = () => ir(1); $('#q').onsubmit = e => { e.preventDefault(); ir(1); };
+  }
+  ver();
+}
+
+/* ---------- aluno ---------- */
+const PARTES_NOME = [['mob', 'Mobilidade', 'c', 5], ['ativ', 'Ativação', '', 4]];
+const doseTxt = l => l.s ? `${l.s}×${l.r}` : l.r;
+function telaAluno() {
+  const p = S.p, m = $('#app'), fala = waBt(WHATS, `Oi, ${PROF}! Aqui é ${prim(p.nome)}, da consultoria. `, 'Falar com ' + PROF);
+  if (p.situacao !== 'ativo' || !p.serie) {
+    const an = p.situacao === 'analise' || p.situacao === 'ativo';
+    m.innerHTML = topo(fala) + `<div class="art" aria-hidden="true" style="margin:34px 0 26px"><span class="c"></span><span class="s"></span><span class="q"></span><span class="h"></span></div><h1>${an ? `Recebido, ${esc(prim(p.nome))}` : 'Seu acesso está pausado'}</h1><p class="sub">${an ? `Seu treino já foi montado e o ${PROF} está conferindo antes de liberar. Quando estiver pronto, ele avisa pelo WhatsApp e o treino aparece aqui.` : `Para voltar, fale com o ${PROF}. Seu histórico continua guardado.`}</p>${an ? p.recados.map(r => `<div class="rec" style="margin-bottom:16px"><small>Recado do ${PROF}</small>${esc(r.texto)}</div>`).join('') : ''}<button class="btn out full" id="at">Atualizar</button><p style="text-align:center;margin-top:22px"><button class="link" id="sa">Sair</button></p>`;
+    $('#at').onclick = inicio; $('#sa').onclick = sair; return;
+  }
+  m.innerHTML = topo(fala) + '<main id="main"></main>' + nav([['treino', 'Treino'], ['progresso', 'Progresso'], ['recados', 'Recados']]);
+  ligarNav(telaAluno); ({ treino: abaTreino, progresso: abaProgresso, recados: abaRecados })[S.aba](); figs(m);
+}
+function abaTreino() {
+  const p = S.p, g = p.prog, L = p.serie.plano.sessoes, s = L[p.prox], f = Math.min(g.feitos, g.meta), r = p.recados[0], visto = guarda.get('rec');
+  const status = p.novaEmAnalise ? `Sua nova série está com o ${PROF}. Enquanto isso, continue nesta.` : g.pode ? '' : g.feitos >= g.meta ? `Treinos completos. A nova série abre em ${plural(g.faltamDias, 'dia', 'dias')}. Continue nesta e busque subir as cargas.` : `${f} de ${g.meta} treinos para a próxima série.`;
+  $('#main').innerHTML = `<h1>Oi, ${esc(prim(p.nome))}</h1><p class="sub" style="margin:0">Série ${p.serie.num} · ${esc(p.serie.plano.metodoNome)}</p>
+    <div class="dots" style="grid-template-columns:repeat(${g.meta > 8 ? g.meta / 2 : 8},minmax(0,34px))" role="img" aria-label="${f} de ${g.meta} treinos">${[...Array(g.meta)].map((_, i) => `<i class="${i < f ? 'on' : ''}"></i>`).join('')}</div><p class="sub" style="margin:0;font-size:14px">${status}</p>
+    ${g.pode && !p.novaEmAnalise ? '<div class="nova"><b>Hora da nova série</b><p>Conte como foram as cargas e o corpo. São três perguntas.</p><button class="btn full" id="nova">Trocar minha série</button></div>' : ''}
+    ${r && r.id !== visto ? `<div class="comoe" style="margin-top:14px"><b>Recado do ${PROF}</b>${esc(r.texto)} <button class="link" id="li">Já li</button></div>` : ''}
+    <div class="hoje"><div class="tp">${fig(s.princ[0].ex)}<div><span class="bl ${s.bloco}">${s.bloco}</span><h3 style="margin-top:8px">${esc(s.nome)}</h3><p>${s.rot || BLOCOS[s.bloco]}<br>cerca de ${s.min} min</p></div></div>
+    <button class="btn full" id="vai">${p.hojeFeito ? 'Ver o próximo treino' : 'Começar treino'}</button>${p.hojeFeito ? '<p style="margin-top:10px;text-align:center">O treino de hoje já está registrado.</p>' : ''}</div>
+    <h2><span class="sq"></span>Todos os treinos desta série</h2>${L.map((x, i) => `<button class="vx" data-s="${i}"><span class="bl ${x.bloco}">${x.bloco}</span><span class="nm">${esc(x.nome)}<small>${x.rot || BLOCOS[x.bloco]} · ${x.min} min${i === p.prox ? ' · próximo' : ''}</small></span><span class="vgo"></span></button>`).join('')}
+    <h2><span class="ci"></span>Como evoluir no mês</h2>${SEMANAS.map(([a, b], i) => `<div class="item"><span class="nm">${a}${Math.min(3, Math.floor(g.dias / 7)) === i ? ' <span class="tag y">agora</span>' : ''}<small>${b}</small></span></div>`).join('')}`;
+  $('#vai').onclick = () => telaSessao(p.prox); $$('[data-s]').forEach(b => b.onclick = () => telaSessao(+b.dataset.s)); if ($('#nova')) $('#nova').onclick = folhaFechar; if ($('#li')) $('#li').onclick = () => { guarda.set('rec', r.id); $('#li').closest('.comoe').remove(); };
+}
+function telaSessao(i) {
+  const p = S.p, s = p.serie.plano.sessoes[i], chave = 'and_' + p.serie.id + '_' + i, linhas = s.princ.map(l => l.ex).concat(s.metab.itens.map(x => x[0]));
+  let A; try { A = JSON.parse(guarda.get(chave) || '{}'); } catch (e) { A = {}; } if (!A.dia || Date.now() - A.dia > 12 * 36e5) A = { dia: Date.now(), f: [], c: {} };
+  const salva = () => guarda.set(chave, JSON.stringify(A));
+  const simples = L => `<ul class="vlist">${L.map(([id, d]) => `<li><button class="vx" data-x="${id}" data-d="${esc(d)}">${fig(id)}<span class="nm">${esc(EX[id].nome)}<small>${esc(d)}</small></span><span class="vgo"></span></button></li>`).join('')}</ul>`;
+  const ln = (k, id, g, t, sub) => `<div class="ln${A.f.indexOf(k) >= 0 ? ' on' : ''}" data-l="${k}"><button class="ck" data-k="${k}" aria-pressed="${A.f.indexOf(k) >= 0}" aria-label="Marcar ${esc(EX[id].nome)} como feito"><span class="mk" style="display:block"></span></button><button class="vx" data-x="${id}" data-d="${esc(t)}" data-n="${esc(sub)}" data-carga="${EX[id].eq2 !== 'livre' && EX[id].eq2 !== 'cardio' ? 1 : ''}">${fig(id)}<span class="nm">${g ? `<b>${esc(g)}</b> ` : ''}${esc(EX[id].nome)}<small>${esc(t)}${sub ? `<em>${esc(sub)}</em>` : ''}<span data-cg="${id}">${A.c[id] ? 'hoje: ' + kg(A.c[id]) : p.cargas[id] ? 'última: ' + kg(p.cargas[id]) : ''}</span></small></span></button></div>`;
+  const grupos = []; s.princ.forEach((l, k) => { const n = /[ABC]$/.test(l.g) ? parseInt(l.g, 10) : l.g + '_', u = grupos[grupos.length - 1]; const h = ln(k, l.ex, l.g, doseTxt(l), [l.d ? 'descanso ' + l.d : '', l.n].filter(Boolean).join(' · ')); u && u.n === n ? u.h.push(h) : grupos.push({ n, h: [h] }); });
+  $('#main').innerHTML = `<button class="link vback" id="vt">← Voltar</button><h1>${esc(s.nome)}</h1><p class="sub">Bloco ${s.bloco} · ${s.rot || BLOCOS[s.bloco]} · cerca de ${s.min} min</p>
+    ${PARTES_NOME.map(([k, t, c, min], j) => `<h2><span class="vi ${c}"></span>${j + 1}. ${t}<span class="vtm">${min} min</span></h2>${simples(s[k])}`).join('')}
+    ${(s.prev || []).length ? `<h2><span class="vi q"></span>Preventivos: ${esc(s.prevDe)}<span class="vtm">3 a 5 min</span></h2><p class="vfmt">Carga leve e sem dor. Complementam o treino e não substituem avaliação médica ou fisioterapia.</p>${simples(s.prev)}` : ''}
+    <h2><span class="vi q"></span>3. Parte principal${s.tempo ? `<span class="vtm">${s.tempo}</span>` : ''}</h2><div class="comoe"><b>${esc(s.metodo)}</b>${esc(s.como)}</div>${grupos.map(g => g.h.length > 1 ? `<div class="dup">${g.h.join('')}</div>` : g.h.join('')).join('')}
+    <div class="vmet"><h2><span class="vi y"></span>4. Metabólico final<span class="vtm">${s.metab.tempo}</span></h2><p class="vfmt"><b>${esc(s.metab.tipo)}.</b> ${esc(s.metab.formato)}</p>${s.metab.itens.map(([id, d], k) => ln(s.princ.length + k, id, '', d, '')).join('')}</div>
+    <h2><span class="vi h"></span>5. Volta à calma<span class="vtm">3 min</span></h2>${simples(s.calma)}
+    <p class="foot">Sentiu dor no peito, tontura ou falta de ar fora do normal? Pare o treino e procure atendimento. Outras dores: pare o exercício e fale com o ${PROF}.</p>
+    <div class="pe" style="bottom:calc(66px + env(safe-area-inset-bottom,0px))"><button class="btn" id="fim"></button></div>`;
+  window.scrollTo(0, 0); figs($('#main'));
+  const cont = () => { $('#fim').textContent = p.hojeFeito ? 'Treino de hoje já registrado' : `Concluir treino (${A.f.length} de ${linhas.length})`; $('#fim').disabled = p.hojeFeito || !A.f.length; }; cont();
+  $('#vt').onclick = () => { telaAluno(); window.scrollTo(0, 0); };
+  const marca = (k, on) => { A.f = A.f.filter(x => x !== k).concat(on ? [k] : []); salva(); const e = $(`[data-l="${k}"]`); e.classList.toggle('on', on); $('.ck', e).setAttribute('aria-pressed', on); cont(); };
+  $$('.ck').forEach(b => b.onclick = () => { const k = +b.dataset.k; marca(k, A.f.indexOf(k) < 0); });
+  $$('#main [data-x]').forEach(b => b.onclick = () => { const id = b.dataset.x, l = b.closest('.ln'); folhaEx(id, b.dataset.d, b.dataset.n, b.dataset.carga ? { v: A.c[id], u: p.cargas[id], salvar: v => { if (v) A.c[id] = v; else delete A.c[id]; salva(); $$(`[data-cg="${id}"]`).forEach(x => x.textContent = v ? 'hoje: ' + kg(v) : ''); marca(+l.dataset.l, true); } } : l ? { feito: () => marca(+l.dataset.l, true) } : null); });
+  $('#fim').onclick = () => folhaConcluir(i, A, linhas.length, () => guarda.set(chave, ''));
+}
+function videoEx(v) { const y = String(v || '').match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/); return y ? `<div class="vvid on"><iframe src="https://www.youtube-nocookie.com/embed/${y[1]}?rel=0" title="Vídeo do exercício" allowfullscreen></iframe></div>` : ''; }
+function folhaEx(id, dose, nota, carga) {
+  const e = EX[id];
+  folha(`<h3 style="margin-bottom:4px">${esc(e.nome)}</h3><p class="sub" style="margin:0 0 12px">${e.base && e.nome.indexOf(e.base) !== 0 ? `Adaptação do exercício base ${esc(e.base.toLowerCase())}. ` : ''}Você deve sentir: ${esc(e.sente)}.</p><div class="vbig" id="vb"></div><p class="vdose">${esc(dose)}</p>${nota ? `<p class="sub" style="margin:0">${esc(nota)}</p>` : ''}
+    ${carga && carga.salvar ? `<label class="field" style="margin-top:12px"><span>Carga de hoje em kg (opcional)${carga.u ? `. Última: ${kg(carga.u)}` : ''}</span><input id="cg" type="text" inputmode="decimal" value="${carga.v ? String(carga.v).replace('.', ',') : ''}"></label>` : ''}
+    <ol class="vcomo">${e.como.map(c => `<li>${esc(c)}</li>`).join('')}</ol><p class="vcui"><b>Cuidado:</b> ${esc(e.cuidado)}</p>${videoEx(e.video)}
+    <div class="row" style="margin-top:14px"><button class="btn out" id="xf">Fechar</button>${carga ? '<button class="btn" id="xs">Feito</button>' : ''}</div>`, (d, f) => {
+    vfFigura($('#vb', d), e); $('#xf', d).onclick = f;
+    if (carga) $('#xs', d).onclick = () => { if (carga.feito) carga.feito(); else { const v = Number($('#cg', d).value.replace(',', '.')); carga.salvar(v > 0 && v < 1000 ? v : 0); } f(); };
+  });
+}
+function escolha(d, sel, multi, aoMudar) { const st = multi ? [] : { v: '' }; $$(sel + ' .chip', d).forEach(b => b.onclick = () => { if (multi) { const i = st.indexOf(b.dataset.v); i < 0 ? st.push(b.dataset.v) : st.splice(i, 1); b.setAttribute('aria-pressed', i < 0); } else { st.v = b.dataset.v; $$(sel + ' .chip', d).forEach(x => x.setAttribute('aria-pressed', x === b)); } if (aoMudar) aoMudar(st); }); return st; }
+const chips = (id, L) => `<div class="chips" id="${id}" style="flex-wrap:wrap;overflow:visible">${L.map(([v, t]) => `<button type="button" class="chip" data-v="${v}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>`;
+function folhaConcluir(i, A, total, limpar) {
+  const parcial = A.f.length / total < REGRAS.PCT_COMPLETO;
+  folha(`<h3>Como foi o treino?</h3>${parcial ? `<p class="comoe">Você marcou ${A.f.length} de ${total} exercícios. Fica no histórico como parcial e não conta para a próxima série. Se fez tudo, volte e marque.</p>` : ''}
+    <p style="margin:0 0 6px;font-weight:600">Esforço</p>${chips('ce', [['leve', 'Leve'], ['certo', 'Na medida'], ['pesado', 'Pesado demais']])}
+    <p style="margin:14px 0 6px;font-weight:600">Sentiu alguma dor?</p>${chips('cd', [['nao', 'Não'], ...ANAM.limites, ['outra', 'Outra']])}<div id="cdm"></div>
+    <label class="field" style="margin-top:14px"><span>Comentário (opcional)</span><textarea id="cc" maxlength="300"></textarea></label><div class="msg" id="cm"></div><div class="row"><button class="btn out" id="cv">Voltar</button><button class="btn" id="cs">Registrar treino</button></div>`, (d, f) => {
+    const e = escolha(d, '#ce'), o = escolha(d, '#cd', false, st => { $('#cdm', d).innerHTML = st.v !== 'nao' ? `<p class="vcui">Não insista no exercício que causou dor. O ${PROF} vai ver este registro, e você pode falar com ele agora: ${waBt(WHATS, `Oi, ${PROF}! Senti uma dor no treino de hoje. `, 'Chamar', 'wa')}</p>` : ''; });
+    $('#cv', d).onclick = f;
+    $('#cs', d).onclick = () => { if (!e.v || !o.v) { $('#cm', d).textContent = 'Responda as duas perguntas.'; return; } com($('#cs', d), async () => { const r = await api('concluirTreino', S.tk, { serie: S.p.serie.id, sessao: i, feitos: A.f, cargas: A.c, esforco: e.v, dor: o.v === 'nao' ? '' : o.v, comentario: $('#cc', d).value }); limpar(); f(); toast(r.completo ? 'Treino registrado' : 'Treino parcial registrado'); S.aba = 'treino'; window.scrollTo(0, 0); inicio(); }, $('#cm', d)); };
+  });
+}
+function folhaFechar() {
+  folha(`<h3>Fechamento da série ${S.p.serie.num}</h3><p style="margin:0 0 6px;font-weight:600">Você conseguiu subir a carga?</p>${chips('f1', [['sim', 'Sim, na maioria'], ['parte', 'Em alguns'], ['nao', 'Ainda não']])}
+    <p style="margin:14px 0 6px;font-weight:600">Como o corpo respondeu?</p>${chips('f2', [['sobrou', 'Sobrou energia'], ['certo', 'Na medida'], ['passou', 'Passou do ponto']])}
+    <p style="margin:14px 0 6px;font-weight:600">Alguma dor que se repetiu?</p>${chips('f3', [['nao', 'Nenhuma'], ...ANAM.limites])}
+    <button type="button" class="op" id="f4" aria-pressed="false" style="margin-top:14px"><i></i><span style="font-weight:400;font-size:15px">Algo mudou na minha saúde neste mês</span></button>
+    <label class="field"><span>Comentário (opcional)</span><textarea id="f5" maxlength="400" placeholder="Ex.: gostei do leg press, não gostei da corda"></textarea></label><div class="msg" id="fm"></div><button class="btn full" id="fs">Gerar minha nova série</button>`, (d, f) => {
+    const a = escolha(d, '#f1'), b = escolha(d, '#f2'); let dor = null, saude = false;
+    $$('#f3 .chip', d).forEach(x => x.onclick = () => { const v = x.dataset.v; dor = v === 'nao' ? [] : (dor || []).indexOf(v) >= 0 ? dor.filter(y => y !== v) : (dor || []).concat(v); if (v !== 'nao' && !dor.length) dor = null; $$('#f3 .chip', d).forEach(y => y.setAttribute('aria-pressed', y.dataset.v === 'nao' ? !!dor && !dor.length : !!dor && dor.indexOf(y.dataset.v) >= 0)); });
+    $('#f4', d).onclick = () => { saude = !saude; $('#f4', d).setAttribute('aria-pressed', saude); };
+    $('#fs', d).onclick = () => { if (!a.v || !b.v || !dor) { $('#fm', d).textContent = 'Responda as três perguntas.'; return; } com($('#fs', d), async () => { const r = await api('fecharSerie', S.tk, { evoluiu: a.v, sentiu: b.v, dor, saude, comentario: $('#f5', d).value }); f(); window.scrollTo(0, 0); toast(r.liberada ? 'Sua nova série está pronta' : `O ${PROF} vai conferir sua nova série`); inicio(); }, $('#fm', d)); };
+  });
+}
+function abaProgresso() {
+  const p = S.p, ev = Object.keys(p.evolucao).filter(k => EX[k]), sub = ev.filter(k => p.evolucao[k].fim > p.evolucao[k].ini).length;
+  $('#main').innerHTML = `<h1>Progresso</h1><div class="tiles"><div class="tile"><b>${p.total}</b><span>treinos completos</span></div><div class="tile"><b>${p.serie.num}ª</b><span>série desde ${br(p.serie.inicio)}</span></div><div class="tile y"><b>${sub}</b><span>${sub === 1 ? 'exercício' : 'exercícios'} com carga maior</span></div></div>
+    <h2><span class="sq"></span>Suas cargas</h2>${ev.length ? ev.map(k => { const e = p.evolucao[k], u = e.fim - e.ini; return `<div class="item">${fig(k)}<span class="nm">${esc(EX[k].nome)}<small>${e.vezes > 1 ? 'começou com ' + kg(e.ini) : 'primeiro registro'}</small></span><span style="text-align:right"><b>${kg(e.fim)}</b>${u > 0 ? `<small style="display:block;color:var(--g)">+${kg(Math.round(u * 10) / 10)}</small>` : ''}</span></div>`; }).join('') : '<p class="empty">Anote a carga ao abrir um exercício no treino. É opcional e ajuda a ver sua evolução.</p>'}
+    <h2><span class="ci"></span>Histórico</h2>${p.historico.length ? p.historico.map((h, i) => `<div class="item"><span class="bl ${h.bloco}">${h.bloco}</span><span class="nm">${esc(h.nome)}<small>${br(h.data)} · ${{ leve: 'leve', certo: 'na medida', pesado: 'pesado demais' }[h.esforco] || ''}${h.completo ? '' : ' · parcial'}</small></span>${i === 0 && p.hojeFeito ? '<button class="link" id="df">Desfazer</button>' : ''}</div>`).join('') : '<p class="empty">Seu primeiro treino vai aparecer aqui.</p>'}<p style="margin-top:26px"><button class="link" id="sa">Sair do app</button></p>`;
+  $('#sa').onclick = sair; if ($('#df')) $('#df').onclick = () => com($('#df'), async () => { await api('desfazerHoje', S.tk); toast('Registro de hoje removido'); inicio(); });
+}
+function abaRecados() {
+  const p = S.p; if (p.recados[0]) guarda.set('rec', p.recados[0].id);
+  $('#main').innerHTML = `<h1>Recados</h1><p class="sub">Mensagens do ${PROF} para você.</p>${p.recados.length ? p.recados.map(r => `<div class="rec"><small>${br(r.data)}${r.meu ? ' · só para você' : ''}</small>${esc(r.texto)}</div>`).join('') : '<p class="empty">Nenhum recado por enquanto.</p>'}<div class="vfale"><span>Dúvida no treino?</span>${waBt(WHATS, `Oi, ${PROF}! Tenho uma dúvida sobre meu treino: `, 'Chamar no WhatsApp')}</div>`;
+}
+
+/* ---------- direção ---------- */
+function telaDirecao() {
+  $('#app').innerHTML = topo('<span class="who"><b>Direção</b></span>') + '<main id="main"></main>' + nav([['alunos', 'Alunos'], ['banco', 'Banco'], ['drecados', 'Recados'], ['ajustes', 'Ajustes']]);
+  ligarNav(telaDirecao); ({ alunos: dAlunos, banco: dBanco, drecados: dRecados, ajustes: dAjustes })[S.aba]();
+}
+const recarregarDir = async () => { S.d = await api('dirCarregar', S.tk); };
+function dAlunos() {
+  const L = S.d.alunos, pend = L.filter(a => a.pendente && a.situacao !== 'pausado'), olho = L.filter(a => a.situacao === 'ativo' && !a.pendente && (a.parado >= 5 || a.dor)), at = L.filter(a => a.situacao === 'ativo' && pend.indexOf(a) < 0 && olho.indexOf(a) < 0), pa = L.filter(a => a.situacao === 'pausado');
+  const li = (a, s, t) => `<button class="vx" data-a="${a.id}"><span class="av${a.vermelho ? ' eq' : ''}">${esc(prim(a.nome)[0])}</span><span class="nm">${esc(a.nome)}<small>${esc(s)}</small></span>${t ? `<span class="tag${t[1] ? ' y' : ''}">${t[0]}</span>` : ''}<span class="vgo"></span></button>`;
+  const bloco = (t, X, f, c) => X.length ? `<h2><span class="${c}"></span>${t} (${X.length})</h2>${X.map(f).join('')}` : '';
+  $('#main').innerHTML = `<h1>Alunos</h1><p class="sub">${plural(L.filter(a => a.situacao === 'ativo').length, 'aluno ativo', 'alunos ativos')} na consultoria.</p>${pend.length ? '' : '<p class="empty">Ninguém esperando você agora.</p>'}
+    ${bloco('Esperando você', pend, a => li(a, a.situacao === 'analise' ? 'Avaliação nova · ' + a.objetivo : 'Nova série para conferir', a.vermelho ? ['saúde', 1] : null), 'ci')}
+    ${bloco('De olho', olho, a => li(a, a.dor ? 'Relatou dor no último treino' : `${a.parado} dias sem treinar`), 'sq')}
+    ${bloco('Em dia', at, a => li(a, `Série ${a.serie} · ${NIVEIS[a.nivel].toLowerCase()} · ${a.prog ? a.prog.feitos + ' de ' + a.prog.meta + ' treinos' : ''}`), 'sq')}${bloco('Pausados', pa, a => li(a, 'Acesso pausado'), 'sq')}
+    <div style="margin-top:24px">${convite('Convidar aluno novo', 'btn out full')}</div>`;
+  $$('[data-a]').forEach(b => b.onclick = () => dAluno(b.dataset.a));
+}
+const convite = (rot, cls) => waBt('', `Oi! Aqui é o ${PROF}, do Orla. Para eu montar seu treino de academia, responda esta avaliação de 3 minutos: ${LINK || '(link do app)'}`, rot, cls);
+function volumeTxt(plano, an) {
+  const L = volumeSemana(plano, an), max = Math.max(...L.map(x => Math.max(x.feito, x.meta))), falta = L.filter(x => x.feito < x.meta), acima = L.filter(x => x.feito > x.teto);
+  return `<div class="vol"><b>Séries por músculo na semana</b>${L.map(x => `<div class="vl"><span>${x.nome}</span><i><u class="${x.feito < x.meta ? 'f' : ''}" style="width:${100 * x.feito / max}%"></u><s style="left:${100 * x.meta / max}%"></s></i><em>${String(x.feito).replace('.', ',')}</em></div>`).join('')}<small>O traço é o mínimo para este objetivo e nível.${falta.length ? ` Abaixo dele: ${falta.map(x => x.nome.toLowerCase()).join(', ')}. Mais dias ou mais tempo por treino resolvem.` : ''}${acima.length ? ` Acima do teto proposto: ${acima.map(x => `${x.nome.toLowerCase()} (teto ${x.teto})`).join(', ')}.` : ''}</small></div>`;
+}
+function sessaoTxt(s, i, serie) {
+  const it = L => L.map(([id, d]) => `${EX[id].nome} (${d})`).join(' · ');
+  return `<details class="ses"${i === 0 ? ' open' : ''}><summary><span class="bl ${s.bloco}">${s.bloco}</span><span class="nm">${esc(s.nome)}<small>${esc(s.metodo)} · ${s.min} min · ${s.cod}</small></span><span class="vgo" style="transform:rotate(135deg)"></span></summary>
+    <div class="lbl">Mobilidade e ativação</div><p>${esc(it(s.mob.concat(s.ativ)))}</p>${(s.prev || []).length ? `<div class="lbl">Preventivos · ${esc(s.prevDe)}</div><p>${esc(it(s.prev))}</p>` : ''}<div class="lbl">Parte principal${s.tempo ? ' · ' + s.tempo : ''}</div>
+    ${s.princ.map((l, k) => `<div class="tr">${fig(l.ex)}<span><b>${esc(l.g)}</b> ${esc(EX[l.ex].nome)}<small>${esc(doseTxt(l))}${l.d ? ' · descanso ' + esc(l.d) : ''}${l.n ? ' · ' + esc(l.n) : ''}</small></span>${serie ? `<button class="link" data-tr="${serie}|${i}|${k}|${l.ex}">Trocar</button>` : ''}</div>`).join('')}
+    <div class="lbl">Metabólico final · ${esc(s.metab.tipo)} · ${s.metab.tempo}</div><p>${esc(s.metab.formato)} ${esc(it(s.metab.itens))}</p><div class="lbl">Volta à calma</div><p>${esc(it(s.calma))}</p></details>`;
+}
+async function dAluno(id) {
+  const m = $('#main'); let a = await com(null, () => api('dirAluno', S.tk, id)); if (!a) return;
+  const an = a.anam, p = a.proposta, vermelho = cuidadoAlto(an), ab = async () => { await recarregarDir(); dAluno(id); }, ult = a.fechamentos[0];
+  const lt = (k) => (an[k] || []).map(v => rotulo(k, v)).join(', ') || 'nada marcado', tx = v => v ? ` <span style="color:var(--g)">"${esc(v)}"</span>` : '';
+  const msg = a.ativa ? `Oi, ${prim(a.nome)}! Aqui é o ${PROF}. Sua nova série já está no app: ${LINK}` : `Oi, ${prim(a.nome)}! Aqui é o ${PROF}. Seu treino está pronto. Entre com seu WhatsApp e o PIN que você criou: ${LINK}`;
+  m.innerHTML = `<button class="link vback" id="vt">← Alunos</button><h1>${esc(a.nome)}</h1><p class="sub">${an.idade} anos · ${NIVEIS[a.nivel].toLowerCase()} · ${{ analise: 'esperando liberação', ativo: 'ativo', pausado: 'pausado' }[a.situacao]}</p>
+    <div class="row">${waBt('55' + a.tel, `Oi, ${prim(a.nome)}! Aqui é o ${PROF}, do Orla. `, 'WhatsApp', 'wa')}<button class="wa" id="rc">Mandar recado</button></div>
+    ${p ? `<div class="nova" style="margin-top:20px"><b>${a.ativa ? 'Nova série para conferir' : 'Treino sugerido para conferir'}</b><p>${esc(p.motivo)}. Nível ${NIVEIS[p.nivel].toLowerCase()}, método ${esc(p.plano.metodoNome.toLowerCase())}.</p></div>` : ''}
+    ${a.alertas.length || a.dicas.length ? `<h2><span class="ci"></span>Atenção</h2>${a.alertas.map(x => `<div class="al2 ${x.n}"><i></i><span>${esc(x.t)}</span></div>`).join('')}${a.dicas.map(x => `<div class="al2 dica"><i></i><span>${esc(x)}</span></div>`).join('')}` : ''}
+    <h2><span class="sq"></span>Avaliação</h2><dl class="kv"><dt>Objetivo</dt><dd>${esc(rotulo('objetivo', an.objetivo))}</dd>${an.foco && an.foco !== 'geral' ? `<dt>Foco</dt><dd>${esc(rotulo('foco', an.foco))}</dd>` : ''}<dt>Rotina</dt><dd>${esc(rotulo('tempo', an.tempo))}</dd><dt>Local</dt><dd>${esc(rotulo('local', an.local))}</dd><dt>Tempo</dt><dd>${esc(an.freq)}x por semana, ${esc(rotulo('minutos', an.minutos).toLowerCase())}</dd>${an.gosto ? `<dt>Gosto</dt><dd>${esc(rotulo('gosto', an.gosto))}</dd>` : ''}${an.perna && an.freq >= 3 ? `<dt>Perna</dt><dd>${esc(rotulo('perna', an.perna))}</dd>` : ''}<dt>Dor</dt><dd>${esc(lt('limites'))}${an.dorTipo ? '. ' + esc(rotulo('dorTipo', an.dorTipo)) : ''}${tx(an.limitesTxt)}</dd>${an.ombroLado ? `<dt>Ombro</dt><dd>${esc([rotulo('ombroLado', an.ombroLado), rotulo('ombroTempo', an.ombroTempo), 'dor: ' + rotulo('ombroDor', an.ombroDor)].join('. '))}${(an.ombroMov || []).length ? '. Dói ou trava ao: ' + esc(lt('ombroMov').toLowerCase()) : ''}</dd>` : ''}<dt>Saúde</dt><dd>${esc(lt('saude'))}${tx(an.saudeTxt)}</dd><dt>Atrapalha</dt><dd>${esc(lt('objecoes'))}${tx(an.objecoesTxt)}</dd></dl>
+    ${ult ? `<h2><span class="sq"></span>Último fechamento</h2><p style="margin:0">Carga: ${{ sim: 'subiu na maioria', parte: 'subiu em alguns', nao: 'ainda não subiu' }[ult.evoluiu]}. Corpo: ${{ sobrou: 'sobrou energia', certo: 'na medida', passou: 'passou do ponto' }[ult.sentiu]}.${ult.dor.length ? ' Dor: ' + ult.dor.map(x => rotulo('limites', x).toLowerCase()).join(', ') + '.' : ''}${ult.saude ? ' Algo mudou na saúde.' : ''}${tx(ult.comentario)}</p>` : ''}
+    ${p ? `<h2><span class="sq"></span>Série sugerida</h2><p class="sub" style="font-size:14px">Rodízio de ${p.plano.sessoes.length} treinos, na ordem. Você pode trocar qualquer exercício.</p>${volumeTxt(p.plano, an)}${p.plano.sessoes.map((s, i) => sessaoTxt(s, i, p.id)).join('')}
+      <label class="field" style="margin-top:16px"><span>Nível</span><select id="nv">${NIVEIS.map((n, i) => `<option value="${i}"${i === p.nivel ? ' selected' : ''}>${n}</option>`).join('')}</select></label><button class="btn out full" id="ot">Gerar outra opção</button>
+      ${vermelho ? '<button type="button" class="op" id="cf" aria-pressed="false" style="margin-top:14px"><i></i><span style="font-weight:400;font-size:15px">Conversei com o aluno sobre a condição de saúde e conferi a liberação médica quando necessária.</span></button>' : ''}
+      <div class="msg" id="lm"></div><button class="btn full" id="lb">${a.ativa ? 'Liberar nova série' : 'Liberar acesso'}</button>` : ''}
+    ${a.ativa ? `<h2><span class="sq"></span>Série atual (${a.ativa.num}ª)</h2><p class="sub">${esc(a.ativa.plano.metodoNome)} · desde ${br(a.ativa.inicio)} · ${plural(a.prog.feitos, 'treino completo', 'treinos completos')}</p>${volumeTxt(a.ativa.plano, an)}${a.ativa.plano.sessoes.map((s, i) => sessaoTxt(s, p ? 1 + i : i + 1, null).replace('data-tr="null', 'data-tr="' + a.ativa.id)).join('')}${p ? '' : '<button class="btn out full" id="ot" style="margin-top:14px">Montar nova série agora</button>'}
+      <h2><span class="sq"></span>Treinos</h2>${a.treinos.length ? a.treinos.slice(0, 12).map(t => `<div class="item"><span class="bl ${t.bloco}">${t.bloco}</span><span class="nm">${esc(t.nome)}<small>${br(t.data)} · ${t.feitos} feitos · ${{ leve: 'leve', certo: 'na medida', pesado: 'pesado demais' }[t.esforco] || ''}${t.dor ? ' · dor: ' + esc(rotulo('limites', t.dor).toLowerCase()) : ''}${t.comentario ? '<br>"' + esc(t.comentario) + '"' : ''}${Object.keys(t.cargas).length ? '<br>' + esc(Object.keys(t.cargas).filter(k => EX[k]).map(k => EX[k].nome + ' ' + kg(t.cargas[k])).join(', ')) : ''}</small></span></div>`).join('') : '<p class="empty">Nenhum treino registrado ainda.</p>'}` : ''}
+    <h2><span class="sq"></span>Suas anotações</h2><textarea id="ob" maxlength="1000" placeholder="Só a direção vê">${esc(a.obs)}</textarea><button class="btn out sm" id="os" style="margin-top:8px">Salvar anotação</button>
+    <h2><span class="sq"></span>Acesso</h2><div class="row" style="flex-wrap:wrap"><button class="btn out sm" id="np">Gerar novo PIN</button>${a.situacao === 'analise' ? '' : `<button class="btn out sm" id="ps">${a.situacao === 'pausado' ? 'Reativar acesso' : 'Pausar acesso'}</button>`}<button class="btn out sm" id="xx" style="color:#b00020;border-color:#b00020">Excluir aluno</button></div>`;
+  window.scrollTo(0, 0); figs(m); $('#vt').onclick = telaDirecao;
+  const c = { nivel: p ? p.nivel : a.nivel, local: an.local, limites: an.limites || [] };
+  $$('[data-tr]', m).forEach(b => b.onclick = () => { const [s, i, k, ex] = b.dataset.tr.split('|'), us = p.plano.sessoes[i].princ.map(l => l.ex), L = equivalentes(ex, c).filter(x => us.indexOf(x) < 0);
+    folha(`<h3>Trocar ${esc(EX[ex].nome.toLowerCase())}</h3><p class="sub">Opções do mesmo padrão que respeitam o nível, o local e as limitações.</p>${L.map(x => `<button class="vx" data-n="${x}">${fig(x)}<span class="nm">${esc(EX[x].nome)}<small>${esc(EX[x].sente)}</small></span></button>`).join('') || '<p class="empty">Não há outra opção segura para este caso.</p>'}<button class="btn out full" id="tf" style="margin-top:14px">Fechar</button>`, (d, f) => { figs(d); $('#tf', d).onclick = f; $$('[data-n]', d).forEach(x => x.onclick = () => com(x, async () => { await api('dirTrocar', S.tk, s, +i, +k, x.dataset.n); f(); toast('Exercício trocado'); const y = scrollY; await dAluno(id); scrollTo(0, y); })); }); });
+  if ($('#ot')) $('#ot').onclick = () => com($('#ot'), async () => { await api('dirRefazer', S.tk, id, $('#nv') ? $('#nv').value : a.nivel); toast('Nova opção montada'); await ab(); });
+  if ($('#nv')) $('#nv').onchange = () => com(null, async () => { await api('dirRefazer', S.tk, id, $('#nv').value); toast('Treino refeito no novo nível'); await ab(); });
+  let ok = false; if ($('#cf')) $('#cf').onclick = () => { ok = !ok; $('#cf').setAttribute('aria-pressed', ok); };
+  if ($('#lb')) $('#lb').onclick = () => com($('#lb'), async () => { await api('dirLiberar', S.tk, id, ok); await ab(); folha(`<div class="fun"><h3>Liberado</h3><p class="sub">Avise ${esc(prim(a.nome))} pelo WhatsApp. A mensagem já está pronta.</p>${waBt('55' + a.tel, msg, 'Avisar agora', 'btn full')}<button class="btn out full" id="ff" style="margin-top:10px">Depois</button></div>`, (d, f) => { $('#ff', d).onclick = f; }); }, $('#lm'));
+  $('#rc').onclick = () => folhaRecado(id, a.nome); $('#os').onclick = () => com($('#os'), async () => { await api('dirObs', S.tk, id, $('#ob').value); toast('Anotação salva'); });
+  $('#np').onclick = () => folha(`<h3>Gerar novo PIN?</h3><p class="sub">O PIN atual de ${esc(prim(a.nome))} deixa de funcionar.</p><div id="pr"></div><div class="row"><button class="btn out" id="pf">Fechar</button><button class="btn" id="pg">Gerar</button></div>`, (d, f) => { $('#pf', d).onclick = f; $('#pg', d).onclick = () => com($('#pg', d), async () => { const n = await api('dirNovoPin', S.tk, id); $('#pg', d).remove(); $('#pr', d).innerHTML = `<div class="count"><b>${n}</b><span>novo PIN</span></div>${waBt('55' + a.tel, `Oi, ${prim(a.nome)}! Seu novo PIN do app é ${n}. ${LINK}`, 'Enviar pelo WhatsApp', 'btn full')}<br><br>`; }); });
+  if ($('#ps')) $('#ps').onclick = () => com($('#ps'), async () => { await api('dirSituacao', S.tk, id, a.situacao !== 'pausado'); await ab(); });
+  $('#xx').onclick = () => folha(`<h3>Excluir ${esc(prim(a.nome))}?</h3><p class="sub">Apaga a avaliação, as séries e o histórico. Não dá para desfazer. Para só interromper, use Pausar acesso.</p><div class="row"><button class="btn out" id="ef">Cancelar</button><button class="btn" id="es" style="background:#b00020;border-color:#b00020">Excluir tudo</button></div>`, (d, f) => { $('#ef', d).onclick = f; $('#es', d).onclick = () => com($('#es', d), async () => { await api('dirExcluir', S.tk, id); f(); await recarregarDir(); telaDirecao(); toast('Aluno excluído'); }); });
+}
+function folhaRecado(para, nome) {
+  folha(`<h3>${para === '*' ? 'Recado para todos' : 'Recado para ' + esc(prim(nome))}</h3><label class="field"><span>Aparece no app, na aba Recados</span><textarea id="rt" maxlength="600"></textarea></label><div class="msg" id="rm"></div><div class="row"><button class="btn out" id="rf">Cancelar</button><button class="btn" id="rs">Publicar</button></div>`, (d, f) => { $('#rt', d).focus(); $('#rf', d).onclick = f; $('#rs', d).onclick = () => com($('#rs', d), async () => { await api('dirRecado', S.tk, para, $('#rt', d).value); f(); toast('Recado publicado'); await recarregarDir(); if (S.aba === 'drecados') telaDirecao(); }, $('#rm', d)); });
+}
+const FB = { bloco: 'A', nivel: '0', met: '' };
+function dBanco() {
+  const todos = listarBanco(), L = listarBanco({ bloco: FB.bloco, nivel: FB.nivel }), mets = [...new Set(L.map(x => x.metodo))]; if (mets.indexOf(FB.met) < 0) FB.met = '';
+  const V = L.filter(x => !FB.met || x.metodo === FB.met);
+  $('#main').innerHTML = `<h1>Banco de treinos</h1><p class="sub">${todos.length} treinos e ${Object.keys(EX).length} exercícios.</p>${BANCO_STATUS === 'proposta' ? '<p class="vaviso"><i></i>Proposta, em validação técnica</p>' : ''}
+    <div class="chips" style="margin-top:12px">${Object.keys(BLOCOS).map(b => `<button class="chip" data-b="${b}" aria-pressed="${FB.bloco === b}">${b} · ${BLOCOS[b]}</button>`).join('')}</div><div class="chips">${NIVEIS.map((n, i) => `<button class="chip" data-n="${i}" aria-pressed="${FB.nivel === String(i)}">${n}</button>`).join('')}</div>
+    <label class="field" style="margin-top:8px"><span>${FB.bloco === 'C' ? 'Modelo' : 'Método'}</span><select id="mt"><option value="">Todos (${L.length})</option>${mets.map(x => `<option${x === FB.met ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+    ${V.map(x => `<button class="vx" data-c="${x.cod}"><span class="bl ${x.bloco}">${x.bloco}</span><span class="nm">${esc(x.nome)}<small>${esc(x.metodo)} · ${x.cod}</small></span><span class="vgo"></span></button>`).join('')}`;
+  $$('[data-b]').forEach(b => b.onclick = () => { FB.bloco = b.dataset.b; dBanco(); }); $$('#main [data-n]').forEach(b => b.onclick = () => { FB.nivel = b.dataset.n; dBanco(); }); $('#mt').onchange = () => { FB.met = $('#mt').value; dBanco(); };
+  $$('[data-c]').forEach(b => b.onclick = () => { const s = abrirDoBanco(b.dataset.c); folha(`<h3>${esc(s.nome)}</h3><div class="comoe"><b>${esc(s.metodo)}</b>${esc(s.como)}</div>${sessaoTxt(s, 0)}<button class="btn full" id="bf" style="margin-top:14px">Fechar</button>`, (d, f) => { figs(d); $('#bf', d).onclick = f; }); });
+}
+function dRecados() {
+  const nome = id => id === '*' ? 'todos' : prim((S.d.alunos.find(a => a.id === id) || {}).nome);
+  $('#main').innerHTML = `<h1>Recados</h1><p class="sub">Aparecem no app dos alunos. Para falar só com um, abra a ficha dele.</p><button class="btn full" id="nr">Novo recado para todos</button><div style="margin-top:14px">${S.d.recados.map(r => `<div class="rec"><small>${br(r.data)} · para ${esc(nome(r.para))} · <button class="link" data-ap="${r.id}">apagar</button></small>${esc(r.texto)}</div>`).join('') || '<p class="empty">Nenhum recado publicado.</p>'}</div>`;
+  $('#nr').onclick = () => folhaRecado('*'); $$('[data-ap]').forEach(b => b.onclick = () => com(b, async () => { await api('dirApagarRecado', S.tk, b.dataset.ap); await recarregarDir(); telaDirecao(); }));
+}
+function dAjustes() {
+  $('#main').innerHTML = `<h1>Ajustes</h1><h2><span class="sq"></span>Troca mensal de série</h2><p class="sub">Abre depois de 4 semanas e conforme os dias de treino do aluno: 2 por semana = 8 treinos, 3 = 12, 4 = 16 e 5 = 20. A primeira série sempre passa por você.</p>
+    ${opcoes([['auto', 'Automática, com trava', 'Libera na hora. Vem para você quando há dor, mudança na saúde, condição de saúde marcada ou subida de nível.'], ['ok', 'Sempre com meu OK', 'Toda série nova espera sua conferência.']], S.d.conf.renovacao)}
+    <h2><span class="ci"></span>Boas-vindas</h2><p class="sub">Primeiro recado, automático, que a pessoa vê assim que entra. Vazio desliga.</p><textarea id="bv" maxlength="600">${esc(S.d.conf.boasvindas)}</textarea><button class="btn out sm" id="bs" style="margin-top:8px">Salvar boas-vindas</button>
+    <h2><span class="ci"></span>Link para vender</h2><p class="sub">Envie este link a quem quer a consultoria. A pessoa responde a avaliação e aparece em Alunos.</p>${convite('Enviar pelo WhatsApp', 'btn full')}<p style="margin-top:30px"><button class="link" id="sa">Sair</button></p>`;
+  $$('#main .op').forEach(b => b.onclick = () => com(b, async () => { await api('dirConfig', S.tk, b.dataset.v); S.d.conf.renovacao = b.dataset.v; dAjustes(); toast('Ajuste salvo'); })); $('#sa').onclick = sair;
+  $('#bs').onclick = () => com($('#bs'), async () => { const v = $('#bv').value.trim(); await api('dirBoasVindas', S.tk, v); S.d.conf.boasvindas = v; toast('Boas-vindas salvas'); });
+}
+
+/* ---------- demonstração (dados fictícios, só na memória do navegador) ---------- */
+function criarDemo() {
+  const io = memoria(null), N = criarNucleo(io), D = () => N.entrarDirecao('0000').token, base = { pin: '1234', aceite: true, local: 'completa', saude: [], limites: [], objecoes: [] };
+  const novo = o => N.enviarAnamnese({ ...base, ...o }).token, idDe = n => N.dirCarregar(D()).alunos.find(a => a.nome === n).id;
+  const treina = (tk, d, dor) => { io.avancar(d); const p = N.painel(tk), s = p.serie.plano.sessoes[p.prox], c = {}; s.princ.forEach(l => { if (['barra', 'halter', 'maq', 'polia'].indexOf(EX[l.ex].eq2) >= 0 && EX[l.ex].g !== 'core') c[l.ex] = p.cargas[l.ex] ? p.cargas[l.ex] + 2 : 8 + (l.ex.length % 5) * 2; }); N.concluirTreino(tk, { serie: p.serie.id, sessao: p.prox, feitos: [...Array(s.princ.length + s.metab.itens.length).keys()], cargas: c, esforco: 'certo', dor: dor || '' }); };
+  io.avancar(-32);
+  const ana = novo({ nome: 'Ana Exemplo', tel: '27900000001', idade: 41, objetivo: 'emagrecer', nivel: '0', tempo: 'parado', freq: '3', minutos: '45', objecoes: ['inseguranca', 'tempo'] }); N.dirLiberar(D(), idDe('Ana Exemplo'));
+  const rui = novo({ nome: 'Rui Exemplo', tel: '27900000002', idade: 36, objetivo: 'forca', nivel: '1', tempo: 'ate2', freq: '4', minutos: '60' }); N.dirLiberar(D(), idDe('Rui Exemplo')); treina(rui, 2); treina(rui, 2); treina(rui, 1);
+  for (let i = 0; i < 12; i++) treina(ana, 2); io.avancar(-(io.B.dia));
+  N.dirRecado(D(), idDe('Ana Exemplo'), 'Ana, vi que você completou os treinos da série. Capricha na resposta da troca, que é ela que define o próximo estímulo.');
+  novo({ nome: 'Bia Exemplo', tel: '27900000003', idade: 34, objetivo: 'forca', nivel: '1', tempo: 'menos6', freq: '3', minutos: '60', limites: ['joelho'], dorTipo: 'antiga', limitesTxt: 'Incomoda ao descer escada', objecoes: ['aparelhos', 'machuquei'] });
+  novo({ nome: 'Caio Exemplo', tel: '27900000004', idade: 58, objetivo: 'saude', nivel: '0', tempo: 'parado', freq: '2', minutos: '45', saude: ['coracao'], saudeTxt: 'Pressão alta controlada com remédio', objecoes: ['animo'] });
+  novo({ nome: 'Lara Exemplo', tel: '27900000005', idade: 39, objetivo: 'forca', nivel: '1', tempo: 'ate2', freq: '3', minutos: '60', limites: ['ombro'], dorTipo: 'semaval', ombroLado: 'dir', ombroTempo: 'm12', ombroMov: ['acima', 'dormir'], ombroDor: '2' });
+  return { N, ana, D };
+}
+let demo = null;
+function barraDemo() {
+  if (!DEMO) return; const el = $('#demo'); el.className = 'demo';
+  const ativo = !S.tk ? 'nova' : S.modo === 'direcao' ? 'dir' : 'aluna';
+  document.body.classList.add('com-demo');
+  el.innerHTML = `<b>Demonstração: escolha a tela</b>${[['aluna', 'Aluno'], ['dir', 'Administrador'], ['nova', 'Cadastro novo']].map(([k, t]) => `<button data-dm="${k}" aria-pressed="${k === ativo}">${t}</button>`).join('')}`;
+  $$('[data-dm]', el).forEach(b => b.onclick = () => { const k = b.dataset.dm; if (k === 'nova') sair(); else entrarCom(k === 'dir' ? 'direcao' : 'aluno', k === 'dir' ? demo.D() : demo.ana); window.scrollTo(0, 0); });
+}
+if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = demo.ana; S.modo = 'aluno'; guarda.set('rec', ''); }
+inicio();
+
+/* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
+const VERSAO = '9';
+async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); location.replace(location.pathname + '?v=' + v); } } catch (e) { } }
+if (!DEMO) { conferirVersao(); document.addEventListener('visibilitychange', () => { if (!document.hidden) conferirVersao(); }); }
