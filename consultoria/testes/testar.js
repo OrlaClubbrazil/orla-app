@@ -1,14 +1,16 @@
 /* node consultoria/testes/testar.js · confere o motor em todas as combinações de anamnese e o fluxo completo */
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-const M = new Function(ler('banco.js') + ler('nucleo.js') + ler('memoria.js') + ';return { EX, ANAM, SELECOES, METODOS, MODELOS_C, gerarSerie, listarBanco, abrirDoBanco, podeUsar, criarNucleo, memoria, nivelSeguro };')();
+const M = new Function(ler('banco.js') + ler('nucleo.js') + ler('memoria.js') + ';return { EX, ANAM, SELECOES, METODOS, MODELOS_C, gerarSerie, listarBanco, abrirDoBanco, podeUsar, criarNucleo, memoria, nivelSeguro, volumeSemana };')();
 Object.keys(M.EX).forEach(k => { const e = M.EX[k]; assert(e.nome && e.como && e.cuidado && e.poses && e.g && e.sente, 'ficha incompleta: ' + k); });
-let n = 0, curtos = {}, maxMin = {}, soma = {}, qt = {};
+let vt = 0, va = 0, pior = {}, n = 0, curtos = {}, maxMin = {}, soma = {}, qt = {};
 const limites = [[], ...M.ANAM.limites.map(l => [l[0]]), ['joelho', 'lombar'], ['ombro', 'punho'], ['joelho', 'lombar', 'ombro', 'quadril', 'tornozelo', 'punho', 'cervical']];
 for (const local of ['completa', 'pequena']) for (const nivel of [0, 1, 2]) for (const minutos of ['30', '45', '60', '75']) for (const objetivo of ['forca', 'emagrecer']) for (const lim of limites) for (const saude of [[], ['coracao']]) for (let giro = 0; giro < 10; giro++) {
   const nv = saude.length ? 0 : nivel, anam = { local, minutos, objetivo, limites: lim, saude, freq: ['2', '3', '4', '5'][giro % 4], objecoes: [], foco: ['geral', 'gluteos', 'peito', 'costas', 'ombros', 'bracos', 'pernas'][giro % 7], perna: giro % 3 ? 'junto' : 'dia', gosto: ['medio', 'curto', 'longo'][(giro >> 1) % 3], dorTipo: ['antiga', 'semaval', 'forte'][giro % 3] };
   const s = M.gerarSerie({ id: 'x' + giro, anam, nivel: nv, num: 1, giro, volume: [-1, 0, 1][giro % 3] }), c = { nivel: nv, local, limites: lim };
   assert(s.sessoes.length >= 2);
+  M.volumeSemana(s, anam).forEach(v => { vt++; if (v.feito > v.teto) { va++; const k = v.m + ' ' + ['ini', 'int', 'ava'][nv] + ' ' + anam.freq + 'x'; pior[k] = Math.max(pior[k] || 0, v.feito - v.teto); } });
+  s.sessoes.forEach(t => assert(!('base_' in t) && (t.bloco === 'C' || t.princ.every(l => l.s >= 2)), 'séries ' + t.cod));
   s.sessoes.forEach(t => {
     const ids = [...t.princ.map(l => l.ex), ...t.metab.itens.map(i => i[0]), ...[...t.mob, ...t.ativ, ...t.calma].map(i => i[0])];
     ids.forEach(id => assert(M.podeUsar(id, c), `${t.cod} ${id} lim=${lim} local=${local} nv=${nv}`));
@@ -33,6 +35,7 @@ for (const local of ['completa', 'pequena']) for (const nivel of [0, 1, 2]) for 
   });
 }
 console.log(n, 'sessões geradas, todas dentro das regras. Curtas demais:', Object.keys(curtos).length, 'duração máxima:', JSON.stringify(maxMin), 'exercícios em média:', Object.keys(qt).map(m => m + 'min ' + (soma[m] / qt[m]).toFixed(1)).join(', '));
+console.log('acima do teto semanal:', va, 'de', vt, JSON.stringify(pior));
 const b = M.listarBanco(); b.forEach(x => { const t = M.abrirDoBanco(x.cod); assert.strictEqual(t.cod, x.cod); assert(t.princ.length); });
 console.log('banco:', b.length, 'treinos', JSON.stringify(b.reduce((o, x) => (o[x.bloco + x.nivel] = (o[x.bloco + x.nivel] || 0) + 1, o), {})));
 

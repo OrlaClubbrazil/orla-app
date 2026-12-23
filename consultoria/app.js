@@ -218,8 +218,8 @@ function dAlunos() {
 }
 const convite = (rot, cls) => waBt('', `Oi! Aqui é o ${PROF}, do Orla. Para eu montar seu treino de academia, responda esta avaliação de 3 minutos: ${LINK || '(link do app)'}`, rot, cls);
 function volumeTxt(plano, an) {
-  const L = volumeSemana(plano, an), max = Math.max(...L.map(x => Math.max(x.feito, x.meta))), falta = L.filter(x => x.feito < x.meta);
-  return `<div class="vol"><b>Séries por músculo na semana</b>${L.map(x => `<div class="vl"><span>${x.nome}</span><i><u class="${x.feito < x.meta ? 'f' : ''}" style="width:${100 * x.feito / max}%"></u><s style="left:${100 * x.meta / max}%"></s></i><em>${String(x.feito).replace('.', ',')}</em></div>`).join('')}<small>O traço é o mínimo para este objetivo e nível.${falta.length ? ` Abaixo dele: ${falta.map(x => x.nome.toLowerCase()).join(', ')}. Mais dias ou mais tempo por treino resolvem.` : ''}</small></div>`;
+  const L = volumeSemana(plano, an), max = Math.max(...L.map(x => Math.max(x.feito, x.meta))), falta = L.filter(x => x.feito < x.meta), acima = L.filter(x => x.feito > x.teto);
+  return `<div class="vol"><b>Séries por músculo na semana</b>${L.map(x => `<div class="vl"><span>${x.nome}</span><i><u class="${x.feito < x.meta ? 'f' : ''}" style="width:${100 * x.feito / max}%"></u><s style="left:${100 * x.meta / max}%"></s></i><em>${String(x.feito).replace('.', ',')}</em></div>`).join('')}<small>O traço é o mínimo para este objetivo e nível.${falta.length ? ` Abaixo dele: ${falta.map(x => x.nome.toLowerCase()).join(', ')}. Mais dias ou mais tempo por treino resolvem.` : ''}${acima.length ? ` Acima do teto proposto: ${acima.map(x => `${x.nome.toLowerCase()} (teto ${x.teto})`).join(', ')}.` : ''}</small></div>`;
 }
 function sessaoTxt(s, i, serie) {
   const it = L => L.map(([id, d]) => `${EX[id].nome} (${d})`).join(' · ');
@@ -312,6 +312,6 @@ if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = demo.ana; S.modo = '
 inicio();
 
 /* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
-const VERSAO = '5';
+const VERSAO = '6';
 async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); location.replace(location.pathname + '?v=' + v); } } catch (e) { } }
 if (!DEMO) { conferirVersao(); document.addEventListener('visibilitychange', () => { if (!document.hidden) conferirVersao(); }); }

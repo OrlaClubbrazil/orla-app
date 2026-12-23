@@ -150,10 +150,33 @@ function metasSemana(a, nivel, suave) {
   const t = META_SEMANA[a.objetivo === 'forca' && !suave ? 'forca' : 'geral'][nivel], f = (FOCO[a.foco] || {}).m || [], o = {};
   Object.keys(MUSCULOS).forEach(m => { o[m] = Math.round(t * (m === 'triceps' || m === 'biceps' ? META_SEMANA.bracos : 1)) + (f.indexOf(m) >= 0 ? META_SEMANA.foco : 0); }); return o;
 }
+function somaSemana(sessoes, freq) {
+  const v = {}, p = freq / sessoes.length;
+  sessoes.filter(s => s.bloco !== 'C').forEach(s => { const q = volumeDe(s.princ); Object.keys(q).forEach(m => { v[m] = (v[m] || 0) + q[m] * p; }); }); return v;
+}
+function tetosSemana(a, nivel) { const f = (FOCO[a.foco] || {}).m || [], o = {}; Object.keys(MUSCULOS).forEach(m => { o[m] = TETO_SEMANA.n[nivel] + (f.indexOf(m) >= 0 ? TETO_SEMANA.foco : 0); }); return o; }
+/* Passou do teto da semana? Tira séries, sem tirar exercícios: complementares até 2 séries, depois os base até 3 (2 no iniciante). Duplas, trisets e circuitos perdem série juntos.
+   Não reduz se isso derrubar outro músculo abaixo da meta. */
+function aplicarTeto(sessoes, freq, a, nivel) {
+  const teto = tetosSemana(a, nivel), meta = metasSemana(a, nivel, cuidadoAlto(a)), num = g => parseInt(g, 10), par = g => /[ABC]$/.test(g);
+  for (let volta = 0; volta < 80; volta++) {
+    const v = somaSemana(sessoes, freq), acima = Object.keys(teto).filter(m => v[m] > teto[m]).sort((x, y) => (v[y] - teto[y]) - (v[x] - teto[x]));
+    let melhor = null;
+    acima.forEach(m => { if (melhor) return; sessoes.forEach(s => { if (s.bloco === 'C') return; s.princ.forEach((l, i) => {
+      const peso = contaDe(l.ex)[m]; if (!peso) return;
+      const g = s.metodo === METODOS.CIR.nome ? s.princ : par(l.g) ? s.princ.filter(x => par(x.g) && num(x.g) === num(l.g)) : [l];
+      if (g.some(x => EX[x.ex].g === 'pot' || /,/.test(x.r) || x.s <= (s.base_.indexOf(x.ex) >= 0 && nivel ? 3 : 2))) return;
+      const w = g.map(x => x.s); g.forEach(x => { x.s--; }); const depois = somaSemana(sessoes, freq); g.forEach((x, j) => { x.s = w[j]; });
+      if (Object.keys(meta).some(q => (depois[q] || 0) < meta[q] && (v[q] || 0) >= meta[q])) return;
+      const nota = (peso === 1 ? 200 : 0) + (s.base_.indexOf(l.ex) >= 0 ? 0 : 100) + l.s * 10 + i / 10; if (!melhor || nota > melhor.nota) melhor = { nota, g };
+    }); }); });
+    if (!melhor) break; melhor.g.forEach(x => { x.s--; });
+  }
+  sessoes.forEach(s => { if (s.base_) s.min = 5 * Math.round((Math.round(duracao(s.princ)) + s.extra_) / 5); });
+}
 function volumeSemana(plano, a) {
-  const v = {}, p = plano.freq / plano.sessoes.length, meta = metasSemana(a, plano.nivel, cuidadoAlto(a));
-  plano.sessoes.filter(s => s.bloco !== 'C').forEach(s => { const q = volumeDe(s.princ); Object.keys(q).forEach(m => { v[m] = (v[m] || 0) + q[m] * p; }); });
-  return Object.keys(MUSCULOS).map(m => ({ m, nome: MUSCULOS[m], feito: Math.round((v[m] || 0) * 2) / 2, meta: meta[m] }));
+  const v = somaSemana(plano.sessoes, plano.freq), meta = metasSemana(a, plano.nivel, cuidadoAlto(a)), teto = tetosSemana(a, plano.nivel);
+  return Object.keys(MUSCULOS).map(m => ({ m, nome: MUSCULOS[m], feito: Math.round((v[m] || 0) * 2) / 2, meta: meta[m], teto: teto[m] }));
 }
 
 /* Mobilidade, ativação e, para quem marcou dor ou limitação, os preventivos (que tomam o lugar de parte da ativação) */
@@ -248,7 +271,7 @@ function montarForca(tipo, sel, codMet, c, k) {
     const f = fins[(k + i) % fins.length], itens = doseItens(f.itens, c);
     if (itens.length) metab = { cod: f.id, tipo: f.tipo, nome: f.nome, tempo: nivelDe(TEMPO_FINAL, n), formato: f.formato, itens };
   }
-  return { cod: sel.id + '-' + NIV_COD[n] + '-' + codMet, bloco, nome: sel.nome, metodo: m.nome, como: m.como + (nota ? ' ' + nota : ''), min: 5 * Math.round((Math.round(duracao(P)) + (c.minutos === '30' ? 12 : 20) + (prev.length > 2 ? 3 : 0)) / 5), ...(ROTULOS[tipo] ? { rot: ROTULOS[tipo] } : {}),
+  return { cod: sel.id + '-' + NIV_COD[n] + '-' + codMet, bloco, base_: base.slice(), extra_: (c.minutos === '30' ? 12 : 20) + (prev.length > 2 ? 3 : 0), nome: sel.nome, metodo: m.nome, como: m.como + (nota ? ' ' + nota : ''), min: 5 * Math.round((Math.round(duracao(P)) + (c.minutos === '30' ? 12 : 20) + (prev.length > 2 ? 3 : 0)) / 5), ...(ROTULOS[tipo] ? { rot: ROTULOS[tipo] } : {}),
     ...partesInicio(bloco, c, prev), princ: P, metab, calma: filtraPartes(PARTES['calma' + bloco], c) };
 }
 /* Sessão metabólica (bloco C): modelo principal + metabólico final em outro formato */
@@ -287,6 +310,7 @@ function gerarSerie(x) {
     const d = (visto[b] = visto[b] == null ? 0 : visto[b] + 4), pos = { A: 0, B: 2, P: 4 }[b[0]];
     return b === 'C' ? montarC(modC(d), c, seed + k + d) : montarForca(b, sel(b, d), met, c, seed + k * 3 + d + pos);
   });
+  aplicarTeto(sess, f, a, c.nivel); sess.forEach(s => { delete s.base_; delete s.extra_; });
   return { num: x.num, nivel: c.nivel, metodo: met, metodoNome: METODOS[met].nome, como: METODOS[met].como, freq: f, sessoes: sess };
 }
 /* Lista completa do banco (para a direção consultar) */
@@ -303,7 +327,8 @@ function abrirDoBanco(cod) {
   const [s, nv, m] = cod.split('-'), c = { nivel: NIV_COD.indexOf(nv), local: 'completa', limites: [], minutos: '60', suave: false, foco: 'geral' };
   if (s[0] === 'C') return montarC(MODELOS_C.find(x => x.id === s), c, Number(s.slice(1)));
   const t = s.replace(/\d+/, '');
-  return montarForca(t, SELECOES[t].find(x => x.id === s), m, c, Number(s.slice(t.length)) + (METODOS[m] ? Object.keys(METODOS).indexOf(m) : 0));
+  const r = montarForca(t, SELECOES[t].find(x => x.id === s), m, c, Number(s.slice(t.length)) + (METODOS[m] ? Object.keys(METODOS).indexOf(m) : 0));
+  delete r.base_; delete r.extra_; return r;
 }
 
 /* ---------- Regras de acesso e fluxo ----------

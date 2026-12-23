@@ -454,6 +454,8 @@ const PREVENTIVOS = {
 /* Meta de séries por músculo na semana [iniciante, intermediário, avançado]. Exercício direto conta 1 por série; indireto, 0,5.
    Proposta a validar. Direção geral (mais séries semanais, mais hipertrofia): Schoenfeld, Ogborn e Krieger, J Sports Sci 2017. */
 const META_SEMANA = { geral: [4, 6, 8], forca: [6, 8, 10], foco: 3, bracos: .75 };
+/* Teto de séries por músculo na semana [iniciante, intermediário, avançado]; o músculo em foco ganha um pouco mais. Proposta a validar, sem referência direta. */
+const TETO_SEMANA = { n: [16, 20, 24], foco: 4 };
 const MUSCULOS = { peito: 'Peito', ombros: 'Ombros', triceps: 'Tríceps', costas: 'Costas', biceps: 'Bíceps', gluteos: 'Glúteos', posterior: 'Posterior de coxa', quadriceps: 'Quadríceps' };
 const CONTA = { supino: { peito: 1, triceps: .5, ombros: .5 }, peito: { peito: 1 }, ombro: { ombros: 1, triceps: .5 }, triceps: { triceps: 1 }, hip: { gluteos: 1 }, terra: { posterior: 1, gluteos: .5 }, agach: { quadriceps: 1, gluteos: .5 }, uni: { quadriceps: 1, gluteos: .5 }, gluteo: { gluteos: 1 }, remada: { costas: 1, biceps: .5 }, vert: { costas: 1, biceps: .5 }, post: { ombros: 1 }, biceps: { biceps: 1 } };
 const CONTA_ID = { flexora: { posterior: 1 }, mesaflexora: { posterior: 1 }, extensora: { quadriceps: 1 }, lateral: { ombros: 1 }, lateralpolia: { ombros: 1 }, frontal: { ombros: 1 } };
