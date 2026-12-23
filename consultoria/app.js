@@ -15,8 +15,13 @@ const tel = t => t.length === 11 ? `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slic
 const guarda = { get(k) { try { return localStorage.getItem('orlacons_' + k) || ''; } catch (e) { return ''; } }, set(k, v) { try { v ? localStorage.setItem('orlacons_' + k, v) : localStorage.removeItem('orlacons_' + k); } catch (e) { } } };
 const waLink = (n, t) => `https://wa.me/${n}?text=${encodeURIComponent(t)}`;
 const waBt = (n, t, r, cls = 'wa hot') => `<a class="${cls}" href="${esc(waLink(n, t))}" target="_blank" rel="noopener">${WA_ICON}${esc(r)}</a>`;
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'], mesNome = m => MESES[Number(m.slice(5, 7)) - 1];
+const barraMes = m => `<div class="mesb"><div><b>${mesNome(m.mes)}</b><span>${m.feitos >= m.meta ? `Meta batida: ${plural(m.feitos, 'check-in', 'check-ins')}` : `${m.feitos} de ${plural(m.meta, 'check-in', 'check-ins')}`}</span></div><i><u style="width:${Math.min(100, 100 * m.feitos / m.meta)}%"></u></i></div>`;
 let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2600); }
 function folha(html, montar) { const d = document.createElement('div'); d.className = 'sheet'; d.innerHTML = `<div class="pn" role="dialog" aria-modal="true">${html}</div>`; d.onclick = e => { if (e.target === d) d.remove(); }; document.body.appendChild(d); montar(d, () => d.remove()); }
+
+/* ---------- quem chega por indicação: o código do link fica guardado até enviar a avaliação ---------- */
+{ const c = new URLSearchParams(location.search).get('i'); if (c && /^\w{4,12}$/.test(c)) guarda.set('ind', c); }
 
 /* ---------- comunicação ---------- */
 let nucleoDemo = null;
@@ -95,7 +100,7 @@ function anamnese() {
     if (n > 0) { const o = q.ok(); if (o !== 1) { $('#qm').textContent = o; return; } }
     while (Q[i + n] && Q[i + n].se && !Q[i + n].se()) n += Math.sign(n);
     if (i + n < 0) return telaEntrada();
-    if (i + n >= Q.length) return com($('#qv'), async () => { const r = await api('enviarAnamnese', R); entrarCom('aluno', r.token); }, $('#qm'));
+    if (i + n >= Q.length) return com($('#qv'), async () => { const r = await api('enviarAnamnese', { ...R, indicado: guarda.get('ind') }); guarda.set('ind', ''); entrarCom('aluno', r.token); }, $('#qm'));
     i += n; ver();
   }
   function ver() {
@@ -116,21 +121,23 @@ function telaAluno() {
     m.innerHTML = topo(fala) + `<div class="art" aria-hidden="true" style="margin:34px 0 26px"><span class="c"></span><span class="s"></span><span class="q"></span><span class="h"></span></div><h1>${an ? `Recebido, ${esc(prim(p.nome))}` : 'Seu acesso está pausado'}</h1><p class="sub">${an ? `Seu treino já foi montado e o ${PROF} está conferindo antes de liberar. Quando estiver pronto, ele avisa pelo WhatsApp e o treino aparece aqui.` : `Para voltar, fale com o ${PROF}. Seu histórico continua guardado.`}</p>${an ? p.recados.map(r => `<div class="rec" style="margin-bottom:16px"><small>Recado do ${PROF}</small>${esc(r.texto)}</div>`).join('') : ''}<button class="btn out full" id="at">Atualizar</button><p style="text-align:center;margin-top:22px"><button class="link" id="sa">Sair</button></p>`;
     $('#at').onclick = inicio; $('#sa').onclick = sair; return;
   }
-  m.innerHTML = topo(fala) + '<main id="main"></main>' + nav([['treino', 'Treino'], ['progresso', 'Progresso'], ['recados', 'Recados']]);
-  ligarNav(telaAluno); ({ treino: abaTreino, progresso: abaProgresso, recados: abaRecados })[S.aba](); figs(m);
+  m.innerHTML = topo(fala) + '<main id="main"></main>' + nav([['treino', 'Treino'], ['progresso', 'Progresso'], ['fotos', 'Fotos'], ['indicar', 'Indicar'], ['recados', 'Recados']]);
+  ligarNav(telaAluno); ({ treino: abaTreino, progresso: abaProgresso, fotos: abaFotos, indicar: abaIndicar, recados: abaRecados })[S.aba](); figs(m);
 }
 function abaTreino() {
-  const p = S.p, g = p.prog, L = p.serie.plano.sessoes, s = L[p.prox], f = Math.min(g.feitos, g.meta), r = p.recados[0], visto = guarda.get('rec');
+  const p = S.p, g = p.prog, L = p.serie.plano.sessoes, s = L[p.prox], f = Math.min(g.feitos, g.meta), r = p.recados[0], visto = guarda.get('rec'), reagiu = reacoes(p.fotos) > Number(guarda.get('fot') || 0);
   const status = p.novaEmAnalise ? `Sua nova série está com o ${PROF}. Enquanto isso, continue nesta.` : g.pode ? '' : g.feitos >= g.meta ? `Treinos completos. A nova série abre em ${plural(g.faltamDias, 'dia', 'dias')}. Continue nesta e busque subir as cargas.` : `${f} de ${g.meta} treinos para a próxima série.`;
   $('#main').innerHTML = `<h1>Oi, ${esc(prim(p.nome))}</h1><p class="sub" style="margin:0">Série ${p.serie.num} · ${esc(p.serie.plano.metodoNome)}</p>
     <div class="dots" style="grid-template-columns:repeat(${g.meta > 8 ? g.meta / 2 : 8},minmax(0,34px))" role="img" aria-label="${f} de ${g.meta} treinos">${[...Array(g.meta)].map((_, i) => `<i class="${i < f ? 'on' : ''}"></i>`).join('')}</div><p class="sub" style="margin:0;font-size:14px">${status}</p>
     ${g.pode && !p.novaEmAnalise ? '<div class="nova"><b>Hora da nova série</b><p>Conte como foram as cargas e o corpo. São três perguntas.</p><button class="btn full" id="nova">Trocar minha série</button></div>' : ''}
     ${r && r.id !== visto ? `<div class="comoe" style="margin-top:14px"><b>Recado do ${PROF}</b>${esc(r.texto)} <button class="link" id="li">Já li</button></div>` : ''}
+    ${reagiu ? `<div class="comoe" style="margin-top:14px"><b>O ${PROF} respondeu à sua foto</b><button class="link" id="vf">Ver em Fotos</button></div>` : ''}
     <div class="hoje"><div class="tp">${fig(s.princ[0].ex)}<div><span class="bl ${s.bloco}">${s.bloco}</span><h3 style="margin-top:8px">${esc(s.nome)}</h3><p>${s.rot || BLOCOS[s.bloco]}<br>cerca de ${s.min} min</p></div></div>
     <button class="btn full" id="vai">${p.hojeFeito ? 'Ver o próximo treino' : 'Começar treino'}</button>${p.hojeFeito ? '<p style="margin-top:10px;text-align:center">O treino de hoje já está registrado.</p>' : ''}</div>
+    ${barraMes(p.mes)}
     <h2><span class="sq"></span>Todos os treinos desta série</h2>${L.map((x, i) => `<button class="vx" data-s="${i}"><span class="bl ${x.bloco}">${x.bloco}</span><span class="nm">${esc(x.nome)}<small>${x.rot || BLOCOS[x.bloco]} · ${x.min} min${i === p.prox ? ' · próximo' : ''}</small></span><span class="vgo"></span></button>`).join('')}
     <h2><span class="ci"></span>Como evoluir no mês</h2>${SEMANAS.map(([a, b], i) => `<div class="item"><span class="nm">${a}${Math.min(3, Math.floor(g.dias / 7)) === i ? ' <span class="tag y">agora</span>' : ''}<small>${b}</small></span></div>`).join('')}`;
-  $('#vai').onclick = () => telaSessao(p.prox); $$('[data-s]').forEach(b => b.onclick = () => telaSessao(+b.dataset.s)); if ($('#nova')) $('#nova').onclick = folhaFechar; if ($('#li')) $('#li').onclick = () => { guarda.set('rec', r.id); $('#li').closest('.comoe').remove(); };
+  $('#vai').onclick = () => telaSessao(p.prox); if ($('#vf')) $('#vf').onclick = () => { S.aba = 'fotos'; window.scrollTo(0, 0); telaAluno(); }; $$('[data-s]').forEach(b => b.onclick = () => telaSessao(+b.dataset.s)); if ($('#nova')) $('#nova').onclick = folhaFechar; if ($('#li')) $('#li').onclick = () => { guarda.set('rec', r.id); $('#li').closest('.comoe').remove(); };
 }
 function telaSessao(i) {
   const p = S.p, s = p.serie.plano.sessoes[i], chave = 'and_' + p.serie.id + '_' + i, linhas = s.princ.map(l => l.ex).concat(s.metab.itens.map(x => x[0]));
@@ -176,8 +183,12 @@ function folhaConcluir(i, A, total, limpar) {
     <label class="field" style="margin-top:14px"><span>Comentário (opcional)</span><textarea id="cc" maxlength="300"></textarea></label><div class="msg" id="cm"></div><div class="row"><button class="btn out" id="cv">Voltar</button><button class="btn" id="cs">Registrar treino</button></div>`, (d, f) => {
     const e = escolha(d, '#ce'), o = escolha(d, '#cd', false, st => { $('#cdm', d).innerHTML = st.v !== 'nao' ? `<p class="vcui">Não insista no exercício que causou dor. O ${PROF} vai ver este registro, e você pode falar com ele agora: ${waBt(WHATS, `Oi, ${PROF}! Senti uma dor no treino de hoje. `, 'Chamar', 'wa')}</p>` : ''; });
     $('#cv', d).onclick = f;
-    $('#cs', d).onclick = () => { if (!e.v || !o.v) { $('#cm', d).textContent = 'Responda as duas perguntas.'; return; } com($('#cs', d), async () => { const r = await api('concluirTreino', S.tk, { serie: S.p.serie.id, sessao: i, feitos: A.f, cargas: A.c, esforco: e.v, dor: o.v === 'nao' ? '' : o.v, comentario: $('#cc', d).value }); limpar(); f(); toast(r.completo ? 'Treino registrado' : 'Treino parcial registrado'); S.aba = 'treino'; window.scrollTo(0, 0); inicio(); }, $('#cm', d)); };
+    $('#cs', d).onclick = () => { if (!e.v || !o.v) { $('#cm', d).textContent = 'Responda as duas perguntas.'; return; } com($('#cs', d), async () => { const r = await api('concluirTreino', S.tk, { serie: S.p.serie.id, sessao: i, feitos: A.f, cargas: A.c, esforco: e.v, dor: o.v === 'nao' ? '' : o.v, comentario: $('#cc', d).value }); limpar(); f(); S.aba = 'treino'; window.scrollTo(0, 0); if (r.completo) folhaFeito(r.mes); else toast('Treino parcial registrado'); inicio(); }, $('#cm', d)); };
   });
+}
+function folhaFeito(m) {
+  const bateu = m.feitos === m.meta;
+  folha(`<div class="fun"><h3>${bateu ? 'Meta do mês batida' : 'Treino registrado'}</h3><p class="sub">${bateu ? `${plural(m.meta, 'check-in', 'check-ins')} em ${mesNome(m.mes).toLowerCase()}. Constância é o que faz o treino funcionar.` : 'Que tal mandar uma foto do treino? Só você e o ' + PROF + ' veem.'}</p>${barraMes(m)}<div style="margin-top:16px">${botaoFoto('Enviar foto do treino')}</div><button class="btn out full" id="ok" style="margin-top:10px">Fechar</button></div>`, (d, f) => { $('#ok', d).onclick = f; ligarFoto(d, f); });
 }
 function folhaFechar() {
   folha(`<h3>Fechamento da série ${S.p.serie.num}</h3><p style="margin:0 0 6px;font-weight:600">Você conseguiu subir a carga?</p>${chips('f1', [['sim', 'Sim, na maioria'], ['parte', 'Em alguns'], ['nao', 'Ainda não']])}
@@ -193,10 +204,56 @@ function folhaFechar() {
 }
 function abaProgresso() {
   const p = S.p, ev = Object.keys(p.evolucao).filter(k => EX[k]), sub = ev.filter(k => p.evolucao[k].fim > p.evolucao[k].ini).length;
-  $('#main').innerHTML = `<h1>Progresso</h1><div class="tiles"><div class="tile"><b>${p.total}</b><span>treinos completos</span></div><div class="tile"><b>${p.serie.num}ª</b><span>série desde ${br(p.serie.inicio)}</span></div><div class="tile y"><b>${sub}</b><span>${sub === 1 ? 'exercício' : 'exercícios'} com carga maior</span></div></div>
+  $('#main').innerHTML = `<h1>Progresso</h1><div class="tiles"><div class="tile"><b>${p.total}</b><span>treinos completos</span></div><div class="tile"><b>${p.serie.num}ª</b><span>série desde ${br(p.serie.inicio)}</span></div><div class="tile y"><b>${sub}</b><span>${sub === 1 ? 'exercício' : 'exercícios'} com carga maior</span></div></div>${barraMes(p.mes)}<p class="sub" style="font-size:14px;margin:6px 0 0">${p.mes.batidos ? `Você já bateu a meta em ${plural(p.mes.batidos, 'mês', 'meses')}. ` : ''}Cada treino completo é um check-in.</p>
     <h2><span class="sq"></span>Suas cargas</h2>${ev.length ? ev.map(k => { const e = p.evolucao[k], u = e.fim - e.ini; return `<div class="item">${fig(k)}<span class="nm">${esc(EX[k].nome)}<small>${e.vezes > 1 ? 'começou com ' + kg(e.ini) : 'primeiro registro'}</small></span><span style="text-align:right"><b>${kg(e.fim)}</b>${u > 0 ? `<small style="display:block;color:var(--g)">+${kg(Math.round(u * 10) / 10)}</small>` : ''}</span></div>`; }).join('') : '<p class="empty">Anote a carga ao abrir um exercício no treino. É opcional e ajuda a ver sua evolução.</p>'}
     <h2><span class="ci"></span>Histórico</h2>${p.historico.length ? p.historico.map((h, i) => `<div class="item"><span class="bl ${h.bloco}">${h.bloco}</span><span class="nm">${esc(h.nome)}<small>${br(h.data)} · ${{ leve: 'leve', certo: 'na medida', pesado: 'pesado demais' }[h.esforco] || ''}${h.completo ? '' : ' · parcial'}</small></span>${i === 0 && p.hojeFeito ? '<button class="link" id="df">Desfazer</button>' : ''}</div>`).join('') : '<p class="empty">Seu primeiro treino vai aparecer aqui.</p>'}<p style="margin-top:26px"><button class="link" id="sa">Sair do app</button></p>`;
   $('#sa').onclick = sair; if ($('#df')) $('#df').onclick = () => com($('#df'), async () => { await api('desfazerHoje', S.tk); toast('Registro de hoje removido'); inicio(); });
+}
+
+/* ---------- fotos do treino: conversa entre o aluno e a direção ---------- */
+const FOTOS = {};      // imagens já baixadas nesta visita
+const reacoes = L => (L || []).reduce((n, f) => n + (f.curtida ? 1 : 0) + f.com.filter(c => c.de === 'direcao').length, 0);
+const botaoFoto = t => `<label class="btn full">${esc(t)}<input type="file" accept="image/*" data-foto hidden></label>`;
+const ehHeic = async f => /hei[cf]/i.test(f.type || '') || /\.hei[cf]$/i.test(f.name || '') || /^ftyp(hei[cfmsx]|hev[cmsx]|mif1|msf1)/.test(await f.slice(4, 12).text().catch(() => ''));
+const decodificar = b => new Promise((ok, fail) => { const u = URL.createObjectURL(b), im = new Image(); im.onload = () => { ok(im); setTimeout(() => URL.revokeObjectURL(u), 5000); }; im.onerror = () => { URL.revokeObjectURL(u); fail(new Error('foto')); }; im.src = u; });
+const carregarHeic = () => window.heic2any ? Promise.resolve() : new Promise((ok, fail) => { const e = document.createElement('script'); e.src = '../lib/heic2any.min.js'; e.onload = ok; e.onerror = fail; document.head.appendChild(e); });
+async function fotoLeve(f) {   // reduz no celular (lado maior 1080 px) e converte HEIC quando o aparelho não abre
+  let im = null; try { im = await decodificar(f); } catch (e) { if (await ehHeic(f)) try { toast('Convertendo a foto…'); await carregarHeic(); const c = await window.heic2any({ blob: f, toType: 'image/jpeg', quality: .9 }); im = await decodificar(Array.isArray(c) ? c[0] : c); } catch (x) { } }
+  if (!im) throw new Error('Não consegui abrir essa foto. Escolha outra ou envie um print dela.');
+  const k = Math.min(1, 1080 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .78);
+}
+function ligarFoto(r, antes) {
+  $$('[data-foto]', r).forEach(e => e.onchange = () => { const arq = e.files[0]; e.value = ''; if (arq) com(null, async () => { const img = await fotoLeve(arq); if (antes) antes();
+    folha(`<h3>Enviar foto</h3><img class="fprev" src="${img}" alt="Foto escolhida"><label class="field" style="margin-top:12px"><span>Legenda (opcional)</span><input id="fl" type="text" maxlength="300"></label><p class="sub" style="font-size:14px">Só você e o ${PROF} veem. Se aparecer outra pessoa na foto, peça a autorização dela.</p><div class="msg" id="fm"></div><div class="row"><button class="btn out" id="fc">Cancelar</button><button class="btn" id="fe">Enviar</button></div>`, (d, f) => { $('#fc', d).onclick = f; $('#fe', d).onclick = () => com($('#fe', d), async () => { $('#fe', d).textContent = 'Enviando…'; try { await api('enviarFoto', S.tk, { img, legenda: $('#fl', d).value }); } catch (x) { $('#fe', d).textContent = 'Enviar'; throw x; } f(); toast('Foto enviada'); S.aba = 'fotos'; S.p = await api('painel', S.tk); telaAluno(); window.scrollTo(0, 0); }, $('#fm', d)); }); }); });
+}
+function cartaoFoto(f, dir) {
+  return `<article class="fc" data-f="${f.id}"><div class="fi" data-img="${f.id}"></div>${dir ? `<div class="fn"><button class="link" data-al="${f.aluno}">${esc(f.nome)}</button>${f.visto ? '' : ' <span class="tag y">nova</span>'}</div>` : ''}<p><small>${br(f.data)}</small>${esc(f.legenda)}</p>
+    ${f.com.map(c => `<p class="cm ${c.de === (dir ? 'direcao' : 'aluno') ? 'eu' : ''}"><b>${c.de === 'direcao' ? PROF : dir ? esc(prim(f.nome)) : 'Você'}</b> ${esc(c.texto)}</p>`).join('')}
+    <div class="fa">${dir ? `<button class="chip" data-cur aria-pressed="${f.curtida}">${f.curtida ? 'Curtida' : 'Curtir'}</button>` : f.curtida ? `<span class="tag y">${PROF} curtiu</span>` : ''}<button class="link" data-com>Comentar</button><button class="link" data-del>Apagar</button></div></article>`;
+}
+function ligarFotos(L, recarrega) {
+  const ver = new IntersectionObserver(E => E.forEach(async e => { if (!e.isIntersecting) return; ver.unobserve(e.target); const el = e.target, id = el.dataset.img; try { FOTOS[id] = FOTOS[id] || await api('foto', S.tk, id); el.innerHTML = `<img src="${FOTOS[id]}" alt="Foto do treino">`; } catch (x) { el.textContent = 'Não consegui carregar a foto.'; } }), { rootMargin: '300px' });
+  $$('.fc').forEach(c => { const f = L.find(x => x.id === c.dataset.f), volta = async () => { const y = scrollY; await recarrega(); scrollTo(0, y); }; ver.observe($('.fi', c));
+    if ($('[data-cur]', c)) $('[data-cur]', c).onclick = () => com($('[data-cur]', c), async () => { await api('dirCurtir', S.tk, f.id, !f.curtida); await volta(); });
+    $('[data-com]', c).onclick = () => folha(`<h3>Comentar</h3><label class="field"><span>Só ${S.modo === 'direcao' ? esc(prim(f.nome)) + ' e você veem' : 'você e o ' + PROF + ' veem'}</span><textarea id="ct" maxlength="400"></textarea></label><div class="msg" id="cx"></div><div class="row"><button class="btn out" id="cf">Cancelar</button><button class="btn" id="cs">Enviar</button></div>`, (d, z) => { $('#ct', d).focus(); $('#cf', d).onclick = z; $('#cs', d).onclick = () => com($('#cs', d), async () => { await api('comentarFoto', S.tk, f.id, $('#ct', d).value); z(); await volta(); }, $('#cx', d)); });
+    $('[data-del]', c).onclick = () => folha(`<h3>Apagar esta foto?</h3><p class="sub">Os comentários dela também saem.</p><div class="row"><button class="btn out" id="df">Cancelar</button><button class="btn" id="ds">Apagar</button></div>`, (d, z) => { $('#df', d).onclick = z; $('#ds', d).onclick = () => com($('#ds', d), async () => { await api('apagarFoto', S.tk, f.id); z(); await volta(); toast('Foto apagada'); }); }); });
+}
+function abaFotos() {
+  const L = S.p.fotos; guarda.set('fot', String(reacoes(L)));
+  $('#main').innerHTML = `<h1>Fotos</h1><p class="sub">Registre seus treinos. Só você e o ${PROF} veem.</p>${botaoFoto('Enviar foto do treino')}<div style="margin-top:18px">${L.map(f => cartaoFoto(f)).join('') || '<p class="empty">Sua primeira foto vai aparecer aqui.</p>'}</div>`;
+  ligarFoto($('#main')); ligarFotos(L, async () => { S.p = await api('painel', S.tk); telaAluno(); });
+}
+
+/* ---------- indique um amigo ---------- */
+function abaIndicar() {
+  const x = S.p.indica, link = LINK ? LINK + '?i=' + x.cod : '(link do app)', falta = x.meta - x.ok, SIT = { respondeu: 'respondeu a avaliação', assinou: 'assinou', usada: 'assinou' };
+  const msg = `Oi! Tenho treinado na consultoria do Orla Club Brazil e pensei em você. O treino é montado para o seu objetivo, o seu tempo e a sua academia, e o ${PROF} acompanha de perto. Faça parte você também! É só responder esta avaliação de 3 minutos: ${link}`;
+  $('#main').innerHTML = `<h1>Indique um amigo</h1><p class="sub">A cada ${plural(x.meta, 'amigo que assinar', 'amigos que assinarem')}, você ganha um mês grátis.</p>
+    ${x.meses ? `<div class="nova"><b>${x.meses > 1 ? `Você ganhou ${x.meses} meses grátis` : 'Você ganhou um mês grátis'}</b><p>O ${PROF} combina com você quando ele começa.</p>${waBt(WHATS, `Oi, ${PROF}! Aqui é ${prim(S.p.nome)}. Completei as indicações e ganhei um mês grátis. `, 'Falar com ' + PROF, 'btn full')}</div>` : ''}
+    <div class="dots" style="grid-template-columns:repeat(${Math.min(x.meta, 10)},minmax(0,46px))" role="img" aria-label="${x.ok} de ${x.meta} amigos">${[...Array(x.meta)].map((_, i) => `<i class="${i < x.ok ? 'on' : ''}"></i>`).join('')}</div><p class="sub" style="font-size:14px">${falta === 1 ? 'Falta 1 amigo' : `Faltam ${falta} amigos`} para o ${x.meses || x.usadas ? 'próximo ' : ''}mês grátis.</p>
+    ${waBt('', msg, 'Convidar pelo WhatsApp', 'btn full')}
+    <h2><span class="ci"></span>Como funciona</h2><ol class="vcomo"><li>Você envia o convite. O texto já vai pronto, com o seu link.</li><li>Seu amigo responde a avaliação por esse link.</li><li>Quando ele assina e paga o primeiro mês, conta para você.</li></ol>
+    <h2><span class="sq"></span>Seus indicados</h2>${x.lista.map(i => `<div class="item"><span class="nm">${esc(i.nome)}<small>${br(i.data)} · ${SIT[i.situacao]}</small></span>${i.situacao === 'respondeu' ? '' : '<span class="tag y">conta</span>'}</div>`).join('') || '<p class="empty">Quem responder pelo seu link aparece aqui.</p>'}`;
 }
 function abaRecados() {
   const p = S.p; if (p.recados[0]) guarda.set('rec', p.recados[0].id);
@@ -205,8 +262,8 @@ function abaRecados() {
 
 /* ---------- direção ---------- */
 function telaDirecao() {
-  $('#app').innerHTML = topo('<span class="who"><b>Direção</b></span>') + '<main id="main"></main>' + nav([['alunos', 'Alunos'], ['banco', 'Banco'], ['drecados', 'Recados'], ['ajustes', 'Ajustes']]);
-  ligarNav(telaDirecao); ({ alunos: dAlunos, banco: dBanco, drecados: dRecados, ajustes: dAjustes })[S.aba]();
+  $('#app').innerHTML = topo('<span class="who"><b>Direção</b></span>') + '<main id="main"></main>' + nav([['alunos', 'Alunos'], ['dfotos', 'Fotos' + ((n => n ? ` (${n})` : '')(S.d.fotos.filter(f => !f.visto).length))], ['banco', 'Banco'], ['drecados', 'Recados'], ['ajustes', 'Ajustes']]);
+  ligarNav(telaDirecao); ({ alunos: dAlunos, dfotos: dFotos, banco: dBanco, drecados: dRecados, ajustes: dAjustes })[S.aba]();
 }
 const recarregarDir = async () => { S.d = await api('dirCarregar', S.tk); };
 function dAlunos() {
@@ -215,10 +272,16 @@ function dAlunos() {
   const bloco = (t, X, f, c) => X.length ? `<h2><span class="${c}"></span>${t} (${X.length})</h2>${X.map(f).join('')}` : '';
   $('#main').innerHTML = `<h1>Alunos</h1><p class="sub">${plural(L.filter(a => a.situacao === 'ativo').length, 'aluno ativo', 'alunos ativos')} na consultoria.</p>${pend.length ? '' : '<p class="empty">Ninguém esperando você agora.</p>'}
     ${bloco('Esperando você', pend, a => li(a, a.situacao === 'analise' ? 'Avaliação nova · ' + a.objetivo : 'Nova série para conferir', a.vermelho ? ['saúde', 1] : null), 'ci')}
+    ${bloco('Mês grátis para dar', L.filter(a => a.gratis), a => li(a, 'Completou as indicações', ['indicação', 1]), 'ci')}
     ${bloco('De olho', olho, a => li(a, a.dor ? 'Relatou dor no último treino' : `${a.parado} dias sem treinar`), 'sq')}
-    ${bloco('Em dia', at, a => li(a, `Série ${a.serie} · ${NIVEIS[a.nivel].toLowerCase()} · ${a.prog ? a.prog.feitos + ' de ' + a.prog.meta + ' treinos' : ''}`), 'sq')}${bloco('Pausados', pa, a => li(a, 'Acesso pausado'), 'sq')}
+    ${bloco('Em dia', at, a => li(a, `Série ${a.serie} · ${NIVEIS[a.nivel].toLowerCase()} · ${a.prog ? a.prog.feitos + ' de ' + a.prog.meta + ' treinos' : ''} · ${a.mes.feitos} no mês`, a.mes.feitos >= a.mes.meta ? ['meta do mês', 1] : null), 'sq')}${bloco('Pausados', pa, a => li(a, 'Acesso pausado'), 'sq')}
     <div style="margin-top:24px">${convite('Convidar aluno novo', 'btn out full')}</div>`;
   $$('[data-a]').forEach(b => b.onclick = () => dAluno(b.dataset.a));
+}
+function dFotos() {
+  const L = S.d.fotos;
+  $('#main').innerHTML = `<h1>Fotos</h1><p class="sub">Cada aluno vê só as próprias fotos e o que você responde nelas.</p>${L.map(f => cartaoFoto(f, true)).join('') || '<p class="empty">Nenhuma foto enviada ainda.</p>'}`;
+  ligarFotos(L, async () => { await recarregarDir(); telaDirecao(); }); $$('[data-al]').forEach(b => b.onclick = () => { S.aba = 'alunos'; telaDirecao(); dAluno(b.dataset.al); });
 }
 const convite = (rot, cls) => waBt('', `Oi! Aqui é o ${PROF}, do Orla. Para eu montar seu treino de academia, responda esta avaliação de 3 minutos: ${LINK || '(link do app)'}`, rot, cls);
 function volumeTxt(plano, an) {
@@ -249,9 +312,10 @@ async function dAluno(id) {
       <div class="msg" id="lm"></div><button class="btn full" id="lb">${a.ativa ? 'Liberar nova série' : 'Liberar acesso'}</button>` : ''}
     ${a.ativa ? `<h2><span class="sq"></span>Série atual (${a.ativa.num}ª)</h2><p class="sub">${esc(a.ativa.plano.metodoNome)} · desde ${br(a.ativa.inicio)} · ${plural(a.prog.feitos, 'treino completo', 'treinos completos')}</p>${volumeTxt(a.ativa.plano, an)}${a.ativa.plano.sessoes.map((s, i) => sessaoTxt(s, p ? 1 + i : i + 1, null).replace('data-tr="null', 'data-tr="' + a.ativa.id)).join('')}${p ? '' : '<button class="btn out full" id="ot" style="margin-top:14px">Montar nova série agora</button>'}
       <h2><span class="sq"></span>Treinos</h2>${a.treinos.length ? a.treinos.slice(0, 12).map(t => `<div class="item"><span class="bl ${t.bloco}">${t.bloco}</span><span class="nm">${esc(t.nome)}<small>${br(t.data)} · ${t.feitos} feitos · ${{ leve: 'leve', certo: 'na medida', pesado: 'pesado demais' }[t.esforco] || ''}${t.dor ? ' · dor: ' + esc(rotulo('limites', t.dor).toLowerCase()) : ''}${t.comentario ? '<br>"' + esc(t.comentario) + '"' : ''}${Object.keys(t.cargas).length ? '<br>' + esc(Object.keys(t.cargas).filter(k => EX[k]).map(k => EX[k].nome + ' ' + kg(t.cargas[k])).join(', ')) : ''}</small></span></div>`).join('') : '<p class="empty">Nenhum treino registrado ainda.</p>'}` : ''}
+    ${htmlIndica(a)}
     <h2><span class="sq"></span>Suas anotações</h2><textarea id="ob" maxlength="1000" placeholder="Só a direção vê">${esc(a.obs)}</textarea><button class="btn out sm" id="os" style="margin-top:8px">Salvar anotação</button>
     <h2><span class="sq"></span>Acesso</h2><div class="row" style="flex-wrap:wrap"><button class="btn out sm" id="np">Gerar novo PIN</button>${a.situacao === 'analise' ? '' : `<button class="btn out sm" id="ps">${a.situacao === 'pausado' ? 'Reativar acesso' : 'Pausar acesso'}</button>`}<button class="btn out sm" id="xx" style="color:#b00020;border-color:#b00020">Excluir aluno</button></div>`;
-  window.scrollTo(0, 0); figs(m); $('#vt').onclick = telaDirecao;
+  window.scrollTo(0, 0); figs(m); $('#vt').onclick = telaDirecao; ligarIndica(a, ab);
   const c = { nivel: p ? p.nivel : a.nivel, local: an.local, limites: an.limites || [] };
   $$('[data-tr]', m).forEach(b => b.onclick = () => { const [s, i, k, ex] = b.dataset.tr.split('|'), us = p.plano.sessoes[i].princ.map(l => l.ex), L = equivalentes(ex, c).filter(x => us.indexOf(x) < 0);
     folha(`<h3>Trocar ${esc(EX[ex].nome.toLowerCase())}</h3><p class="sub">Opções do mesmo padrão que respeitam o nível, o local e as limitações.</p>${L.map(x => `<button class="vx" data-n="${x}">${fig(x)}<span class="nm">${esc(EX[x].nome)}<small>${esc(EX[x].sente)}</small></span></button>`).join('') || '<p class="empty">Não há outra opção segura para este caso.</p>'}<button class="btn out full" id="tf" style="margin-top:14px">Fechar</button>`, (d, f) => { figs(d); $('#tf', d).onclick = f; $$('[data-n]', d).forEach(x => x.onclick = () => com(x, async () => { await api('dirTrocar', S.tk, s, +i, +k, x.dataset.n); f(); toast('Exercício trocado'); const y = scrollY; await dAluno(id); scrollTo(0, y); })); }); });
@@ -262,7 +326,17 @@ async function dAluno(id) {
   $('#rc').onclick = () => folhaRecado(id, a.nome); $('#os').onclick = () => com($('#os'), async () => { await api('dirObs', S.tk, id, $('#ob').value); toast('Anotação salva'); });
   $('#np').onclick = () => folha(`<h3>Gerar novo PIN?</h3><p class="sub">O PIN atual de ${esc(prim(a.nome))} deixa de funcionar.</p><div id="pr"></div><div class="row"><button class="btn out" id="pf">Fechar</button><button class="btn" id="pg">Gerar</button></div>`, (d, f) => { $('#pf', d).onclick = f; $('#pg', d).onclick = () => com($('#pg', d), async () => { const n = await api('dirNovoPin', S.tk, id); $('#pg', d).remove(); $('#pr', d).innerHTML = `<div class="count"><b>${n}</b><span>novo PIN</span></div>${waBt('55' + a.tel, `Oi, ${prim(a.nome)}! Seu novo PIN do app é ${n}. ${LINK}`, 'Enviar pelo WhatsApp', 'btn full')}<br><br>`; }); });
   if ($('#ps')) $('#ps').onclick = () => com($('#ps'), async () => { await api('dirSituacao', S.tk, id, a.situacao !== 'pausado'); await ab(); });
-  $('#xx').onclick = () => folha(`<h3>Excluir ${esc(prim(a.nome))}?</h3><p class="sub">Apaga a avaliação, as séries e o histórico. Não dá para desfazer. Para só interromper, use Pausar acesso.</p><div class="row"><button class="btn out" id="ef">Cancelar</button><button class="btn" id="es" style="background:#b00020;border-color:#b00020">Excluir tudo</button></div>`, (d, f) => { $('#ef', d).onclick = f; $('#es', d).onclick = () => com($('#es', d), async () => { await api('dirExcluir', S.tk, id); f(); await recarregarDir(); telaDirecao(); toast('Aluno excluído'); }); });
+  $('#xx').onclick = () => folha(`<h3>Excluir ${esc(prim(a.nome))}?</h3><p class="sub">Apaga a avaliação, as séries e o histórico, as fotos e as indicações. Não dá para desfazer. Para só interromper, use Pausar acesso.</p><div class="row"><button class="btn out" id="ef">Cancelar</button><button class="btn" id="es" style="background:#b00020;border-color:#b00020">Excluir tudo</button></div>`, (d, f) => { $('#ef', d).onclick = f; $('#es', d).onclick = () => com($('#es', d), async () => { await api('dirExcluir', S.tk, id); f(); await recarregarDir(); telaDirecao(); toast('Aluno excluído'); }); });
+}
+function htmlIndica(a) {
+  const x = a.indica, q = a.indicou, de = q && S.d.alunos.find(y => y.id === q.de), outros = S.d.alunos.filter(y => y.id !== a.id);
+  return `<h2><span class="sq"></span>Indicação</h2>${q ? `<p style="margin:0 0 8px">Veio por indicação de <b>${esc(de ? de.nome : 'aluno excluído')}</b>.</p>${q.situacao === 'usada' ? '<p class="sub">Já contou para um mês grátis.</p>' : `<button type="button" class="op" id="ias" aria-pressed="${q.situacao === 'assinou'}"><i></i><span>Assinou e pagou o 1º mês<small>Marque para contar na indicação de quem convidou</small></span></button>`}` : outros.length ? `<label class="field"><span>Quem indicou ${esc(prim(a.nome))}?</span><select id="iqi"><option value="">Ninguém</option>${outros.map(y => `<option value="${y.id}">${esc(y.nome)}</option>`).join('')}</select></label>` : ''}
+    <p style="margin:12px 0 0">Indicou ${plural(x.lista.length, 'pessoa', 'pessoas')}. ${x.ok} de ${x.meta} para o próximo mês grátis.${x.lista.length ? `<br><span style="color:var(--g)">${esc(x.lista.map(i => i.nome + (i.situacao === 'respondeu' ? ' (ainda não assinou)' : ' (assinou)')).join(', '))}</span>` : ''}</p>${x.meses ? `<div class="nova"><b>${plural(x.meses, 'mês grátis', 'meses grátis')} para dar</b><p>Marque depois de combinar com ${esc(prim(a.nome))}.</p><button class="btn full" id="img">Registrar que dei um mês</button></div>` : ''}`;
+}
+function ligarIndica(a, ab) {
+  if ($('#ias')) $('#ias').onclick = () => com($('#ias'), async () => { const s = a.indicou.situacao !== 'assinou'; await api('dirAssinou', S.tk, a.id, s); const y = scrollY; await ab(); setTimeout(() => scrollTo(0, y), 60); toast(s ? 'Indicação confirmada' : 'Confirmação desfeita'); });
+  if ($('#iqi')) $('#iqi').onchange = () => com($('#iqi'), async () => { await api('dirQuemIndicou', S.tk, a.id, $('#iqi').value); toast('Indicação registrada'); await ab(); });
+  if ($('#img')) $('#img').onclick = () => com($('#img'), async () => { await api('dirMesGratis', S.tk, a.id); await ab(); folha(`<div class="fun"><h3>Mês grátis registrado</h3><p class="sub">Avise ${esc(prim(a.nome))} pelo WhatsApp. A mensagem já está pronta.</p>${waBt('55' + a.tel, `Oi, ${prim(a.nome)}! Aqui é o ${PROF}. Suas indicações completaram e seu próximo mês na consultoria é por minha conta. Obrigado por trazer gente boa!`, 'Avisar agora', 'btn full')}<button class="btn out full" id="ff" style="margin-top:10px">Depois</button></div>`, (d, f) => { $('#ff', d).onclick = f; }); });
 }
 function folhaRecado(para, nome) {
   folha(`<h3>${para === '*' ? 'Recado para todos' : 'Recado para ' + esc(prim(nome))}</h3><label class="field"><span>Aparece no app, na aba Recados</span><textarea id="rt" maxlength="600"></textarea></label><div class="msg" id="rm"></div><div class="row"><button class="btn out" id="rf">Cancelar</button><button class="btn" id="rs">Publicar</button></div>`, (d, f) => { $('#rt', d).focus(); $('#rf', d).onclick = f; $('#rs', d).onclick = () => com($('#rs', d), async () => { await api('dirRecado', S.tk, para, $('#rt', d).value); f(); toast('Recado publicado'); await recarregarDir(); if (S.aba === 'drecados') telaDirecao(); }, $('#rm', d)); });
@@ -286,9 +360,11 @@ function dRecados() {
 function dAjustes() {
   $('#main').innerHTML = `<h1>Ajustes</h1><h2><span class="sq"></span>Troca mensal de série</h2><p class="sub">Abre depois de 4 semanas e conforme os dias de treino do aluno: 2 por semana = 8 treinos, 3 = 12, 4 = 16 e 5 = 20. A primeira série sempre passa por você.</p>
     ${opcoes([['auto', 'Automática, com trava', 'Libera na hora. Vem para você quando há dor, mudança na saúde, condição de saúde marcada ou subida de nível.'], ['ok', 'Sempre com meu OK', 'Toda série nova espera sua conferência.']], S.d.conf.renovacao)}
+    <h2><span class="ci"></span>Meta do mês e indicação</h2><div class="row"><label class="field" style="flex:1"><span>Check-ins no mês</span><input id="mm" type="tel" inputmode="numeric" maxlength="2" value="${esc(S.d.conf.metames)}"></label><label class="field" style="flex:1"><span>Amigos por mês grátis</span><input id="mi" type="tel" inputmode="numeric" maxlength="2" value="${esc(S.d.conf.indicacoes)}"></label></div><div class="msg" id="mx"></div><button class="btn out sm" id="ms">Salvar metas</button>
     <h2><span class="ci"></span>Boas-vindas</h2><p class="sub">Primeiro recado, automático, que a pessoa vê assim que entra. Vazio desliga.</p><textarea id="bv" maxlength="600">${esc(S.d.conf.boasvindas)}</textarea><button class="btn out sm" id="bs" style="margin-top:8px">Salvar boas-vindas</button>
     <h2><span class="ci"></span>Link para vender</h2><p class="sub">Envie este link a quem quer a consultoria. A pessoa responde a avaliação e aparece em Alunos.</p>${convite('Enviar pelo WhatsApp', 'btn full')}<p style="margin-top:30px"><button class="link" id="sa">Sair</button></p>`;
   $$('#main .op').forEach(b => b.onclick = () => com(b, async () => { await api('dirConfig', S.tk, b.dataset.v); S.d.conf.renovacao = b.dataset.v; dAjustes(); toast('Ajuste salvo'); })); $('#sa').onclick = sair;
+  $('#ms').onclick = () => com($('#ms'), async () => { const a = $('#mm').value, b = $('#mi').value; await api('dirMetas', S.tk, a, b); await recarregarDir(); $('#mx').textContent = ''; toast('Metas salvas'); }, $('#mx'));
   $('#bs').onclick = () => com($('#bs'), async () => { const v = $('#bv').value.trim(); await api('dirBoasVindas', S.tk, v); S.d.conf.boasvindas = v; toast('Boas-vindas salvas'); });
 }
 
@@ -305,6 +381,9 @@ function criarDemo() {
   novo({ nome: 'Bia Exemplo', tel: '27900000003', idade: 34, objetivo: 'forca', nivel: '1', tempo: 'menos6', freq: '3', minutos: '60', limites: ['joelho'], dorTipo: 'antiga', limitesTxt: 'Incomoda ao descer escada', objecoes: ['aparelhos', 'machuquei'] });
   novo({ nome: 'Caio Exemplo', tel: '27900000004', idade: 58, objetivo: 'saude', nivel: '0', tempo: 'parado', freq: '2', minutos: '45', saude: ['coracao'], saudeTxt: 'Pressão alta controlada com remédio', objecoes: ['animo'] });
   novo({ nome: 'Lara Exemplo', tel: '27900000005', idade: 39, objetivo: 'forca', nivel: '1', tempo: 'ate2', freq: '3', minutos: '60', limites: ['ombro'], dorTipo: 'semaval', ombroLado: 'dir', ombroTempo: 'm12', ombroMov: ['acima', 'dormir'], ombroDor: '2' });
+  const cod = N.painel(ana).indica.cod, desenho = (a, b) => { const c = document.createElement('canvas'); c.width = 600; c.height = 450; const g = c.getContext('2d'); g.fillStyle = a; g.fillRect(0, 0, 600, 450); g.fillStyle = b; g.beginPath(); g.arc(300, 225, 130, 0, 7); g.fill(); g.fillStyle = '#111'; g.font = '600 22px sans-serif'; g.fillText('foto ilustrativa', 24, 424); return c.toDataURL('image/jpeg', .8); };
+  N.enviarFoto(ana, { img: desenho('#e2e2e2', '#f2c300'), legenda: 'Fechei a série de hoje!' }); const f1 = N.painel(ana).fotos[0].id; N.dirCurtir(D(), f1, true); N.comentarFoto(D(), f1, 'Boa, Ana! Semana que vem dá para subir a carga do supino.'); N.enviarFoto(rui, { img: desenho('#f3f3f1', '#9a9a9a'), legenda: 'Dia de puxada' });
+  novo({ nome: 'Leo Exemplo', tel: '27900000006', idade: 33, objetivo: 'saude', nivel: '0', tempo: 'parado', freq: '2', minutos: '45', indicado: cod }); N.dirQuemIndicou(D(), idDe('Rui Exemplo'), idDe('Ana Exemplo')); N.dirAssinou(D(), idDe('Rui Exemplo'), true);
   return { N, ana, D };
 }
 let demo = null;
@@ -315,10 +394,10 @@ function barraDemo() {
   el.innerHTML = `<b>Demonstração: escolha a tela</b>${[['aluna', 'Aluno'], ['dir', 'Administrador'], ['nova', 'Cadastro novo']].map(([k, t]) => `<button data-dm="${k}" aria-pressed="${k === ativo}">${t}</button>`).join('')}`;
   $$('[data-dm]', el).forEach(b => b.onclick = () => { const k = b.dataset.dm; if (k === 'nova') sair(); else entrarCom(k === 'dir' ? 'direcao' : 'aluno', k === 'dir' ? demo.D() : demo.ana); window.scrollTo(0, 0); });
 }
-if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = demo.ana; S.modo = 'aluno'; guarda.set('rec', ''); }
+if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = demo.ana; S.modo = 'aluno'; guarda.set('rec', ''); guarda.set('fot', ''); }
 inicio();
 
 /* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
-const VERSAO = '9';
+const VERSAO = '10';
 async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); location.replace(location.pathname + '?v=' + v); } } catch (e) { } }
 if (!DEMO) { conferirVersao(); document.addEventListener('visibilitychange', () => { if (!document.hidden) conferirVersao(); }); }

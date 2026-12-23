@@ -6,7 +6,9 @@
  */
 const FUSO = 'America/Sao_Paulo';
 const PUBLICAS = ['enviarAnamnese', 'entrar', 'entrarDirecao', 'painel', 'concluirTreino', 'desfazerHoje', 'fecharSerie',
-  'dirCarregar', 'dirAluno', 'dirRefazer', 'dirTrocar', 'dirLiberar', 'dirSituacao', 'dirObs', 'dirNovoPin', 'dirExcluir', 'dirRecado', 'dirApagarRecado', 'dirConfig', 'dirBoasVindas'];
+  'dirCarregar', 'dirAluno', 'dirRefazer', 'dirTrocar', 'dirLiberar', 'dirSituacao', 'dirObs', 'dirNovoPin', 'dirExcluir', 'dirRecado', 'dirApagarRecado', 'dirConfig', 'dirBoasVindas',
+  'enviarFoto', 'foto', 'comentarFoto', 'apagarFoto', 'dirMetas', 'dirCurtir', 'dirQuemIndicou', 'dirAssinou', 'dirMesGratis'];
+const PASTA_FOTOS = 'Orla Consultoria · Fotos dos alunos';   // pasta privada no Drive desta conta
 
 function doGet() { return ContentService.createTextOutput('Orla Consultoria: servidor no ar.'); }
 function doPost(e) {
@@ -26,7 +28,7 @@ function instalar() {
     a.getRange(1, 1, a.getMaxRows(), c.length).setNumberFormat('@');      // tudo como texto: a planilha não muda números nem datas
     a.getRange(1, 1, 1, c.length).setValues([c]).setFontWeight('bold'); a.setFrozenRows(1);
   });
-  segredo_();
+  segredo_(); pastaFotos_();
   return PropertiesService.getScriptProperties().getProperty('SENHA_DIRECAO') ? 'Pronto. A senha da direção continua a mesma.' : novaSenhaDirecao();
 }
 /** Rode para trocar a senha da direção. Derruba quem estiver logado como direção. */
@@ -34,6 +36,11 @@ function novaSenhaDirecao() {
   const s = String(parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 10), 16) % 900000 + 100000);
   PropertiesService.getScriptProperties().setProperty('SENHA_DIRECAO', hmac_('dir:' + s));
   Logger.log('Senha da direção: ' + s); return 'Senha da direção: ' + s;
+}
+function pastaFotos_() {
+  const p = PropertiesService.getScriptProperties(), id = p.getProperty('PASTA_FOTOS');
+  if (id) try { return DriveApp.getFolderById(id); } catch (e) { }
+  const f = DriveApp.createFolder(PASTA_FOTOS); p.setProperty('PASTA_FOTOS', f.getId()); return f;
 }
 function segredo_() {
   const p = PropertiesService.getScriptProperties(); let s = p.getProperty('SEGREDO');
@@ -45,11 +52,11 @@ function io_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet(), cache = CacheService.getScriptCache(), memo = {};
   const aba = n => ss.getSheetByName(n), ler = n => {
     if (memo[n]) return memo[n].map(r => Object.assign({}, r));
-    const a = aba(n), c = ABAS_DADOS[n], u = a.getLastRow();
+    const a = aba(n), c = ABAS_DADOS[n], u = a ? a.getLastRow() : 0;
     memo[n] = u < 2 ? [] : a.getRange(2, 1, u - 1, c.length).getDisplayValues().map(l => { const o = {}; c.forEach((k, i) => { o[k] = l[i]; }); return o; }).filter(o => o.id);
     return memo[n].map(r => Object.assign({}, r));
   };
-  const linhasOnde = (n, campo, v) => { const a = aba(n), u = a.getLastRow(); if (u < 2) return []; const L = []; a.getRange(2, ABAS_DADOS[n].indexOf(campo) + 1, u - 1, 1).getDisplayValues().forEach((l, i) => { if (l[0] === String(v)) L.push(i + 2); }); return L; };
+  const linhasOnde = (n, campo, v) => { const a = aba(n), u = a ? a.getLastRow() : 0; if (u < 2) return []; const L = []; a.getRange(2, ABAS_DADOS[n].indexOf(campo) + 1, u - 1, 1).getDisplayValues().forEach((l, i) => { if (l[0] === String(v)) L.push(i + 2); }); return L; };
   // texto que começa com = + - @ ganha apóstrofo, para nunca virar fórmula
   const seguro = v => { const s = String(v == null ? '' : v); return /^[=+\-@]/.test(s) ? "'" + s : s; };
   return {
@@ -61,6 +68,9 @@ function io_() {
     id: () => 'i' + Utilities.getUuid().replace(/-/g, '').slice(0, 14), assinar: hmac_, hash: hmac_, sorte: n => parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 8), 16) % n,
     trava: f => { const l = LockService.getScriptLock(); if (!l.tryLock(15000)) throw new Error('Muita gente usando agora. Tente de novo.'); try { Object.keys(memo).forEach(k => delete memo[k]); const r = f(); SpreadsheetApp.flush(); return r; } finally { l.releaseLock(); } },
     tentativas: k => Number(cache.get('t_' + k) || 0), erroTentativa: k => cache.put('t_' + k, String(Number(cache.get('t_' + k) || 0) + 1), 900), zerarTentativas: k => cache.remove('t_' + k),
+    guardarFoto: (id, d) => pastaFotos_().createFile(Utilities.newBlob(Utilities.base64Decode(d.split(',')[1]), 'image/jpeg', id + '.jpg')).getId(),
+    lerFoto: a => 'data:image/jpeg;base64,' + Utilities.base64Encode(DriveApp.getFileById(a).getBlob().getBytes()),
+    apagarFoto: a => { try { DriveApp.getFileById(a).setTrashed(true); } catch (e) { } },
     pinDirecaoHash: () => PropertiesService.getScriptProperties().getProperty('SENHA_DIRECAO') || ''
   };
 }
