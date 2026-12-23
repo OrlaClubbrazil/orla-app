@@ -6,11 +6,12 @@ Object.keys(M.EX).forEach(k => { const e = M.EX[k]; assert(e.nome && e.como && e
 let vt = 0, va = 0, pior = {}, n = 0, curtos = {}, maxMin = {}, soma = {}, qt = {};
 const limites = [[], ...M.ANAM.limites.map(l => [l[0]]), ['joelho', 'lombar'], ['ombro', 'punho'], ['joelho', 'lombar', 'ombro', 'quadril', 'tornozelo', 'punho', 'cervical']];
 for (const local of ['completa', 'pequena']) for (const nivel of [0, 1, 2]) for (const minutos of ['30', '45', '60', '75']) for (const objetivo of ['forca', 'emagrecer']) for (const lim of limites) for (const saude of [[], ['coracao']]) for (let giro = 0; giro < 10; giro++) {
-  const nv = saude.length ? 0 : nivel, anam = { local, minutos, objetivo, limites: lim, saude, freq: ['2', '3', '4', '5'][giro % 4], objecoes: [], foco: ['geral', 'gluteos', 'peito', 'costas', 'ombros', 'bracos', 'pernas'][giro % 7], perna: giro % 3 ? 'junto' : 'dia', gosto: ['medio', 'curto', 'longo'][(giro >> 1) % 3], dorTipo: ['antiga', 'semaval', 'forte'][giro % 3] };
+  const nv = saude.length ? 0 : nivel, anam = { local, minutos, objetivo, limites: lim, saude, freq: ['2', '3', '4', '5'][giro % 4], objecoes: [], foco: ['geral', 'gluteos', 'peito', 'costas', 'ombros', 'bracos', 'pernas'][giro % 7], perna: giro % 3 ? 'junto' : 'dia', gosto: ['medio', 'curto', 'longo'][(giro >> 1) % 3], dorTipo: ['antiga', 'semaval', 'forte'][giro % 3], ombroDor: ['0', '1', '2', '3'][giro % 4], ombroMov: giro % 5 ? ['acima'] : ['empurrar'] }, forte = lim.length && (anam.dorTipo === 'forte' || (lim.includes('ombro') && anam.ombroDor === '3'));
   const s = M.gerarSerie({ id: 'x' + giro, anam, nivel: nv, num: 1, giro, volume: [-1, 0, 1][giro % 3] }), c = { nivel: nv, local, limites: lim };
   assert(s.sessoes.length >= 2);
   M.volumeSemana(s, anam).forEach(v => { vt++; if (v.feito > v.teto) { va++; const k = v.m + ' ' + ['ini', 'int', 'ava'][nv] + ' ' + anam.freq + 'x'; pior[k] = Math.max(pior[k] || 0, v.feito - v.teto); } });
   s.sessoes.forEach(t => assert(!('base_' in t) && (t.bloco === 'C' || t.princ.every(l => l.s >= 2)), 'séries ' + t.cod));
+  if (lim.join() === 'ombro' && !forte) { const om = s.sessoes.filter(t => t.ombro); assert(om.length && om.length / s.sessoes.length * anam.freq >= (+anam.freq === 2 || +anam.freq === 3 ? 2 : 4 / 3), 'ombro 2x ' + anam.freq); om.forEach(t => assert(t.princ.filter(l => /Série do ombro/.test(l.n)).length >= 2, 'série do ombro ' + minutos + t.cod + JSON.stringify(t.princ.map(l => l.ex)))); }
   s.sessoes.forEach(t => {
     const ids = [...t.princ.map(l => l.ex), ...t.metab.itens.map(i => i[0]), ...[...t.mob, ...t.ativ, ...t.calma].map(i => i[0])];
     ids.forEach(id => assert(M.podeUsar(id, c), `${t.cod} ${id} lim=${lim} local=${local} nv=${nv}`));
@@ -19,7 +20,7 @@ for (const local of ['completa', 'pequena']) for (const nivel of [0, 1, 2]) for 
     assert(t.metab.itens.length && t.calma.length && t.mob.length);
     if (t.princ.length < 2 && t.bloco !== 'C') curtos[t.cod] = lim.join();
     const real = anam.gosto === 'curto' ? { 75: '60', 60: '45' }[minutos] || '30' : minutos, so = /^[AB]P/.test(t.cod);
-    if (anam.dorTipo === 'forte' && lim.length) assert(!t.prev.length, 'preventivo com dor forte'); else if (lim.length) assert(t.prev.length, 'sem preventivo ' + lim);
+    if (forte) assert(!t.prev.length, 'preventivo com dor forte'); else if (lim.length) assert(t.prev.length || t.ombro, 'sem preventivo ' + lim);
     t.prev.forEach(x => { assert(M.EX[x[0]] && !p.includes(x[0]), 'preventivo repetido ' + t.cod + x); });
     if (t.bloco !== 'C') { const q = g => p.filter(i => g.includes(M.EX[i].g)).length; soma[real] = (soma[real] || 0) + p.length; qt[real] = (qt[real] || 0) + 1;
       if (real !== '30' && !lim.length) {
@@ -46,7 +47,7 @@ for (const nivel of [0, 1, 2]) for (let q = 0; q < 12; q++) { let ant = null; fo
 const io = M.memoria(null), N = M.criarNucleo(io), falha = (f, re) => assert.throws(f, re);
 const an = { nome: 'Ana Teste', tel: '(27) 90000-0009', idade: 38, pin: '4321', aceite: true, objetivo: 'forca', nivel: '1', tempo: 'ate2', local: 'completa', freq: '3', minutos: '60', limites: [], saude: [], objecoes: ['tempo'] };
 const { token } = N.enviarAnamnese(an); falha(() => N.enviarAnamnese(an), /já tem cadastro/); falha(() => N.enviarAnamnese({ ...an, tel: '27900000008', aceite: false }), /autorizar/);
-assert.strictEqual(N.painel(token).situacao, 'analise'); assert(!N.painel(token).serie);
+assert.strictEqual(N.painel(token).situacao, 'analise'); assert(/WhatsApp/.test(N.painel(token).recados[0].texto), 'boas-vindas na espera'); assert(!N.painel(token).serie);
 falha(() => N.dirCarregar(token), /SESSAO/); falha(() => N.painel(token + 'x'), /SESSAO/);
 const D = N.entrarDirecao('0000').token; falha(() => N.painel(D), /SESSAO/); falha(() => N.entrarDirecao('1111'), /não confere/);
 const id = N.dirCarregar(D).alunos[0].id; N.dirLiberar(D, id);
@@ -62,7 +63,7 @@ for (let i = 0; i < 12; i++) treinar(token, 4);
 assert(!N.fecharSerie(token, { evoluiu: 'nao', sentiu: 'certo', dor: ['joelho'] }).liberada, 'dor segura'); assert(N.painel(token).novaEmAnalise && N.painel(token).serie.num === 2);
 let f = N.dirAluno(D, id); assert(f.proposta && /joelho/.test(f.proposta.motivo)); N.dirRefazer(D, id, 0); f = N.dirAluno(D, id); assert(f.proposta.nivel === 0 && f.proposta.num === 3);
 N.dirLiberar(D, id); assert.strictEqual(N.painel(token).serie.num, 3);
-N.dirRecado(D, '*', 'Oi'); N.dirRecado(D, id, 'Só para você'); assert.strictEqual(N.painel(token).recados.length, 2);
+N.dirRecado(D, '*', 'Oi'); N.dirRecado(D, id, 'Só para você'); assert.strictEqual(N.painel(token).recados.length, 3); assert(/^Bem-vindo/.test(N.painel(token).recados[2].texto)); N.dirBoasVindas(D, 'Olá!'); assert.strictEqual(N.painel(token).recados[2].texto, 'Olá!'); N.dirBoasVindas(D, ''); assert.strictEqual(N.painel(token).recados.length, 2);
 N.dirSituacao(D, id, true); assert(!N.painel(token).serie); falha(() => N.fecharSerie(token, {}), /pausado/); N.dirSituacao(D, id, false); assert(N.painel(token).serie);
 const np = N.dirNovoPin(D, id); falha(() => N.painel(token), /SESSAO/); const t2 = N.entrar('27900000009', np).token;
 N.dirConfig(D, 'ok'); for (let i = 0; i < 12; i++) treinar(t2, 4); assert(!N.fecharSerie(t2, { evoluiu: 'sim', sentiu: 'certo', dor: [] }).liberada);

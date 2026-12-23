@@ -13,5 +13,6 @@ App separado para alunos de consultoria em academia (`/orla-app/consultoria/`). 
 - `nucleo.js`: anamnese, motor que monta e troca a série, regras de acesso. Roda no Apps Script e na demonstração.
 - `apps-script/Codigo.gs`: ligação com a planilha. No projeto Apps Script, colar também `banco.js` (Banco.gs) e `nucleo.js` (Nucleo.gs) e rodar `instalar`.
 - `app.js`, `figuras.js`, `index.html`: tela. Com `API_URL` vazio, abre em demonstração com dados fictícios (`memoria.js`).
+- Dor ou rigidez no ombro sem sinal de alerta aciona `SERIE_OMBRO` (mobilidade, ativação e força em 2 dias da semana). Dor forte não recebe exercícios preventivos e espera a direção.
 - Testes: `node consultoria/testes/testar.js`.
 - Ao publicar mudança: subir juntos `VERSAO` (app.js), `version.json` e os `?v=` do `index.html`.

@@ -6,7 +6,7 @@
  */
 const FUSO = 'America/Sao_Paulo';
 const PUBLICAS = ['enviarAnamnese', 'entrar', 'entrarDirecao', 'painel', 'concluirTreino', 'desfazerHoje', 'fecharSerie',
-  'dirCarregar', 'dirAluno', 'dirRefazer', 'dirTrocar', 'dirLiberar', 'dirSituacao', 'dirObs', 'dirNovoPin', 'dirExcluir', 'dirRecado', 'dirApagarRecado', 'dirConfig'];
+  'dirCarregar', 'dirAluno', 'dirRefazer', 'dirTrocar', 'dirLiberar', 'dirSituacao', 'dirObs', 'dirNovoPin', 'dirExcluir', 'dirRecado', 'dirApagarRecado', 'dirConfig', 'dirBoasVindas'];
 
 function doGet() { return ContentService.createTextOutput('Orla Consultoria: servidor no ar.'); }
 function doPost(e) {
