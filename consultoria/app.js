@@ -1,7 +1,7 @@
 /* Tela da consultoria: aluno (avaliação, treino, progresso, recados) e direção (alunos, banco, recados, ajustes). */
 const API_URL = 'https://script.google.com/macros/s/AKfycbxqtFi9Za9Wcm9aRm1NChd9LNWIGMOYM42EWoHezyKLGUHkNiU_z-3LTGKkDSeFbIwK/exec';   // Apps Script da planilha Orla Consultoria. Vazio = demonstração com dados fictícios
 const WHATS = '5527999886423';         // WhatsApp que recebe as dúvidas
-const PROF = 'Pedro';
+const PROF = 'Pedro', PROF_NOME = 'Pedro Muniz';
 const LINK = location.origin.indexOf('http') === 0 ? location.origin + location.pathname : '';
 const DEMO = !API_URL;
 
@@ -61,7 +61,7 @@ async function inicio() {
 function telaEntrada() {
   $('#app').innerHTML = `<div class="login"><img src="${LOGO}" alt="Orla Club Brazil"><div class="art" aria-hidden="true"><span class="c"></span><span></span><span class="q"></span><span class="h"></span></div>
     <h1 class="tt">Seu treino de academia, montado para você.</h1>
-    <p class="sub">Responda uma avaliação de 3 minutos. O ${PROF} confere e libera seu treino, com o Sistema Orla.</p>
+    <p class="sub">Responda uma avaliação de 3 minutos. O professor ${PROF_NOME} confere e libera seu treino, com o Sistema Orla.</p>
     <button class="btn full" id="nv">Fazer minha avaliação</button><hr class="sep">
     <form id="fe"><b style="display:block;margin-bottom:12px">Já tenho acesso</b>
     <label class="field"><span>WhatsApp com DDD</span><input id="et" type="tel" inputmode="tel" autocomplete="tel" placeholder="(27) 99999-9999"></label>
@@ -250,7 +250,7 @@ function abaFotos() {
 const PLANO_TXT = p => ({ mensal: 'mensal', trimestral: 'trimestral', semestral: 'semestral', cortesia: 'cortesia', indicacao: 'mês grátis por indicação' })[p] || p;
 function htmlPlanos(o) {
   const m = o.find(x => x.id === 'mensal'), maior = Math.max(...o.map(x => x.meses));
-  return o.slice().sort((a, b) => b.meses - a.meses).map(x => { const cheio = m.valor * x.meses, eco = cheio - x.valor; return `<button type="button" class="plano${x.meses === maior ? ' top' : ''}" data-pl="${x.id}"><span class="pt"><b>${x.nome}</b>${x.meses > 1 && eco > 0 ? `<em>economize ${Math.round(100 * eco / cheio)}%</em>` : ''}</span><span class="pv"><b>${reais(x.valor / x.meses)}</b> por mês</span><small>${x.meses > 1 ? `${reais(x.valor)} à vista no Pix, por ${x.meses} meses.${eco > 0 ? ` No mensal, os mesmos ${x.meses} meses custam ${reais(cheio)}.` : ''}` : 'Pago todo mês no Pix, sem fidelidade.'}</small></button>`; }).join('');
+  return o.slice().sort((a, b) => b.meses - a.meses).map(x => { const cheio = m.valor * x.meses, eco = cheio - x.valor; return `<button type="button" class="plano${x.meses === maior ? ' top' : ''}" data-pl="${x.id}"><span class="pt"><b>${x.nome}</b>${x.meses > 1 && eco > 0 ? `<em>economize ${Math.round(100 * eco / cheio)}%</em>` : ''}</span><span class="pv"><b>${reais(x.valor)}</b> ${x.meses > 1 ? 'à vista' : 'por mês'}</span><small>${x.meses > 1 ? `${x.meses} meses no Pix. Equivale a ${reais(x.valor / x.meses)} por mês.${eco > 0 ? ` No mensal, os mesmos ${x.meses} meses custam ${reais(cheio)}.` : ''}` : 'Pago todo mês no Pix, sem fidelidade.'}</small></button>`; }).join('');
 }
 function cartaoPlano(pl) {
   if (!pl || !pl.ligado) return '';
@@ -273,7 +273,7 @@ function folhaPix(id) {
 /* ---------- indique um amigo ---------- */
 function abaIndicar() {
   const x = S.p.indica, link = LINK ? LINK + '?i=' + x.cod : '(link do app)', falta = x.meta - x.ok, SIT = { respondeu: 'respondeu a avaliação', assinou: 'assinou', usada: 'assinou' };
-  const msg = `Oi! Tenho treinado na consultoria do Orla Club Brazil e pensei em você. O treino é montado para o seu objetivo, o seu tempo e a sua academia, e o ${PROF} acompanha de perto. Faça parte você também! É só responder esta avaliação de 3 minutos: ${link}`;
+  const msg = `Oi! Tenho treinado na consultoria do Orla Club Brazil e pensei em você. O treino é montado para o seu objetivo, o seu tempo e a sua academia, e o professor ${PROF_NOME} acompanha de perto. Faça parte você também! É só responder esta avaliação de 3 minutos: ${link}`;
   $('#main').innerHTML = `<h1>Indique um amigo</h1><p class="sub">A cada ${plural(x.meta, 'amigo que assinar', 'amigos que assinarem')}, você ganha um mês grátis.</p>
     ${x.meses ? `<div class="nova"><b>${x.meses > 1 ? `Você ganhou ${x.meses} meses grátis` : 'Você ganhou um mês grátis'}</b><p>O ${PROF} combina com você quando ele começa.</p>${waBt(WHATS, `Oi, ${PROF}! Aqui é ${prim(S.p.nome)}. Completei as indicações e ganhei um mês grátis. `, 'Falar com ' + PROF, 'btn full')}</div>` : ''}
     <div class="dots" style="grid-template-columns:repeat(${Math.min(x.meta, 10)},minmax(0,46px))" role="img" aria-label="${x.ok} de ${x.meta} amigos">${[...Array(x.meta)].map((_, i) => `<i class="${i < x.ok ? 'on' : ''}"></i>`).join('')}</div><p class="sub" style="font-size:14px">${falta === 1 ? 'Falta 1 amigo' : `Faltam ${falta} amigos`} para o ${x.meses || x.usadas ? 'próximo ' : ''}mês grátis.</p>
@@ -311,7 +311,7 @@ function dFotos() {
   $('#main').innerHTML = `<h1>Fotos</h1><p class="sub">Cada aluno vê só as próprias fotos e o que você responde nelas.</p>${L.map(f => cartaoFoto(f, true)).join('') || '<p class="empty">Nenhuma foto enviada ainda.</p>'}`;
   ligarFotos(L, async () => { await recarregarDir(); telaDirecao(); }); $$('[data-al]').forEach(b => b.onclick = () => { S.aba = 'alunos'; telaDirecao(); dAluno(b.dataset.al); });
 }
-const convite = (rot, cls) => waBt('', `Oi! Aqui é o ${PROF}, do Orla. Para eu montar seu treino de academia, responda esta avaliação de 3 minutos: ${LINK || '(link do app)'}`, rot, cls);
+const convite = (rot, cls) => waBt('', `Oi! Aqui é o ${PROF_NOME}, professor do Orla. Para eu montar seu treino de academia, responda esta avaliação de 3 minutos: ${LINK || '(link do app)'}`, rot, cls);
 function volumeTxt(plano, an) {
   const L = volumeSemana(plano, an), max = Math.max(...L.map(x => Math.max(x.feito, x.meta))), falta = L.filter(x => x.feito < x.meta), acima = L.filter(x => x.feito > x.teto);
   return `<div class="vol"><b>Séries por músculo na semana</b>${L.map(x => `<div class="vl"><span>${x.nome}</span><i><u class="${x.feito < x.meta ? 'f' : ''}" style="width:${100 * x.feito / max}%"></u><s style="left:${100 * x.meta / max}%"></s></i><em>${String(x.feito).replace('.', ',')}</em></div>`).join('')}<small>O traço é o mínimo para este objetivo e nível.${falta.length ? ` Abaixo dele: ${falta.map(x => x.nome.toLowerCase()).join(', ')}. Mais dias ou mais tempo por treino resolvem.` : ''}${acima.length ? ` Acima do teto proposto: ${acima.map(x => `${x.nome.toLowerCase()} (teto ${x.teto})`).join(', ')}.` : ''}</small></div>`;
@@ -427,7 +427,7 @@ function criarDemo() {
   const cod = N.painel(ana).indica.cod, desenho = (a, b) => { const c = document.createElement('canvas'); c.width = 600; c.height = 450; const g = c.getContext('2d'); g.fillStyle = a; g.fillRect(0, 0, 600, 450); g.fillStyle = b; g.beginPath(); g.arc(300, 225, 130, 0, 7); g.fill(); g.fillStyle = '#111'; g.font = '600 22px sans-serif'; g.fillText('foto ilustrativa', 24, 424); return c.toDataURL('image/jpeg', .8); };
   N.enviarFoto(ana, { img: desenho('#e2e2e2', '#f2c300'), legenda: 'Fechei a série de hoje!' }); const f1 = N.painel(ana).fotos[0].id; N.dirCurtir(D(), f1, true); N.comentarFoto(D(), f1, 'Boa, Ana! Semana que vem dá para subir a carga do supino.'); N.enviarFoto(rui, { img: desenho('#f3f3f1', '#9a9a9a'), legenda: 'Dia de puxada' });
   novo({ nome: 'Leo Exemplo', tel: '27900000006', idade: 33, objetivo: 'saude', nivel: '0', tempo: 'parado', freq: '2', minutos: '45', indicado: cod }); N.dirQuemIndicou(D(), idDe('Rui Exemplo'), idDe('Ana Exemplo')); N.dirAssinou(D(), idDe('Rui Exemplo'), true);
-  N.dirPix(D(), { tipo: 'email', chave: 'demonstracao@exemplo.com', nome: 'Conta de demonstracao', mensal: '59,90', trimestral: '149,70', semestral: '239,40' }); N.dirPagamento(D(), idDe('Ana Exemplo'), 'cortesia1'); const bia = N.entrar('27900000003', '1234').token; N.avisarPagamento(bia, 'semestral');
+  N.dirPix(D(), { tipo: 'email', chave: 'demonstracao@exemplo.com', nome: 'Conta de demonstracao', mensal: '59,90', trimestral: '149,90', semestral: '239,90' }); N.dirPagamento(D(), idDe('Ana Exemplo'), 'cortesia1'); const bia = N.entrar('27900000003', '1234').token; N.avisarPagamento(bia, 'semestral');
   return { N, ana, D };
 }
 let demo = null;

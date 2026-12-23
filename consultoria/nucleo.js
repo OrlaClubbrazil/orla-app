@@ -377,7 +377,7 @@ function abrirDoBanco(cod) {
    O código é o Pix estático do Banco Central (copia e cola e QR Code), já com o valor. O dinheiro cai direto na conta da chave;
    o app não recebe nem confere pagamento: a direção confirma depois de ver no extrato. */
 const PLANOS = { mensal: ['Mensal', 1], trimestral: ['Trimestral', 3], semestral: ['Semestral', 6] };
-const CONF_PIX = { pixtipo: '', pixchave: '', pixnome: '', pixcidade: 'Vitoria', precomensal: '59.90', precotrimestral: '149.70', precosemestral: '239.40' };
+const CONF_PIX = { pixtipo: '', pixchave: '', pixnome: 'Pedro Muniz', pixcidade: 'Vitoria', precomensal: '59.90', precotrimestral: '149.90', precosemestral: '239.90' };
 const cpfOk = c => { if (!/^\d{11}$/.test(c) || /^(\d)\1+$/.test(c)) return false; const d = n => { let t = 0; for (let i = 0; i < n; i++) t += c[i] * (n + 1 - i); return t * 10 % 11 % 10; }; return d(9) === +c[9] && d(10) === +c[10]; };
 function chavePix(tipo, v) {              // devolve a chave no formato oficial, ou '' se não for válida
   v = String(v || '').trim(); const n = v.replace(/\D/g, '');
