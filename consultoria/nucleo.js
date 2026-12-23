@@ -1,0 +1,398 @@
+/* NÚCLEO da consultoria: monta a série a partir da anamnese, controla check-in, troca de série e acesso.
+   Roda igual no Apps Script (planilha) e na demonstração do navegador; só muda o objeto "io" (onde os dados ficam).
+   No Apps Script, colar como Nucleo.gs. */
+
+const REGRAS = {
+  MIN_TREINOS: 8,      // treinos completos para liberar a troca de série
+  MIN_DIAS: 28,        // e pelo menos 4 semanas na mesma série
+  PCT_COMPLETO: 0.7,   // o treino conta quando 70% dos exercícios foram marcados
+  SERIES_POR_NIVEL: [3, 6, 99],   // séries com evolução antes de sugerir subir de nível
+  HORAS_SESSAO: 24 * 60
+};
+
+/* ---------- Anamnese: opções (a tela e o motor usam a mesma lista) ---------- */
+const ANAM = {
+  objetivo: [['forca', 'Ganhar força e massa muscular'], ['emagrecer', 'Emagrecer'], ['condic', 'Melhorar o fôlego e o condicionamento'], ['saude', 'Saúde, disposição e autonomia'], ['retomar', 'Voltar a treinar depois de um tempo parado']],
+  nivel: [['0', 'Iniciante', 'Nunca treinei ou ainda não conheço bem os exercícios'], ['1', 'Intermediário', 'Já treino e conheço agachamento, supino e terra'], ['2', 'Avançado', 'Treino há anos, com carga e boa técnica']],
+  tempo: [['parado', 'Estou parado(a) há mais de 3 meses'], ['menos6', 'Treino há menos de 6 meses'], ['ate2', 'Treino entre 6 meses e 2 anos'], ['mais2', 'Treino há mais de 2 anos']],
+  local: [['completa', 'Academia completa', 'Barras, máquinas, polias e aparelhos de cardio'], ['pequena', 'Academia pequena ou de condomínio', 'Halteres, banco e esteira ou bike']],
+  freq: [['2', '2 vezes'], ['3', '3 vezes'], ['4', '4 vezes'], ['5', '5 vezes']],
+  minutos: [['30', '30 minutos'], ['45', '45 minutos'], ['60', '1 hora']],
+  limites: [['joelho', 'Joelho'], ['lombar', 'Lombar'], ['ombro', 'Ombro'], ['quadril', 'Quadril'], ['tornozelo', 'Tornozelo ou pé'], ['punho', 'Punho ou cotovelo'], ['cervical', 'Pescoço']],
+  saude: [['peito', 'Dor no peito durante esforço'], ['tontura', 'Tontura ou desmaio recente'], ['coracao', 'Problema no coração ou pressão alta'], ['cirurgia', 'Cirurgia nos últimos 6 meses'], ['gestante', 'Gestação ou parto nos últimos 6 meses'], ['medico', 'Orientação médica para evitar esforço'], ['outra', 'Outra condição de saúde ou remédio contínuo']],
+  objecoes: [['tempo', 'Falta de tempo'], ['inseguranca', 'Insegurança ou vergonha na academia'], ['aparelhos', 'Não sei usar os aparelhos'], ['animo', 'Começo animado(a) e paro'], ['machuquei', 'Já me machuquei treinando'], ['repetitivo', 'Acho treino repetitivo'], ['nenhuma', 'Nada disso']]
+};
+const DICAS_OBJECAO = {
+  tempo: 'Falta de tempo: a sessão foi montada para caber no tempo informado. Combine dias fixos.',
+  inseguranca: 'Insegurança na academia: a primeira série começa por máquinas e halteres. Uma mensagem sua no 1º treino ajuda muito.',
+  aparelhos: 'Não conhece os aparelhos: peça que veja os bonequinhos antes de ir e que mande vídeo do movimento.',
+  animo: 'Costuma parar: chame no WhatsApp se passar 5 dias sem check-in.',
+  machuquei: 'Já se machucou treinando: pergunte como foi antes de liberar.',
+  repetitivo: 'Enjoa fácil: a seleção de exercícios muda por completo a cada série.'
+};
+const rotulo = (campo, v) => { const o = (ANAM[campo] || []).find(x => x[0] === String(v)); return o ? o[1] : String(v || ''); };
+
+/* ---------- Motor ---------- */
+function alertasAnamnese(a) {
+  const L = [];
+  (a.saude || []).forEach(s => L.push({ n: s === 'outra' ? 'medio' : 'alto', t: rotulo('saude', s) }));
+  (a.limites || []).forEach(s => L.push({ n: 'medio', t: 'Dor ou limitação: ' + rotulo('limites', s).toLowerCase() }));
+  if (a.idade && a.idade < 18) L.push({ n: 'alto', t: 'Menor de 18 anos: precisa do responsável' });
+  if (a.idade && a.idade >= 65) L.push({ n: 'medio', t: '65 anos ou mais: confira cargas e equilíbrio' });
+  if (nivelSeguro(a) < Number(a.nivel)) L.push({ n: 'medio', t: 'Marcou ' + NIVEIS[a.nivel].toLowerCase() + ', mas o histórico indica ' + NIVEIS[nivelSeguro(a)].toLowerCase() });
+  return L;
+}
+const cuidadoAlto = a => (a.saude || []).some(s => s !== 'outra') || (a.idade && a.idade < 18);
+/* O nível é o menor entre o que a pessoa marcou e o que o histórico sustenta */
+function nivelSeguro(a) {
+  const teto = { parado: 0, menos6: 0, ate2: 1, mais2: 2 }[a.tempo];
+  let n = Math.min(Number(a.nivel) || 0, teto == null ? 0 : teto);
+  if (cuidadoAlto(a)) n = 0;
+  return n;
+}
+function semente_(s) { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+
+const EQ_LOCAL = { completa: null, pequena: ['livre', 'halter', 'cardio'] };   // null = tudo
+const TROCA_GRUPO = { ombro: ['triceps'], vert: ['remada', 'post'], uni: ['gluteo'], post: ['remada'], gluteo: ['hip'], triceps: ['supino'], biceps: ['remada'], terra: ['gluteo'], agach: ['gluteo'], pot: [], core: [], mob: [], ativ: ['core'], calma: [], cardio: [] };
+const CARDIO_SUAVE = ['bike', 'eliptico', 'esteira', 'remoergo'];
+
+function podeUsar(id, c) {
+  const e = EX[id]; if (!e) return false;
+  const eqs = EQ_LOCAL[c.local];
+  if (eqs && eqs.indexOf(e.eq2) < 0) return false;
+  if (eqs && (id === 'eliptico' || id === 'remoergo' || id === 'escada')) return false;   // condomínio: conta só com esteira ou bike
+  return e.niv <= c.nivel && !e.evita.some(r => c.limites.indexOf(r) >= 0);
+}
+/* Opções equivalentes, da mais parecida para a menos */
+function equivalentes(id, c) {
+  const e = EX[id]; if (!e) return [];
+  const doGrupo = g => Object.keys(EX).filter(k => k !== id && EX[k].g === g && podeUsar(k, c))
+    .sort((x, y) => (Math.abs(EX[x].niv - e.niv) - Math.abs(EX[y].niv - e.niv)) || ((EX[y].eq2 === e.eq2) - (EX[x].eq2 === e.eq2)));
+  return doGrupo(e.g).concat(...(TROCA_GRUPO[e.g] || []).map(doGrupo));
+}
+function escolher(id, c, usados) {
+  if (podeUsar(id, c) && usados.indexOf(id) < 0) return id;
+  return equivalentes(id, c).find(k => usados.indexOf(k) < 0) || null;
+}
+function doseItens(itens, c) {
+  const us = [], out = [];
+  itens.forEach(([bruto, dose]) => {
+    const id = nivelDe(bruto, c.nivel); let d = nivelDe(dose, c.nivel), n = podeUsar(id, c) ? id : null;
+    if (!n) {
+      n = CARDIO_SUAVE.find(k => podeUsar(k, c) && us.indexOf(k) < 0);
+      if (EX[id].g !== 'cardio' && EX[id].g !== 'pot') n = equivalentes(id, c).find(k => us.indexOf(k) < 0) || n;
+      if (n && EX[n].eq2 === 'cardio' && EX[id].eq2 !== 'cardio' && !/\d ?(s|min)\b/.test(d)) d = '40 s';
+      if (n && EX[n].eq2 === 'cardio' && /\d ?m\b/.test(d)) d = '1 min 30 s';
+    }
+    if (n && us.indexOf(n) < 0) { us.push(n); out.push([n, d]); }
+  });
+  return out;
+}
+const filtraPartes = (L, c) => L.map(([id, d]) => [id, nivelDe(d, c.nivel)]).filter(([id]) => podeUsar(id, c));
+
+/* Minutos estimados da parte principal: cerca de 40 s por série mais o descanso (em duplas e trisets, só ao fim) */
+function duracao(P) {
+  return P.reduce((t, l, i) => { const nx = P[i + 1], junto = /[ABC]$/.test(l.g) && nx && parseInt(nx.g, 10) === parseInt(l.g, 10) && /[ABC]$/.test(nx.g); return t + l.s * ((/cada/.test(l.r) ? 60 : 40) + (junto ? 10 : parseInt(l.d, 10) || 60)); }, 0) / 60;
+}
+/* Finais possíveis: quem precisa de cuidado fica só no leve; do intermediário em diante, o leve sai */
+const finaisDe = c => FINAIS.filter(f => f.niv <= c.nivel && (c.suave ? f.leve : (c.nivel === 0 || !f.leve)));
+
+/* Sessão de força (blocos A e B) */
+function montarForca(bloco, sel, codMet, c, k) {
+  const m = METODOS[codMet], n = c.nivel, us = [], pega = b => { const id = escolher(nivelDe(b, n), c, us); if (id) us.push(id); return id; };
+  const pos = Math.max(0, m.niv.indexOf(n)), nv = s => { const p = String(s).split('|'); return p[Math.min(p.length === m.niv.length ? pos : n, p.length - 1)]; };
+  const base = sel.princ.map(pega).filter(Boolean);
+  const nComp = { 30: bloco === 'A' ? 0 : 1, 45: bloco === 'A' ? 1 : 2, 60: 9 }[c.minutos];
+  const comp = sel.comp.slice(0, nComp == null ? 9 : nComp).map(pega).filter(Boolean);
+  let org = m.org, pot = null, nota = '';
+  if (org === 'contraste') {
+    pot = (POTENCIA[EX[base[0]].g] || []).find(p => podeUsar(p, c)) || null;
+    if (!pot) {   // procura outro exercício base que tenha par rápido possível e o coloca em primeiro
+      const i = base.findIndex(b => (POTENCIA[EX[b].g] || []).some(p => podeUsar(p, c)));
+      if (i > 0) { base.unshift(base.splice(i, 1)[0]); pot = POTENCIA[EX[base[0]].g].find(p => podeUsar(p, c)); }
+      else { org = 'retas'; nota = 'Aqui, sem movimento de potência adequado ao caso, a base fica em séries retas.'; }
+    }
+  }
+  let sb = Number(nv(m.base[0])), sc = Number(nv(m.comp[0]));
+  const repsFixas = /,/.test(nv(m.base[1]));
+  if (!repsFixas) sb = Math.max(2, sb + (c.volume || 0));
+  if (c.minutos === '30') { if (!repsFixas) sb = Math.min(sb, 3); sc = Math.min(sc, 2); }
+  const linha = (g, id, tipo) => {
+    const core = EX[id].g === 'core', L = tipo === 'base' ? [sb, nv(m.base[1]), nv(m.base[2]), m.notaBase] : [sc, nv(m.comp[1]), nv(m.comp[2]), m.notaComp];
+    const nb = enxuto ? 1 : m.nBase;
+    if (tipo === 'base' && nb && org !== 'circuito' && org !== 'pares' && base.indexOf(id) >= nb) { L[0] = enxuto ? 2 : 3; L[1] = enxuto ? '8 a 10' : '6 a 8'; L[2] = enxuto ? '60 s' : '90 s'; L[3] = ''; }
+    let r = L[1], nt = L[3] || '';
+    if (org === 'circuito') L[0] = sb;
+    if (core) { r = { prancha: '20 a 30 s|30 a 40 s|40 a 60 s', pranchalateral: '15 a 20 s cada|20 a 30 s cada|30 a 40 s cada', fazendeiro: '20 a 30 m', deadbug: '6 a 8 cada lado', birddog: '6 a 8 cada lado', pallof: '8 a 10 cada lado' }[id]; r = nivelDe(r, n); nt = ''; }
+    else if (/uni$|^terraunihalter|^afundo|^passada|^bulgaro|^stepup|^coice|^abducao/.test(id)) r += ' cada lado';
+    const dor = c.limites.find(x => ({ joelho: ['agach', 'uni'], lombar: ['terra', 'hip', 'remada'], ombro: ['supino', 'vert', 'triceps'], quadril: ['agach', 'hip', 'terra'], cervical: ['supino', 'vert'] }[x] || []).indexOf(EX[id].g) >= 0);
+    if (dor) nt += (nt ? '. ' : '') + 'Só na amplitude sem dor (' + rotulo('limites', dor).toLowerCase() + ')';
+    return { g, ex: id, s: L[0], r, d: L[2], n: nt };
+  };
+  const montar = () => {
+  const P = [];
+  if (org === 'pares') {
+    const pares = (L, tipo, ini) => L.forEach((id, i) => P.push(linha((ini + Math.floor(i / 2)) + (L.length % 2 && i === L.length - 1 ? '' : 'AB'[i % 2]), id, tipo)));
+    pares(base, 'base', 1); pares(comp, 'comp', 1 + Math.ceil(base.length / 2));
+    P.forEach(l => { if (!/[AB]$/.test(l.g)) l.d = '60 a 90 s'; });
+  } else if (org === 'triset') {
+    base.forEach((id, i) => P.push(linha(String(i + 1), id, 'base')));
+    comp.forEach((id, i) => P.push(linha(comp.length > 1 ? (base.length + 1 + Math.floor(i / 3)) + 'ABC'[i % 3] : String(base.length + 1), id, 'comp')));
+  } else if (org === 'circuito') {
+    base.concat(comp).forEach((id, i) => P.push(linha(String(i + 1), id, i < base.length ? 'base' : 'comp')));
+  } else if (org === 'contraste') {
+    base.forEach((id, i) => {
+      if (i === 0) { P.push(linha('1A', id, 'base')); P.push({ g: '1B', ex: pot, s: Number(m.pot[0]), r: m.pot[1], d: '120 s', n: 'Rápido e com qualidade' }); P[0].d = '20 s antes do 1B'; }
+      else { const l = linha(String(i + 1), id, 'base'); l.s = enxuto ? 2 : 3; l.r = n === 2 ? '6 a 8' : '8'; if (/uni$|halter$|^bulgaro|^stepup/.test(id) && /cada lado$/.test(linha('', id, 'base').r)) l.r += ' cada lado'; l.d = '90 s'; P.push(l); }
+    });
+    comp.forEach((id, i) => P.push(linha(String(base.length + 1 + i), id, 'comp')));
+  } else base.concat(comp).forEach((id, i) => P.push(linha(String(i + 1), id, i < base.length ? 'base' : 'comp')));
+
+  return P;
+  };
+  // Cabe no tempo do aluno? Primeiro saem complementares (os de menor prioridade), depois séries da base.
+  let enxuto = false, P = montar(); const alvo = ALVO_MIN[c.minutos] || 38;
+  while (duracao(P) > alvo && comp.length > 1) { comp.pop(); P = montar(); }
+  while (duracao(P) > alvo && !repsFixas && sb > 3) { sb--; P = montar(); }
+  while (duracao(P) > alvo && comp.length) { comp.pop(); P = montar(); }
+  if (duracao(P) > alvo + 2) { enxuto = true; P = montar(); }   // método só no 1º exercício base; os outros ficam em 2 séries simples
+
+  const fins = finaisDe(c);
+  let metab = null;
+  for (let i = 0; i < fins.length && !metab; i++) {
+    const f = fins[(k + i) % fins.length], itens = doseItens(f.itens, c);
+    if (itens.length) metab = { cod: f.id, tipo: f.tipo, nome: f.nome, tempo: nivelDe(TEMPO_FINAL, n), formato: f.formato, itens };
+  }
+  return { cod: sel.id + '-' + NIV_COD[n] + '-' + codMet, bloco, nome: sel.nome, metodo: m.nome, como: m.como + (nota ? ' ' + nota : ''), min: 5 * Math.round((Math.round(duracao(P)) + (c.minutos === '30' ? 12 : 20)) / 5),
+    mob: filtraPartes(PARTES['mob' + bloco], c).slice(0, c.minutos === '30' ? 2 : 3), ativ: filtraPartes(PARTES['ativ' + bloco], c).slice(0, c.minutos === '30' ? 1 : 2), princ: P, metab, calma: filtraPartes(PARTES['calma' + bloco], c) };
+}
+/* Sessão metabólica (bloco C): modelo principal + metabólico final em outro formato */
+function montarC(mod, c, k) {
+  const n = c.nivel, itens = doseItens(mod.itens, c);
+  const fins = finaisDe(c).filter(f => f.tipo !== mod.tipo);
+  const f = fins.length ? fins[k % fins.length] : FINAIS[0], fi = doseItens(f.itens, c);
+  return { cod: mod.id + '-' + NIV_COD[n], bloco: 'C', nome: mod.nome, metodo: mod.tipo, como: mod.formato, min: 5 * Math.round((Number(nivelDe(mod.dur, n)) + (c.minutos === '30' ? 14 : 20)) / 5),
+    mob: filtraPartes(PARTES.mobC, c).slice(0, c.minutos === '30' ? 2 : 3), ativ: filtraPartes(PARTES.ativC, c).slice(0, c.minutos === '30' ? 1 : 2),
+    princ: itens.map(([ex, r], i) => ({ g: String(i + 1), ex, s: 0, r, d: '', n: '' })), tempo: nivelDe(mod.dur, n) + ' min',
+    metab: { cod: f.id, tipo: f.tipo, nome: f.nome, tempo: nivelDe(TEMPO_FINAL, n), formato: f.formato, itens: fi }, calma: filtraPartes(PARTES.calmaC, c) };
+}
+/* x: { id, anam, nivel, num (número que o aluno vê), giro (posição no rodízio do banco), volume (-1, 0, +1) } */
+function gerarSerie(x) {
+  const a = x.anam, c = { nivel: x.nivel, local: a.local || 'completa', limites: a.limites || [], minutos: String(a.minutos || '60'), suave: cuidadoAlto(a), volume: x.volume || 0 };
+  const gasto = a.objetivo === 'emagrecer' || a.objetivo === 'condic', seed = semente_(x.id), k = x.giro || 0;
+  const ordem = ORDEM_METODOS[c.nivel][gasto ? 'gasto' : 'padrao'];
+  const met = c.suave ? 'BAS' : ordem[k % ordem.length];
+  // Primeira série de iniciante ou de quem tem insegurança: máquinas primeiro
+  const maquinas = c.local === 'completa' && (c.nivel === 0 || (a.objecoes || []).some(o => o === 'inseguranca' || o === 'aparelhos'));
+  const sel = (b, d) => { const L = SELECOES[b]; return L[((maquinas ? 1 : seed) + k * 3 + d) % L.length]   /* passo 3 em 8: não repete seleção em meses seguidos */; };
+  const modC = d => {
+    const teto = { 30: 18, 45: 24 }[c.minutos] || 99, L = MODELOS_C.filter(m => m.niv <= c.nivel && m.niv >= c.nivel - 1 && Number(nivelDe(m.dur, c.nivel)) <= teto && (!c.suave || m.leve) && doseItens(m.itens, c).length >= Math.min(2, m.itens.length));
+    return (L.length ? L : MODELOS_C)[(seed + k * 5 + d) % (L.length || 1)];
+  };
+  const f = Number(a.freq) || 3, A = d => montarForca('A', sel('A', d), met, c, seed + k * 3 + d), B = d => montarForca('B', sel('B', d), met, c, seed + k * 3 + d + 2), C = d => montarC(modC(d), c, seed + k + d);
+  const sess = f <= 2 ? [A(0), B(0)] : f === 3 ? [A(0), B(0), C(0)] : f === 4 && !gasto ? [A(0), B(0), A(4), B(4)] : [A(0), B(0), C(0), A(4), B(4)];
+  return { num: x.num, nivel: c.nivel, metodo: met, metodoNome: METODOS[met].nome, como: METODOS[met].como, freq: f, sessoes: sess };
+}
+/* Lista completa do banco (para a direção consultar) */
+function listarBanco(filtro) {
+  const L = [], f = filtro || {};
+  [0, 1, 2].forEach(n => {
+    if (f.nivel != null && f.nivel !== '' && Number(f.nivel) !== n) return;
+    ['A', 'B'].forEach(b => { if (!f.bloco || f.bloco === b) SELECOES[b].forEach(s => Object.keys(METODOS).forEach(m => { if (METODOS[m].niv.indexOf(n) >= 0) L.push({ cod: s.id + '-' + NIV_COD[n] + '-' + m, bloco: b, nivel: n, nome: s.nome, metodo: METODOS[m].nome }); })); });
+    if (!f.bloco || f.bloco === 'C') MODELOS_C.forEach(m => { if (m.niv <= n) L.push({ cod: m.id + '-' + NIV_COD[n], bloco: 'C', nivel: n, nome: m.nome, metodo: m.tipo }); });
+  });
+  return L;
+}
+function abrirDoBanco(cod) {
+  const [s, nv, m] = cod.split('-'), c = { nivel: NIV_COD.indexOf(nv), local: 'completa', limites: [], minutos: '60', suave: false };
+  if (s[0] === 'C') return montarC(MODELOS_C.find(x => x.id === s), c, Number(s.slice(1)));
+  return montarForca(s[0], SELECOES[s[0]].find(x => x.id === s), m, c, Number(s[1]) + (METODOS[m] ? Object.keys(METODOS).indexOf(m) : 0));
+}
+
+/* ---------- Regras de acesso e fluxo ----------
+   io: { ler(aba), inserir(aba, obj), mudar(aba, id, patch), apagar(aba, campo, valor), hoje(), agora(), ms(), id(), assinar(txt), hash(txt), trava(fn), tentativas(chave), erroTentativa(chave), zerarTentativas(chave), pinDirecaoHash() } */
+function criarNucleo(io) {
+  const erro = t => { throw new Error(t); };
+  const digitos = t => String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+  const txt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+  const J = s => { try { return JSON.parse(s || '{}'); } catch (e) { return {}; } };
+  const lista = (v, campo) => (Array.isArray(v) ? v : []).filter(x => ANAM[campo].some(o => o[0] === x));
+  const um = (v, campo) => ANAM[campo].some(o => o[0] === String(v)) ? String(v) : erro('Falta responder: ' + { objetivo: 'objetivo', nivel: 'nível', tempo: 'tempo de treino', local: 'onde treina', freq: 'vezes por semana', minutos: 'tempo por treino' }[campo] + '.');
+  const dif = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
+  const conf = () => { const o = { renovacao: 'auto' }; io.ler('Config').forEach(r => { o[r.id] = r.valor; }); return o; };
+
+  const token = (tipo, id, chave) => { const b = tipo + '.' + id + '.' + (io.ms() + REGRAS.HORAS_SESSAO * 36e5); return b + '.' + io.assinar(b + '|' + chave); };
+  const abrir = (t, tipo, chaveDe) => {
+    const p = String(t || '').split('.'); if (p.length < 4 || p[0] !== tipo || Number(p[2]) < io.ms()) erro('SESSAO');
+    const chave = chaveDe(p[1]); if (!chave || io.assinar(p.slice(0, 3).join('.') + '|' + chave) !== p.slice(3).join('.')) erro('SESSAO');
+    return p[1];
+  };
+  const alunoPor = id => io.ler('Alunos').find(a => a.id === id);
+  const doAluno = t => { const id = abrir(t, 'A', i => (alunoPor(i) || {}).pin); return alunoPor(id); };
+  const direcao = t => { abrir(t, 'D', () => io.pinDirecaoHash()); };
+  const series = id => io.ler('Series').filter(s => s.aluno === id);
+  const ativa = id => series(id).filter(s => s.situacao === 'ativa').pop();
+  const proposta = id => series(id).filter(s => s.situacao === 'proposta').pop();
+  const treinosDe = id => io.ler('Treinos').filter(r => r.aluno === id);
+  const pinOk = p => /^\d{4,6}$/.test(String(p)) || erro('O PIN precisa ter de 4 a 6 números.');
+
+  function progresso(s, treinos) {
+    const L = treinos.filter(t => t.serie === s.id), ok = L.filter(t => t.completo === 'Sim').length, dias = dif(s.inicio, io.hoje());
+    return { feitos: ok, meta: REGRAS.MIN_TREINOS, dias, minDias: REGRAS.MIN_DIAS, pode: ok >= REGRAS.MIN_TREINOS && dias >= REGRAS.MIN_DIAS, faltamDias: Math.max(0, REGRAS.MIN_DIAS - dias) };
+  }
+  // próxima sessão = a que vem depois da última feita nesta série
+  function proxima(s, plano, treinos) { const L = treinos.filter(t => t.serie === s.id); return L.length ? (Number(L[L.length - 1].sessao) + 1) % plano.sessoes.length : 0; }
+  function ultimasCargas(treinos) { const o = {}; treinos.forEach(t => { const c = J(t.cargas); Object.keys(c).forEach(k => { o[k] = c[k]; }); }); return o; }
+  function evolucao(treinos) { const o = {}; treinos.forEach(t => { const c = J(t.cargas); Object.keys(c).forEach(k => { (o[k] = o[k] || { ini: c[k], max: 0, vezes: 0 }).fim = c[k]; o[k].max = Math.max(o[k].max, c[k]); o[k].vezes++; }); }); return o; }
+  const recadosDe = (a) => io.ler('Recados').filter(r => r.para === '*' ? r.data >= a.criado : r.para === a.id).map(r => ({ id: r.id, data: r.data, texto: r.texto, meu: r.para !== '*' })).reverse().slice(0, 30);
+
+  function criarSerie(al, situacao, extra) {
+    const x = Object.assign({ num: 1, giro: 0, nivel: Number(al.nivel), volume: 0, motivo: 'Primeira série' }, extra);
+    const plano = gerarSerie({ id: al.id, anam: J(al.anamnese), nivel: x.nivel, num: x.num, giro: x.giro, volume: x.volume });
+    const s = { id: io.id(), aluno: al.id, num: x.num, situacao, inicio: situacao === 'ativa' ? io.hoje() : '', criada: io.hoje(), nivel: x.nivel, passo: x.passo || 0, giro: x.giro, volume: x.volume, motivo: x.motivo, plano: JSON.stringify(plano), fechamento: '' };
+    io.inserir('Series', s); return s;
+  }
+  function trocarAtiva(al, nova) {
+    const at = ativa(al.id); if (at && at.id !== nova.id) io.mudar('Series', at.id, { situacao: 'encerrada' });
+    io.mudar('Series', nova.id, { situacao: 'ativa', inicio: io.hoje() });
+    io.mudar('Alunos', al.id, { situacao: 'ativo', nivel: nova.nivel });
+  }
+
+  return {
+    /* público */
+    enviarAnamnese(d) {
+      d = d || {}; if (d.site) erro('Não foi possível enviar.');         // campo invisível contra robôs
+      const nome = txt(d.nome, 80), tel = digitos(d.tel), idade = Math.floor(Number(d.idade));
+      if (nome.length < 3) erro('Escreva seu nome.');
+      if (tel.length < 10 || tel.length > 11) erro('Confira o WhatsApp com DDD.');
+      if (!(idade >= 12 && idade <= 100)) erro('Confira a idade.');
+      pinOk(d.pin); if (!d.aceite) erro('É preciso autorizar o uso das respostas para montar o treino.');
+      const a = { idade, objetivo: um(d.objetivo, 'objetivo'), nivel: um(d.nivel, 'nivel'), tempo: um(d.tempo, 'tempo'), local: um(d.local, 'local'), freq: um(d.freq, 'freq'), minutos: um(d.minutos, 'minutos'),
+        limites: lista(d.limites, 'limites'), limitesTxt: txt(d.limitesTxt, 400), saude: lista(d.saude, 'saude'), saudeTxt: txt(d.saudeTxt, 400), objecoes: lista(d.objecoes, 'objecoes'), objecoesTxt: txt(d.objecoesTxt, 400), detalhe: txt(d.detalhe, 400) };
+      return io.trava(() => {
+        if (io.ler('Alunos').some(x => digitos(x.tel) === tel)) erro('Este WhatsApp já tem cadastro. Entre com seu PIN ou fale com a equipe.');
+        const id = io.id(), al = { id, nome, tel, pin: io.hash(id + ':' + d.pin), situacao: 'analise', criado: io.hoje(), nivel: nivelSeguro(a), anamnese: JSON.stringify(a), aceite: io.agora(), obs: '' };
+        io.inserir('Alunos', al); criarSerie(al, 'proposta');
+        return { token: token('A', id, al.pin) };
+      });
+    },
+    entrar(tel, pin) {
+      tel = digitos(tel); if (io.tentativas('a' + tel) >= 6) erro('Muitas tentativas. Espere 15 minutos.');
+      const al = io.ler('Alunos').find(a => digitos(a.tel) === tel);
+      if (!al || io.hash(al.id + ':' + pin) !== al.pin) { io.erroTentativa('a' + tel); erro('WhatsApp ou PIN não conferem.'); }
+      io.zerarTentativas('a' + tel); return { token: token('A', al.id, al.pin) };
+    },
+    entrarDirecao(pin) {
+      if (io.tentativas('dir') >= 6) erro('Muitas tentativas. Espere 15 minutos.');
+      const h = io.pinDirecaoHash(); if (!h || io.hash('dir:' + pin) !== h) { io.erroTentativa('dir'); erro('Senha não confere.'); }
+      io.zerarTentativas('dir'); return { token: token('D', 'dir', h) };
+    },
+
+    /* aluno */
+    painel(t) {
+      const al = doAluno(t), a = { nome: al.nome, situacao: al.situacao, recados: al.situacao === 'analise' ? [] : recadosDe(al), regras: { min: REGRAS.MIN_TREINOS, dias: REGRAS.MIN_DIAS } };
+      if (al.situacao !== 'ativo') return a;
+      const s = ativa(al.id); if (!s) return a;
+      const tr = treinosDe(al.id), plano = J(s.plano);
+      a.serie = { id: s.id, num: Number(s.num), inicio: s.inicio, plano }; a.prog = progresso(s, tr); a.prox = proxima(s, plano, tr); a.cargas = ultimasCargas(tr); a.evolucao = evolucao(tr);
+      a.novaEmAnalise = !!proposta(al.id); a.hojeFeito = tr.some(x => x.data === io.hoje());
+      a.historico = tr.slice(-40).reverse().map(x => ({ id: x.id, data: x.data, nome: x.nome, bloco: x.bloco, completo: x.completo === 'Sim', esforco: x.esforco, dor: x.dor }));
+      a.total = tr.filter(x => x.completo === 'Sim').length; a.lim = J(al.anamnese).limites || []; return a;
+    },
+    concluirTreino(t, d) {
+      const al = doAluno(t); if (al.situacao !== 'ativo') erro('Seu acesso está pausado. Fale com o Pedro.');
+      return io.trava(() => {
+        const s = ativa(al.id); if (!s || s.id !== d.serie) erro('Sua série mudou. Abra o app de novo.');
+        if (treinosDe(al.id).some(x => x.data === io.hoje())) erro('O treino de hoje já está registrado.');
+        const p = J(s.plano), i = Number(d.sessao), se = p.sessoes[i]; if (!se) erro('Treino não encontrado.');
+        const ids = se.princ.map(l => l.ex).concat(se.metab.itens.map(x => x[0]));
+        const feitos = new Set((d.feitos || []).filter(k => Number(k) >= 0 && Number(k) < ids.length).map(Number)).size, cargas = {};
+        Object.keys(d.cargas || {}).forEach(k => { const v = Number(String(d.cargas[k]).replace(',', '.')); if (ids.indexOf(k) >= 0 && v > 0 && v < 1000) cargas[k] = v; });
+        const completo = feitos / ids.length >= REGRAS.PCT_COMPLETO;
+        io.inserir('Treinos', { id: io.id(), aluno: al.id, serie: s.id, data: io.hoje(), sessao: i, nome: se.nome, bloco: se.bloco, completo: completo ? 'Sim' : 'Parcial', feitos: feitos + '/' + ids.length,
+          esforco: ['leve', 'certo', 'pesado'].indexOf(d.esforco) >= 0 ? d.esforco : '', dor: ANAM.limites.some(o => o[0] === d.dor) || d.dor === 'outra' ? d.dor : '', comentario: txt(d.comentario, 300), cargas: JSON.stringify(cargas) });
+        return { completo };
+      });
+    },
+    desfazerHoje(t) {
+      const al = doAluno(t);
+      return io.trava(() => { const r = treinosDe(al.id).find(x => x.data === io.hoje()); if (!r) erro('Não há treino registrado hoje.'); io.apagar('Treinos', 'id', r.id); return true; });
+    },
+    /* Fechamento da série: é aqui que a evolução decide o próximo estímulo */
+    fecharSerie(t, d) {
+      const al = doAluno(t); if (al.situacao !== 'ativo') erro('Seu acesso está pausado. Fale com o Pedro.');
+      return io.trava(() => {
+        const s = ativa(al.id), pr = s && progresso(s, treinosDe(al.id)); if (!s || !pr.pode) erro('Ainda não é hora de trocar a série.');
+        if (proposta(al.id)) erro('Sua nova série já está em análise.');
+        const ev = ['sim', 'parte', 'nao'].indexOf(d.evoluiu) >= 0 ? d.evoluiu : erro('Conte se as cargas evoluíram.'), sent = ['sobrou', 'certo', 'passou'].indexOf(d.sentiu) >= 0 ? d.sentiu : erro('Conte como o corpo respondeu.');
+        const dor = lista(d.dor, 'limites'), saude = !!d.saude, a = J(al.anamnese), n = Number(s.nivel);
+        if (d.dor == null) erro('Conte se sentiu alguma dor.');
+        io.mudar('Series', s.id, { fechamento: JSON.stringify({ evoluiu: ev, sentiu: sent, dor, saude, comentario: txt(d.comentario, 400), data: io.hoje() }) });
+        const novos = dor.filter(x => (a.limites || []).indexOf(x) < 0);
+        if (novos.length) { a.limites = (a.limites || []).concat(novos); al.anamnese = JSON.stringify(a); io.mudar('Alunos', al.id, { anamnese: al.anamnese }); }
+        // evoluiu: sobe um passo (mais volume). Não evoluiu: muda o estímulo na mesma exigência. Passou do ponto: volume menor.
+        let passo = Number(s.passo) + (ev === 'sim' && sent !== 'passou' ? 1 : 0), volume = sent === 'passou' ? -1 : (ev === 'sim' ? 1 : 0), nivel = n, motivo = ev === 'sim' ? 'Evoluiu a carga: novo estímulo com mais volume' : 'Carga ainda estável: novo estímulo na mesma exigência';
+        if (sent === 'passou') motivo = 'Sentiu que passou do ponto: novo estímulo com menos volume';
+        let sobe = false; if (n < 2 && passo >= REGRAS.SERIES_POR_NIVEL[n] && !cuidadoAlto(a)) { sobe = true; nivel = n + 1; passo = 0; volume = 0; motivo = 'Pronto para o nível ' + NIVEIS[nivel].toLowerCase() + ', se você concordar'; }
+        const dorTreino = [...new Set(treinosDe(al.id).filter(x => x.serie === s.id && x.dor).map(x => rotulo('limites', x.dor).toLowerCase()))];
+        const segura = dorTreino.length > 0 || conf().renovacao !== 'auto' || dor.length > 0 || saude || cuidadoAlto(a) || sobe;
+        if (dor.length) motivo += '. Relatou dor: ' + dor.map(x => rotulo('limites', x).toLowerCase()).join(', '); if (dorTreino.length) motivo += '. Dor registrada nos treinos: ' + dorTreino.join(', '); if (saude) motivo += '. Avisou mudança na saúde';
+        const nova = criarSerie(al, 'proposta', { num: Number(s.num) + 1, giro: Number(s.giro) + 1, nivel, passo, volume, motivo });
+        if (!segura) trocarAtiva(al, nova);
+        return { liberada: !segura };
+      });
+    },
+
+    /* direção */
+    dirCarregar(t) {
+      direcao(t); const S = io.ler('Series'), T = io.ler('Treinos'), hoje = io.hoje();
+      return { conf: conf(), recados: io.ler('Recados').slice().reverse().slice(0, 40), alunos: io.ler('Alunos').map(al => {
+        const a = J(al.anamnese), tr = T.filter(x => x.aluno === al.id), s = S.filter(x => x.aluno === al.id && x.situacao === 'ativa').pop(), pend = S.some(x => x.aluno === al.id && x.situacao === 'proposta'), u = tr[tr.length - 1];
+        const parado = al.situacao === 'ativo' && s ? dif(u && u.data > s.inicio ? u.data : s.inicio, hoje) : 0;
+        return { id: al.id, nome: al.nome, tel: al.tel, situacao: al.situacao, criado: al.criado, nivel: Number(al.nivel), pendente: pend, vermelho: cuidadoAlto(a) || false, objetivo: rotulo('objetivo', a.objetivo), prog: s ? progresso(s, tr) : null, serie: s ? Number(s.num) : 0, ultimo: u ? u.data : '', parado, dor: u && u.dor ? u.dor : '' };
+      }) };
+    },
+    dirAluno(t, id) {
+      direcao(t); const al = alunoPor(id) || erro('Aluno não encontrado.'), a = J(al.anamnese), f = s => s && ({ id: s.id, num: Number(s.num), nivel: Number(s.nivel), motivo: s.motivo, inicio: s.inicio, plano: J(s.plano) }), s = ativa(id), tr = treinosDe(id);
+      return { id, nome: al.nome, tel: al.tel, situacao: al.situacao, criado: al.criado, nivel: Number(al.nivel), obs: al.obs, anam: a, alertas: alertasAnamnese(a), dicas: (a.objecoes || []).map(o => DICAS_OBJECAO[o]).filter(Boolean), ativa: f(s), proposta: f(proposta(id)), prog: s ? progresso(s, tr) : null,
+        treinos: tr.slice(-30).reverse().map(x => ({ data: x.data, nome: x.nome, bloco: x.bloco, completo: x.completo, feitos: x.feitos, esforco: x.esforco, dor: x.dor, comentario: x.comentario, cargas: J(x.cargas) })), fechamentos: series(id).filter(x => x.fechamento).map(x => Object.assign({ num: Number(x.num) }, J(x.fechamento))).reverse() };
+    },
+    dirRefazer(t, id, nivel) {            // monta outra proposta, no nível escolhido
+      direcao(t); return io.trava(() => {
+        const al = alunoPor(id) || erro('Aluno não encontrado.'), p = proposta(id), at = ativa(id), n = Math.max(0, Math.min(2, Number(nivel)));
+        const base = p || at || {}, igual = p && Number(p.nivel) === n;
+        if (p) io.apagar('Series', 'id', p.id);
+        // mesmo nível = quer outra opção: avança no rodízio; nível diferente = mantém o número
+        criarSerie(al, 'proposta', { num: Number(base.num || 0) + (p ? 0 : 1), giro: Number(base.giro || 0) + (!p || igual ? 1 : 0), nivel: n, passo: 0, motivo: p ? 'Refeita por você' : 'Nova série pedida por você' });
+        return true;
+      });
+    },
+    dirTrocar(t, serieId, i, k, novo) {   // troca um exercício da parte principal
+      direcao(t); return io.trava(() => {
+        const s = io.ler('Series').find(x => x.id === serieId) || erro('Série não encontrada.'), p = J(s.plano), l = p.sessoes[i] && p.sessoes[i].princ[k];
+        if (!l || !EX[novo]) erro('Exercício não encontrado.'); l.ex = novo; io.mudar('Series', s.id, { plano: JSON.stringify(p) }); return true;
+      });
+    },
+    dirLiberar(t, id, conferi) {
+      direcao(t); return io.trava(() => {
+        const al = alunoPor(id) || erro('Aluno não encontrado.'), p = proposta(id) || erro('Não há série para liberar.');
+        if (cuidadoAlto(J(al.anamnese)) && !conferi) erro('Confirme que você conferiu a condição de saúde.');
+        trocarAtiva(al, p); return true;
+      });
+    },
+    dirSituacao(t, id, pausar) { direcao(t); return io.trava(() => { io.mudar('Alunos', id, { situacao: pausar ? 'pausado' : (ativa(id) ? 'ativo' : 'analise') }); return true; }); },
+    dirObs(t, id, obs) { direcao(t); return io.trava(() => { io.mudar('Alunos', id, { obs: txt(obs, 1000) }); return true; }); },
+    dirNovoPin(t, id) { direcao(t); return io.trava(() => { const p = String(1000 + io.sorte(9000)); io.mudar('Alunos', id, { pin: io.hash(id + ':' + p) }); return p; }); },
+    dirExcluir(t, id) { direcao(t); return io.trava(() => { ['Treinos', 'Series'].forEach(n => io.apagar(n, 'aluno', id)); io.apagar('Recados', 'para', id); io.apagar('Alunos', 'id', id); return true; }); },
+    dirRecado(t, para, texto) { direcao(t); texto = txt(texto, 600); if (!texto) erro('Escreva o recado.'); if (para !== '*' && !alunoPor(para)) erro('Aluno não encontrado.'); return io.trava(() => { io.inserir('Recados', { id: io.id(), data: io.hoje(), para, texto }); return true; }); },
+    dirApagarRecado(t, id) { direcao(t); return io.trava(() => { io.apagar('Recados', 'id', id); return true; }); },
+    dirConfig(t, valor) { direcao(t); if (['auto', 'ok'].indexOf(valor) < 0) erro('Opção inválida.'); return io.trava(() => { if (io.ler('Config').some(r => r.id === 'renovacao')) io.mudar('Config', 'renovacao', { valor }); else io.inserir('Config', { id: 'renovacao', valor }); return true; }); }
+  };
+}
+const ABAS_DADOS = {
+  Alunos: ['id', 'nome', 'tel', 'situacao', 'nivel', 'criado', 'obs', 'anamnese', 'aceite', 'pin'],
+  Series: ['id', 'aluno', 'num', 'situacao', 'inicio', 'criada', 'nivel', 'passo', 'giro', 'volume', 'motivo', 'fechamento', 'plano'],
+  Treinos: ['id', 'aluno', 'serie', 'data', 'sessao', 'nome', 'bloco', 'completo', 'feitos', 'esforco', 'dor', 'comentario', 'cargas'],
+  Recados: ['id', 'data', 'para', 'texto'],
+  Config: ['id', 'valor']
+};

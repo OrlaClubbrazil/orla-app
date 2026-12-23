@@ -1,0 +1,66 @@
+/**
+ * ORLA CONSULTORIA · dados na planilha
+ * Projeto Apps Script com 3 arquivos: Codigo.gs (este), Banco.gs (= banco.js) e Nucleo.gs (= nucleo.js).
+ * 1ª vez: rode instalar(). A senha da direção aparece no registro de execução. Depois publique como App da Web
+ * (executar como: eu; acesso: qualquer pessoa) e coloque o endereço /exec em API_URL, no app.js.
+ */
+const FUSO = 'America/Sao_Paulo';
+const PUBLICAS = ['enviarAnamnese', 'entrar', 'entrarDirecao', 'painel', 'concluirTreino', 'desfazerHoje', 'fecharSerie',
+  'dirCarregar', 'dirAluno', 'dirRefazer', 'dirTrocar', 'dirLiberar', 'dirSituacao', 'dirObs', 'dirNovoPin', 'dirExcluir', 'dirRecado', 'dirApagarRecado', 'dirConfig'];
+
+function doGet() { return ContentService.createTextOutput('Orla Consultoria: servidor no ar.'); }
+function doPost(e) {
+  let r;
+  try {
+    const q = JSON.parse(e.postData.contents);
+    if (PUBLICAS.indexOf(q.fn) < 0) throw new Error('Pedido inválido.');
+    r = { ok: true, r: criarNucleo(io_())[q.fn].apply(null, q.args || []) };
+  } catch (err) { r = { ok: false, erro: String(err.message || err) }; }
+  return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function instalar() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  Object.keys(ABAS_DADOS).forEach(n => {
+    const a = ss.getSheetByName(n) || ss.insertSheet(n), c = ABAS_DADOS[n];
+    a.getRange(1, 1, a.getMaxRows(), c.length).setNumberFormat('@');      // tudo como texto: a planilha não muda números nem datas
+    a.getRange(1, 1, 1, c.length).setValues([c]).setFontWeight('bold'); a.setFrozenRows(1);
+  });
+  segredo_();
+  return PropertiesService.getScriptProperties().getProperty('SENHA_DIRECAO') ? 'Pronto. A senha da direção continua a mesma.' : novaSenhaDirecao();
+}
+/** Rode para trocar a senha da direção. Derruba quem estiver logado como direção. */
+function novaSenhaDirecao() {
+  const s = String(parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 10), 16) % 900000 + 100000);
+  PropertiesService.getScriptProperties().setProperty('SENHA_DIRECAO', hmac_('dir:' + s));
+  Logger.log('Senha da direção: ' + s); return 'Senha da direção: ' + s;
+}
+function segredo_() {
+  const p = PropertiesService.getScriptProperties(); let s = p.getProperty('SEGREDO');
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); p.setProperty('SEGREDO', s); } return s;
+}
+function hmac_(t) { return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(t, segredo_())).replace(/=+$/, ''); }
+
+function io_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), cache = CacheService.getScriptCache(), memo = {};
+  const aba = n => ss.getSheetByName(n), ler = n => {
+    if (memo[n]) return memo[n].map(r => Object.assign({}, r));
+    const a = aba(n), c = ABAS_DADOS[n], u = a.getLastRow();
+    memo[n] = u < 2 ? [] : a.getRange(2, 1, u - 1, c.length).getDisplayValues().map(l => { const o = {}; c.forEach((k, i) => { o[k] = l[i]; }); return o; }).filter(o => o.id);
+    return memo[n].map(r => Object.assign({}, r));
+  };
+  const linhasOnde = (n, campo, v) => { const a = aba(n), u = a.getLastRow(); if (u < 2) return []; const L = []; a.getRange(2, ABAS_DADOS[n].indexOf(campo) + 1, u - 1, 1).getDisplayValues().forEach((l, i) => { if (l[0] === String(v)) L.push(i + 2); }); return L; };
+  // texto que começa com = + - @ ganha apóstrofo, para nunca virar fórmula
+  const seguro = v => { const s = String(v == null ? '' : v); return /^[=+\-@]/.test(s) ? "'" + s : s; };
+  return {
+    ler,
+    inserir: (n, o) => { const a = aba(n), c = ABAS_DADOS[n]; a.getRange(a.getLastRow() + 1, 1, 1, c.length).setNumberFormat('@').setValues([c.map(k => seguro(o[k]))]); delete memo[n]; },
+    mudar: (n, id, p) => { const l = linhasOnde(n, 'id', id)[0]; if (!l) return; Object.keys(p).forEach(k => aba(n).getRange(l, ABAS_DADOS[n].indexOf(k) + 1).setNumberFormat('@').setValue(seguro(p[k]))); delete memo[n]; },
+    apagar: (n, campo, v) => { linhasOnde(n, campo, v).reverse().forEach(l => aba(n).deleteRow(l)); delete memo[n]; },
+    hoje: () => Utilities.formatDate(new Date(), FUSO, 'yyyy-MM-dd'), agora: () => Utilities.formatDate(new Date(), FUSO, 'yyyy-MM-dd HH:mm'), ms: () => Date.now(),
+    id: () => 'i' + Utilities.getUuid().replace(/-/g, '').slice(0, 14), assinar: hmac_, hash: hmac_, sorte: n => parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 8), 16) % n,
+    trava: f => { const l = LockService.getScriptLock(); if (!l.tryLock(15000)) throw new Error('Muita gente usando agora. Tente de novo.'); try { Object.keys(memo).forEach(k => delete memo[k]); const r = f(); SpreadsheetApp.flush(); return r; } finally { l.releaseLock(); } },
+    tentativas: k => Number(cache.get('t_' + k) || 0), erroTentativa: k => cache.put('t_' + k, String(Number(cache.get('t_' + k) || 0) + 1), 900), zerarTentativas: k => cache.remove('t_' + k),
+    pinDirecaoHash: () => PropertiesService.getScriptProperties().getProperty('SENHA_DIRECAO') || ''
+  };
+}

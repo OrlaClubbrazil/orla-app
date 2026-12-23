@@ -4,3 +4,14 @@ Chamada dos professores e área do aluno (evolução nos exercícios base e bioi
 
 - `index.html`: tela do app, publicada pelo GitHub Pages.
 - `apps-script/`: código do Google Apps Script ligado à planilha "Chamada Orla" (conta orla.funcional). Os dados dos alunos ficam só na planilha, nunca neste repositório.
+
+## consultoria/
+
+App separado para alunos de consultoria em academia (`/orla-app/consultoria/`). Não usa a planilha nem o login do app do clube.
+
+- `banco.js`: exercícios (com figuras, limitações e cuidados), seleções dos blocos A/B/C, métodos e modelos metabólicos. `BANCO_STATUS` = `proposta` até a validação técnica.
+- `nucleo.js`: anamnese, motor que monta e troca a série, regras de acesso. Roda no Apps Script e na demonstração.
+- `apps-script/Codigo.gs`: ligação com a planilha. No projeto Apps Script, colar também `banco.js` (Banco.gs) e `nucleo.js` (Nucleo.gs) e rodar `instalar`.
+- `app.js`, `figuras.js`, `index.html`: tela. Com `API_URL` vazio, abre em demonstração com dados fictícios (`memoria.js`).
+- Testes: `node consultoria/testes/testar.js`.
+- Ao publicar mudança: subir juntos `VERSAO` (app.js), `version.json` e os `?v=` do `index.html`.
