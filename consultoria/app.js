@@ -1,5 +1,5 @@
 /* Tela da consultoria: aluno (avaliação, treino, progresso, recados) e direção (alunos, banco, recados, ajustes). */
-const API_URL = '';                    // endereço /exec do Apps Script. Vazio = demonstração com dados fictícios
+const API_URL = 'https://script.google.com/macros/s/AKfycbxqtFi9Za9Wcm9aRm1NChd9LNWIGMOYM42EWoHezyKLGUHkNiU_z-3LTGKkDSeFbIwK/exec';   // Apps Script da planilha Orla Consultoria. Vazio = demonstração com dados fictícios
 const WHATS = '5527999886423';         // WhatsApp que recebe as dúvidas
 const PROF = 'Pedro';
 const LINK = location.origin.indexOf('http') === 0 ? location.origin + location.pathname : '';
@@ -319,6 +319,6 @@ if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = demo.ana; S.modo = '
 inicio();
 
 /* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
-const VERSAO = '8';
+const VERSAO = '9';
 async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); location.replace(location.pathname + '?v=' + v); } } catch (e) { } }
 if (!DEMO) { conferirVersao(); document.addEventListener('visibilitychange', () => { if (!document.hidden) conferirVersao(); }); }
