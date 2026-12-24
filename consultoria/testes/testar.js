@@ -50,7 +50,7 @@ const an = { nome: 'Ana Teste', tel: '(27) 90000-0009', idade: 38, pin: '4321', 
 const { token } = N.enviarAnamnese(an); falha(() => N.enviarAnamnese(an), /já tem cadastro/); falha(() => N.enviarAnamnese({ ...an, tel: '27900000008', aceite: false }), /autorizar/);
 assert.strictEqual(N.painel(token).situacao, 'analise'); assert(/WhatsApp/.test(N.painel(token).recados[0].texto), 'boas-vindas na espera'); assert(!N.painel(token).serie);
 falha(() => N.dirCarregar(token), /SESSAO/); falha(() => N.painel(token + 'x'), /SESSAO/);
-const D = N.entrarDirecao('0000').token; falha(() => N.painel(D), /SESSAO/); falha(() => N.entrarDirecao('1111'), /não confere/);
+const D = N.entrarDirecao('0000').token; assert.equal(N.dirCarregar(D).conf.renovacao, 'ok', 'toda troca passa pelo Pedro por padrão'); N.dirConfig(D, 'auto'); falha(() => N.painel(D), /SESSAO/); falha(() => N.entrarDirecao('1111'), /não confere/);
 const id = N.dirCarregar(D).alunos[0].id; N.dirLiberar(D, id);
 const treinar = (tk, dias, todos = true, cargas) => { io.avancar(dias); const p = N.painel(tk), t = p.serie.plano.sessoes[p.prox], q = t.princ.length + t.metab.itens.length; return N.concluirTreino(tk, { serie: p.serie.id, sessao: p.prox, feitos: [...Array(todos ? q : 1).keys()], cargas: cargas || {}, esforco: 'certo' }); };
 assert(treinar(token, 0).completo); falha(() => treinar(token, 0), /já está registrado/); N.desfazerHoje(token); treinar(token, 0);

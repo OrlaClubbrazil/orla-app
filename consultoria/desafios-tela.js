@@ -84,7 +84,7 @@ function ligarDesafiosDir(a, ab) {
   if ($('#dl')) $('#dl').onclick = () => com($('#dl'), async () => { await api('dirDesafio', S.tk, x.id, true); await ab(); toast('Desafio liberado'); }); if ($('#de')) $('#de').onclick = () => com($('#de'), async () => { await api('dirDesafio', S.tk, x.id, false); await ab(); toast('Desafio encerrado'); });
 }
 /* protocolos para conferir, na aba Banco */
-const listaDesafiosDir = () => `<h2><span class="ci"></span>Desafios</h2>${Object.keys(DESAFIOS).map(k => `<button class="vx" data-dk="${k}">${fig(DESAFIOS[k].capa)}<span class="nm">${esc(DESAFIOS[k].nome)}<small>${esc(DESAFIOS[k].dias)} · ${esc(DESAFIOS[k].ritmo)}</small></span><span class="vgo"></span></button>`).join('')}<h2><span class="sq"></span>Treinos</h2>`;
+const listaDesafiosDir = () => `<h2><span class="ci"></span>Desafios${DESAFIOS_STATUS === 'proposta' ? ' <span class="tag y">em validação</span>' : ''}</h2>${Object.keys(DESAFIOS).map(k => `<button class="vx" data-dk="${k}">${fig(DESAFIOS[k].capa)}<span class="nm">${esc(DESAFIOS[k].nome)}<small>${esc(DESAFIOS[k].dias)} · ${esc(DESAFIOS[k].ritmo)}</small></span><span class="vgo"></span></button>`).join('')}<h2><span class="sq"></span>Treinos</h2>`;
 const EXEMPLOS = { abdomen: [20, 45, 90], flexoes: [6, 15, 30], barras: [0, 2, 6], agachamentos: [12, 25, 45], corrida5k: [0, 5, 10], mobilidade: [5] };
 function folhaProtocolo(k) {
   const D = DESAFIOS[k], E = EXEMPLOS[k]; let b = E[0];
