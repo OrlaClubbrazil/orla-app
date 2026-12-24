@@ -53,11 +53,17 @@ const figs = r => $$('[data-fx]', r).forEach((e, i) => { if (!e.firstChild && EX
 const fig = id => `<span class="vfig" data-fx="${esc(id)}"></span>`;
 const opcoes = (L, sel, multi) => L.map(([v, t, s]) => `<button type="button" class="op" data-v="${v}" aria-pressed="${multi ? sel.indexOf(v) >= 0 : sel === v}"><i></i><span>${esc(t)}${s ? `<small>${esc(s)}</small>` : ''}</span></button>`).join('');
 
+/* Decisão do Pedro (24/12/2026): toda troca de série passa por ele. O servidor no ar ainda nasce em "auto"; grava "ok" uma vez, quando a direção entra.
+   Depois disso vale o que estiver em Ajustes. Pode sair quando o Apps Script tiver o padrão novo do nucleo.js. */
+async function trocaComOk() {
+  if (guarda.get('trocaok') || !S.d) return;
+  try { if (S.d.conf.renovacao === 'auto') { await api('dirConfig', S.tk, 'ok'); S.d.conf.renovacao = 'ok'; toast('Toda troca de série agora espera o seu OK'); } guarda.set('trocaok', '1'); } catch (e) { }
+}
 async function inicio() {
   barraDemo(); const m = $('#app');
   if (!S.tk) return telaEntrada();
   m.innerHTML = topo() + '<p class="empty">Carregando…</p>';
-  try { if (S.modo === 'direcao') { S.d = await api('dirCarregar', S.tk); S.aba = S.aba || 'alunos'; telaDirecao(); } else { S.p = await api('painel', S.tk); S.aba = S.aba || 'treino'; telaAluno(); } }
+  try { if (S.modo === 'direcao') { S.d = await api('dirCarregar', S.tk); await trocaComOk(); S.aba = S.aba || 'alunos'; telaDirecao(); } else { S.p = await api('painel', S.tk); S.aba = S.aba || 'treino'; telaAluno(); } }
   catch (e) { if (e.message === 'SESSAO') return sair(); m.innerHTML = topo() + `<p class="empty">${esc(e.message)}</p><button class="btn" id="tn">Tentar de novo</button>`; $('#tn').onclick = inicio; }
 }
 
@@ -132,10 +138,10 @@ function telaAluno() {
 }
 function abaTreino() {
   const p = S.p, g = p.prog, L = p.serie.plano.sessoes, s = L[p.prox], f = Math.min(g.feitos, g.meta), r = p.recados[0], visto = guarda.get('rec'), reagiu = reacoes(p.fotos) > Number(guarda.get('fot') || 0);
-  const status = p.novaEmAnalise ? `Sua nova série está com o ${PROF}. Enquanto isso, continue nesta.` : g.pode ? '' : g.feitos >= g.meta ? `Treinos completos. A nova série abre em ${plural(g.faltamDias, 'dia', 'dias')}. Continue nesta e busque subir as cargas.` : `${f} de ${g.meta} treinos para a próxima série.`;
+  const status = p.novaEmAnalise ? `O ${PROF} vai analisar suas respostas com cuidado para planejar a próxima série. O retorno vem em até 2 dias. Enquanto isso, continue nesta.` : g.pode ? '' : g.feitos >= g.meta ? `Treinos completos. A nova série abre em ${plural(g.faltamDias, 'dia', 'dias')}. Continue nesta e busque subir as cargas.` : `${f} de ${g.meta} treinos para a próxima série.`;
   $('#main').innerHTML = `<h1>Oi, ${esc(prim(p.nome))}</h1><p class="sub" style="margin:0">Série ${p.serie.num} · ${esc(p.serie.plano.metodoNome)}</p>
     <div class="dots" style="grid-template-columns:repeat(${g.meta > 8 ? g.meta / 2 : 8},minmax(0,34px))" role="img" aria-label="${f} de ${g.meta} treinos">${[...Array(g.meta)].map((_, i) => `<i class="${i < f ? 'on' : ''}"></i>`).join('')}</div><p class="sub" style="margin:0;font-size:14px">${status}</p>
-    ${g.pode && !p.novaEmAnalise ? '<div class="nova"><b>Hora da nova série</b><p>Conte como foram as cargas e o corpo. São três perguntas.</p><button class="btn full" id="nova">Trocar minha série</button></div>' : ''}
+    ${g.pode && !p.novaEmAnalise ? `<div class="nova"><b>Hora da nova série</b><p>Conte como foram as cargas e o corpo. São três perguntas, e o ${PROF} usa suas respostas na próxima série.</p><button class="btn full" id="nova">Responder agora</button></div>` : ''}
     ${r && r.id !== visto ? `<div class="comoe" style="margin-top:14px">${comFoto(`<b>Recado do ${PROF}</b>${esc(r.texto)} <button class="link" id="li">Já li</button>`)}</div>` : ''}
     ${reagiu ? `<div class="comoe" style="margin-top:14px"><b>O ${PROF} respondeu à sua foto</b><button class="link" id="vf">Ver em Fotos</button></div>` : ''}
     <div class="hoje"><div class="tp">${fig(s.princ[0].ex)}<div><span class="bl ${s.bloco}">${s.bloco}</span><h3 style="margin-top:8px">${esc(s.nome)}</h3><p>${s.rot || BLOCOS[s.bloco]}<br>cerca de ${s.min} min</p></div></div>
@@ -201,11 +207,11 @@ function folhaFechar() {
     <p style="margin:14px 0 6px;font-weight:600">Como o corpo respondeu?</p>${chips('f2', [['sobrou', 'Sobrou energia'], ['certo', 'Na medida'], ['passou', 'Passou do ponto']])}
     <p style="margin:14px 0 6px;font-weight:600">Alguma dor que se repetiu?</p>${chips('f3', [['nao', 'Nenhuma'], ...ANAM.limites])}
     <button type="button" class="op" id="f4" aria-pressed="false" style="margin-top:14px"><i></i><span style="font-weight:400;font-size:15px">Algo mudou na minha saúde neste mês</span></button>
-    <label class="field"><span>Comentário (opcional)</span><textarea id="f5" maxlength="400" placeholder="Ex.: gostei do leg press, não gostei da corda"></textarea></label><div class="msg" id="fm"></div><button class="btn full" id="fs">Gerar minha nova série</button>`, (d, f) => {
+    <label class="field"><span>Comentário (opcional)</span><textarea id="f5" maxlength="400" placeholder="Ex.: gostei do leg press, não gostei da corda"></textarea></label><div class="msg" id="fm"></div><button class="btn full" id="fs">Enviar respostas</button>`, (d, f) => {
     const a = escolha(d, '#f1'), b = escolha(d, '#f2'); let dor = null, saude = false;
     $$('#f3 .chip', d).forEach(x => x.onclick = () => { const v = x.dataset.v; dor = v === 'nao' ? [] : (dor || []).indexOf(v) >= 0 ? dor.filter(y => y !== v) : (dor || []).concat(v); if (v !== 'nao' && !dor.length) dor = null; $$('#f3 .chip', d).forEach(y => y.setAttribute('aria-pressed', y.dataset.v === 'nao' ? !!dor && !dor.length : !!dor && dor.indexOf(y.dataset.v) >= 0)); });
     $('#f4', d).onclick = () => { saude = !saude; $('#f4', d).setAttribute('aria-pressed', saude); };
-    $('#fs', d).onclick = () => { if (!a.v || !b.v || !dor) { $('#fm', d).textContent = 'Responda as três perguntas.'; return; } com($('#fs', d), async () => { const r = await api('fecharSerie', S.tk, { evoluiu: a.v, sentiu: b.v, dor, saude, comentario: $('#f5', d).value }); f(); window.scrollTo(0, 0); toast(r.liberada ? 'Sua nova série está pronta' : `O ${PROF} vai conferir sua nova série`); inicio(); }, $('#fm', d)); };
+    $('#fs', d).onclick = () => { if (!a.v || !b.v || !dor) { $('#fm', d).textContent = 'Responda as três perguntas.'; return; } com($('#fs', d), async () => { const r = await api('fecharSerie', S.tk, { evoluiu: a.v, sentiu: b.v, dor, saude, comentario: $('#f5', d).value }); f(); window.scrollTo(0, 0); toast(r.liberada ? 'Sua nova série está pronta' : `Enviado. O ${PROF} vai analisar suas respostas`); inicio(); }, $('#fm', d)); };
   });
 }
 function abaProgresso() {
@@ -430,7 +436,7 @@ function dRecados() {
 }
 function dAjustes() {
   $('#main').innerHTML = `<h1>Ajustes</h1><h2><span class="sq"></span>Troca mensal de série</h2><p class="sub">Abre depois de 4 semanas e conforme os dias de treino do aluno: 2 por semana = 8 treinos, 3 = 12, 4 = 16 e 5 = 20. A primeira série sempre passa por você.</p>
-    ${opcoes([['auto', 'Automática, com trava', 'Libera na hora. Vem para você quando há dor, mudança na saúde, condição de saúde marcada ou subida de nível.'], ['ok', 'Sempre com meu OK', 'Toda série nova espera sua conferência.']], S.d.conf.renovacao)}
+    ${opcoes([['ok', 'Sempre com meu OK', 'Toda série nova espera sua conferência.'], ['auto', 'Automática, com trava', 'Libera na hora. Vem para você quando há dor, mudança na saúde, condição de saúde marcada ou subida de nível.']], S.d.conf.renovacao)}
     <h2><span class="ci"></span>Meta do mês e indicação</h2><div class="row"><label class="field" style="flex:1"><span>Check-ins no mês</span><input id="mm" type="tel" inputmode="numeric" maxlength="2" value="${esc(S.d.conf.metames)}"></label><label class="field" style="flex:1"><span>Amigos por mês grátis</span><input id="mi" type="tel" inputmode="numeric" maxlength="2" value="${esc(S.d.conf.indicacoes)}"></label></div><div class="msg" id="mx"></div><button class="btn out sm" id="ms">Salvar metas</button>
     <h2><span class="ci"></span>Planos e Pix</h2><p class="sub">${S.d.conf.pixchave ? 'Ligado. O aluno escolhe o plano e paga pelo código Pix. Você confirma depois de ver no extrato.' : 'Desligado. Preencha a chave para o aluno poder pagar pelo app.'}</p><label class="field"><span>Tipo da chave</span><select id="xt">${[['celular', 'Celular'], ['cpf', 'CPF'], ['cnpj', 'CNPJ'], ['email', 'E-mail'], ['aleatoria', 'Chave aleatória']].map(([v, t]) => `<option value="${v}"${S.d.conf.pixtipo === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
     <label class="field"><span>Chave Pix (vazio desliga)</span><input id="xk" type="text" autocomplete="off" value="${esc(S.d.conf.pixchave)}"></label><label class="field"><span>Nome do titular da conta</span><input id="xn" type="text" maxlength="25" value="${esc(S.d.conf.pixnome)}"></label><div class="row"><label class="field" style="flex:1"><span>Mensal (R$)</span><input id="xm" type="text" inputmode="decimal" value="${esc(S.d.conf.precomensal.replace('.', ','))}"></label><label class="field" style="flex:1"><span>Trimestral (R$)</span><input id="x3" type="text" inputmode="decimal" value="${esc(S.d.conf.precotrimestral.replace('.', ','))}"></label><label class="field" style="flex:1"><span>Semestral (R$)</span><input id="xs" type="text" inputmode="decimal" value="${esc(S.d.conf.precosemestral.replace('.', ','))}"></label></div><div class="msg" id="xe"></div><button class="btn out sm" id="xo">Salvar planos</button>
@@ -473,7 +479,7 @@ if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = demo.ana; S.modo = '
 inicio();
 
 /* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
-const VERSAO = '15';
+const VERSAO = '16';
 async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); location.replace(location.pathname + '?v=' + v); } } catch (e) { } }
 /* Voltou para o app: busca o que mudou (treino liberado, cortesia, recado), sem mexer em treino em andamento, folha aberta ou texto sendo escrito */
 let vistoEm = Date.now();
