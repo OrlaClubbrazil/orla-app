@@ -2,7 +2,7 @@
 const API_URL = 'https://script.google.com/macros/s/AKfycbxqtFi9Za9Wcm9aRm1NChd9LNWIGMOYM42EWoHezyKLGUHkNiU_z-3LTGKkDSeFbIwK/exec';   // Apps Script da planilha Orla Consultoria. Vazio = demonstração com dados fictícios
 const WHATS = '5527999886423';         // WhatsApp que recebe as dúvidas
 const PROF = 'Pedro', PROF_NOME = 'Pedro Muniz';
-const FOTO = '';                       // foto do professor, quadrada (ex.: 'pedro.jpg'). Vazio = telas sem foto
+const FOTO = 'pedro.jpg';                       // foto do professor, quadrada (ex.: 'pedro.jpg'). Vazio = telas sem foto
 const LINK = location.origin.indexOf('http') === 0 ? location.origin + location.pathname : '';
 const DEMO = !API_URL;
 
@@ -448,7 +448,7 @@ if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = demo.ana; S.modo = '
 inicio();
 
 /* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
-const VERSAO = '12';
+const VERSAO = '13';
 async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); location.replace(location.pathname + '?v=' + v); } } catch (e) { } }
 /* Voltou para o app: busca o que mudou (treino liberado, cortesia, recado), sem mexer em treino em andamento, folha aberta ou texto sendo escrito */
 let vistoEm = Date.now();
