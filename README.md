@@ -11,11 +11,12 @@ App separado para alunos de consultoria em academia (`/orla-app/consultoria/`). 
 
 - `banco.js`: exercícios (com figuras, limitações e cuidados), seleções dos blocos A/B/C, métodos e modelos metabólicos. `BANCO_STATUS` = `proposta` até a validação técnica.
 - `nucleo.js`: anamnese, motor que monta e troca a série, regras de acesso. Roda no Apps Script e na demonstração.
-- `apps-script/Codigo.gs`: ligação com a planilha. No projeto Apps Script, colar também `banco.js` (Banco.gs) e `nucleo.js` (Nucleo.gs) e rodar `instalar`.
+- `apps-script/Codigo.gs`: ligação com a planilha. No projeto Apps Script, colar também `banco.js` (Banco.gs), `nucleo.js` (Nucleo.gs) e `desafios.js` (Desafios.gs) e rodar `instalar`.
 - `app.js`, `figuras.js`, `index.html`: tela. Com `API_URL` vazio, abre em demonstração com dados fictícios (`memoria.js`).
 - Dor ou rigidez no ombro sem sinal de alerta aciona `SERIE_OMBRO` (mobilidade, ativação e força em 2 dias da semana). Dor forte não recebe exercícios preventivos e espera a direção.
 - Fotos do treino: só o aluno e a direção veem. Imagens em pasta privada do Drive; a aba `Fotos` guarda a referência.
 - Indicação: o link do aluno leva `?i=código`. O amigo conta quando o pagamento é confirmado; a cada 3 (ajustável), um mês grátis.
 - Planos e Pix: código estático com valor, gerado no `nucleo.js`. Chave, titular e preços ficam na aba `Config` (nunca no repositório). Sem chave, os planos não aparecem. A direção confirma o pagamento pelo extrato. `lib/qrcode.js` é o qrcode-generator 1.4.4 (MIT).
+- Desafios: catálogo e protocolos em `desafios.js` (no Apps Script, Desafios.gs, o último arquivo); tela em `desafios-tela.js`. Um por vez; a dose sai do teste de entrada; quem não completa repete a sessão. Condição de saúde, 65 anos ou mais ou dor na região esperam a direção; dor relatada pausa. `DESAFIOS_STATUS` = `proposta` até a validação técnica. Ao publicar, rodar `instalar` (cria a aba `Desafios`).
 - Testes: `node consultoria/testes/testar.js`.
 - Ao publicar mudança: subir juntos `VERSAO` (app.js), `version.json` e os `?v=` do `index.html`.
