@@ -2,6 +2,7 @@
 const API_URL = 'https://script.google.com/macros/s/AKfycbxqtFi9Za9Wcm9aRm1NChd9LNWIGMOYM42EWoHezyKLGUHkNiU_z-3LTGKkDSeFbIwK/exec';   // Apps Script da planilha Orla Consultoria. Vazio = demonstração com dados fictícios
 const WHATS = '5527999886423';         // WhatsApp que recebe as dúvidas
 const PROF = 'Pedro', PROF_NOME = 'Pedro Muniz';
+const FOTO = 'pedro.jpg';                       // foto do professor, quadrada (ex.: 'pedro.jpg'). Vazio = telas sem foto
 const LINK = location.origin.indexOf('http') === 0 ? location.origin + location.pathname : '';
 const DEMO = !API_URL;
 
@@ -17,6 +18,9 @@ const tel = t => t.length === 11 ? `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slic
 const guarda = { get(k) { try { return localStorage.getItem('orlacons_' + k) || ''; } catch (e) { return ''; } }, set(k, v) { try { v ? localStorage.setItem('orlacons_' + k, v) : localStorage.removeItem('orlacons_' + k); } catch (e) { } } };
 const waLink = (n, t) => `https://wa.me/${n}?text=${encodeURIComponent(t)}`;
 const waBt = (n, t, r, cls = 'wa hot') => `<a class="${cls}" href="${esc(waLink(n, t))}" target="_blank" rel="noopener">${WA_ICON}${esc(r)}</a>`;
+const retrato = (cls = '') => FOTO ? `<img class="prof ${cls}" src="${FOTO}" alt="${cls === 'mini' ? '' : PROF_NOME}">` : '';
+const falaBt = (t, cls = 'wa hot') => `<a class="${cls}${FOTO ? ' cf' : ''}" href="${esc(waLink(WHATS, t))}" target="_blank" rel="noopener">${retrato('mini') || WA_ICON}Falar com ${PROF}</a>`;
+const comFoto = (html, cls) => FOTO ? `<div class="cfoto">${retrato(cls)}<div>${html}</div></div>` : html;
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'], mesNome = m => MESES[Number(m.slice(5, 7)) - 1];
 const barraMes = m => `<div class="mesb"><div><b>${mesNome(m.mes)}</b><span>${m.feitos >= m.meta ? `Meta batida: ${plural(m.feitos, 'check-in', 'check-ins')}` : `${m.feitos} de ${plural(m.meta, 'check-in', 'check-ins')}`}</span></div><i><u style="width:${Math.min(100, 100 * m.feitos / m.meta)}%"></u></i></div>`;
 let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2600); }
@@ -117,10 +121,10 @@ function anamnese() {
 const PARTES_NOME = [['mob', 'Mobilidade', 'c', 5], ['ativ', 'Ativação', '', 4]];
 const doseTxt = l => l.s ? `${l.s}×${l.r}` : l.r;
 function telaAluno() {
-  const p = S.p, m = $('#app'), fala = waBt(WHATS, `Oi, ${PROF}! Aqui é ${prim(p.nome)}, da consultoria. `, 'Falar com ' + PROF);
+  const p = S.p, m = $('#app'), fala = falaBt(`Oi, ${PROF}! Aqui é ${prim(p.nome)}, da consultoria. `);
   if (p.situacao !== 'ativo' || !p.serie) {
     const an = p.situacao === 'analise' || p.situacao === 'ativo';
-    m.innerHTML = topo(fala) + `<div class="art" aria-hidden="true" style="margin:34px 0 26px"><span class="c"></span><span class="s"></span><span class="q"></span><span class="h"></span></div><h1>${an ? `Recebido, ${esc(prim(p.nome))}` : 'Seu acesso está pausado'}</h1><p class="sub">${an ? `Seu treino já foi montado e o ${PROF} está conferindo antes de liberar. Quando estiver pronto, ele avisa pelo WhatsApp e o treino aparece aqui.` : `Para voltar, fale com o ${PROF}. Seu histórico continua guardado.`}</p>${an ? p.recados.map(r => `<div class="rec" style="margin-bottom:16px"><small>Recado do ${PROF}</small>${esc(r.texto)}</div>`).join('') : ''}${an ? cartaoPlano(p.plano) : ''}<button class="btn out full" id="at">Atualizar</button><p style="text-align:center;margin-top:22px"><button class="link" id="sa">Sair</button></p>`;
+    m.innerHTML = topo(fala) + `<div class="art" aria-hidden="true" style="margin:34px 0 26px"><span class="c"></span><span class="s"></span><span class="q"></span><span class="h"></span></div><h1>${an ? `Recebido, ${esc(prim(p.nome))}` : 'Seu acesso está pausado'}</h1><p class="sub">${an ? `Seu treino já foi montado e o ${PROF} está conferindo antes de liberar. Quando estiver pronto, ele avisa pelo WhatsApp e o treino aparece aqui.` : `Para voltar, fale com o ${PROF}. Seu histórico continua guardado.`}</p>${an ? p.recados.map(r => `<div class="rec" style="margin-bottom:16px">${comFoto(`<small>Recado do ${PROF}</small>${esc(r.texto)}`, 'gr')}</div>`).join('') : ''}${an ? cartaoPlano(p.plano) : ''}<button class="btn out full" id="at">Atualizar</button><p style="text-align:center;margin-top:22px"><button class="link" id="sa">Sair</button></p>`;
     ligarPlanos(m); $('#at').onclick = inicio; $('#sa').onclick = sair; return;
   }
   m.innerHTML = topo(fala) + '<main id="main"></main>' + nav([['treino', 'Treino'], ['progresso', 'Progresso'], ['fotos', 'Fotos'], ['indicar', 'Indicar'], ['recados', 'Recados']]);
@@ -132,7 +136,7 @@ function abaTreino() {
   $('#main').innerHTML = `<h1>Oi, ${esc(prim(p.nome))}</h1><p class="sub" style="margin:0">Série ${p.serie.num} · ${esc(p.serie.plano.metodoNome)}</p>
     <div class="dots" style="grid-template-columns:repeat(${g.meta > 8 ? g.meta / 2 : 8},minmax(0,34px))" role="img" aria-label="${f} de ${g.meta} treinos">${[...Array(g.meta)].map((_, i) => `<i class="${i < f ? 'on' : ''}"></i>`).join('')}</div><p class="sub" style="margin:0;font-size:14px">${status}</p>
     ${g.pode && !p.novaEmAnalise ? '<div class="nova"><b>Hora da nova série</b><p>Conte como foram as cargas e o corpo. São três perguntas.</p><button class="btn full" id="nova">Trocar minha série</button></div>' : ''}
-    ${r && r.id !== visto ? `<div class="comoe" style="margin-top:14px"><b>Recado do ${PROF}</b>${esc(r.texto)} <button class="link" id="li">Já li</button></div>` : ''}
+    ${r && r.id !== visto ? `<div class="comoe" style="margin-top:14px">${comFoto(`<b>Recado do ${PROF}</b>${esc(r.texto)} <button class="link" id="li">Já li</button>`)}</div>` : ''}
     ${reagiu ? `<div class="comoe" style="margin-top:14px"><b>O ${PROF} respondeu à sua foto</b><button class="link" id="vf">Ver em Fotos</button></div>` : ''}
     <div class="hoje"><div class="tp">${fig(s.princ[0].ex)}<div><span class="bl ${s.bloco}">${s.bloco}</span><h3 style="margin-top:8px">${esc(s.nome)}</h3><p>${s.rot || BLOCOS[s.bloco]}<br>cerca de ${s.min} min</p></div></div>
     <button class="btn full" id="vai">${p.hojeFeito ? 'Ver o próximo treino' : 'Começar treino'}</button>${p.hojeFeito ? '<p style="margin-top:10px;text-align:center">O treino de hoje já está registrado.</p>' : ''}</div>
@@ -276,7 +280,7 @@ function abaIndicar() {
   const x = S.p.indica, link = LINK ? LINK + '?i=' + x.cod : '(link do app)', falta = x.meta - x.ok, SIT = { respondeu: 'respondeu a avaliação', assinou: 'assinou', usada: 'assinou' };
   const msg = `Oi! Tenho treinado na consultoria do Orla Club Brazil e pensei em você. O treino é montado para o seu objetivo, o seu tempo e a sua academia, e o professor ${PROF_NOME} acompanha de perto. Faça parte você também! É só responder esta avaliação de 3 minutos: ${link}`;
   $('#main').innerHTML = `<h1>Indique um amigo</h1><p class="sub">A cada ${plural(x.meta, 'amigo que assinar', 'amigos que assinarem')}, você ganha um mês grátis.</p>
-    ${x.meses ? `<div class="nova"><b>${x.meses > 1 ? `Você ganhou ${x.meses} meses grátis` : 'Você ganhou um mês grátis'}</b><p>O ${PROF} combina com você quando ele começa.</p>${waBt(WHATS, `Oi, ${PROF}! Aqui é ${prim(S.p.nome)}. Completei as indicações e ganhei um mês grátis. `, 'Falar com ' + PROF, 'btn full')}</div>` : ''}
+    ${x.meses ? `<div class="nova"><b>${x.meses > 1 ? `Você ganhou ${x.meses} meses grátis` : 'Você ganhou um mês grátis'}</b><p>O ${PROF} combina com você quando ele começa.</p>${falaBt(`Oi, ${PROF}! Aqui é ${prim(S.p.nome)}. Completei as indicações e ganhei um mês grátis. `, 'btn full')}</div>` : ''}
     <div class="dots" style="grid-template-columns:repeat(${Math.min(x.meta, 10)},minmax(0,46px))" role="img" aria-label="${x.ok} de ${x.meta} amigos">${[...Array(x.meta)].map((_, i) => `<i class="${i < x.ok ? 'on' : ''}"></i>`).join('')}</div><p class="sub" style="font-size:14px">${falta === 1 ? 'Falta 1 amigo' : `Faltam ${falta} amigos`} para o ${x.meses || x.usadas ? 'próximo ' : ''}mês grátis.</p>
     ${waBt('', msg, 'Convidar pelo WhatsApp', 'btn full')}
     <h2><span class="ci"></span>Como funciona</h2><ol class="vcomo"><li>Você envia o convite. O texto já vai pronto, com o seu link.</li><li>Seu amigo responde a avaliação por esse link.</li><li>Quando ele assina e paga o primeiro mês, conta para você.</li></ol>
@@ -284,7 +288,7 @@ function abaIndicar() {
 }
 function abaRecados() {
   const p = S.p; if (p.recados[0]) guarda.set('rec', p.recados[0].id);
-  $('#main').innerHTML = `<h1>Recados</h1><p class="sub">Mensagens do ${PROF} para você.</p>${p.recados.length ? p.recados.map(r => `<div class="rec"><small>${br(r.data)}${r.meu ? ' · só para você' : ''}</small>${esc(r.texto)}</div>`).join('') : '<p class="empty">Nenhum recado por enquanto.</p>'}<div class="vfale"><span>Dúvida no treino?</span>${waBt(WHATS, `Oi, ${PROF}! Tenho uma dúvida sobre meu treino: `, 'Chamar no WhatsApp')}</div>`;
+  $('#main').innerHTML = `<h1>Recados</h1>${FOTO ? `<div class="cfoto quem">${retrato('gr')}<div><b>${PROF_NOME}</b><small>Seu professor</small></div></div>` : `<p class="sub">Mensagens do ${PROF} para você.</p>`}${p.recados.length ? p.recados.map(r => `<div class="rec"><small>${br(r.data)}${r.meu ? ' · só para você' : ''}</small>${esc(r.texto)}</div>`).join('') : '<p class="empty">Nenhum recado por enquanto.</p>'}<div class="vfale"><span>Dúvida no treino?</span>${falaBt(`Oi, ${PROF}! Tenho uma dúvida sobre meu treino: `)}</div>`;
 }
 
 /* ---------- direção ---------- */
