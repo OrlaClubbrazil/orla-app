@@ -17,6 +17,6 @@ App separado para alunos de consultoria em academia (`/orla-app/consultoria/`). 
 - Fotos do treino: só o aluno e a direção veem. Imagens em pasta privada do Drive; a aba `Fotos` guarda a referência.
 - Indicação: o link do aluno leva `?i=código`. O amigo conta quando o pagamento é confirmado; a cada 3 (ajustável), um mês grátis.
 - Planos e Pix: código estático com valor, gerado no `nucleo.js`. Chave, titular e preços ficam na aba `Config` (nunca no repositório). Sem chave, os planos não aparecem. A direção confirma o pagamento pelo extrato. `lib/qrcode.js` é o qrcode-generator 1.4.4 (MIT).
-- Desafios: catálogo e protocolos em `desafios.js` (no Apps Script, Desafios.gs, o último arquivo); tela em `desafios-tela.js`. Um por vez; a dose sai do teste de entrada; quem não completa repete a sessão. Condição de saúde, 65 anos ou mais ou dor na região esperam a direção; dor relatada pausa. `DESAFIOS_STATUS` = `proposta` até a validação técnica. Ao publicar, rodar `instalar` (cria a aba `Desafios`).
+- Desafios: catálogo e protocolos em `desafios.js` (no Apps Script, Desafios.gs, o último arquivo); tela em `desafios-tela.js`. Um por vez; a dose sai do teste de entrada; quem não completa repete a sessão. Condição de saúde, 65 anos ou mais ou dor na região esperam a direção; dor relatada pausa. `DESAFIOS_STATUS` = `validado` (Pedro, 24/12/2026). Ao publicar, rodar `instalar` (cria a aba `Desafios`).
 - Testes: `node consultoria/testes/testar.js`.
 - Ao publicar mudança: subir juntos `VERSAO` (app.js), `version.json` e os `?v=` do `index.html`.

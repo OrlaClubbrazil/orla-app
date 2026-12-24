@@ -2,7 +2,7 @@
    Cada desafio tem um teste de entrada; as doses saem do teste e são refeitas a cada novo teste.
    passo = { sem, t: título, gap: dias mínimos desde a última sessão, itens: [[exercício, dose]], n: orientação, teste, fim }
    A quantidade de passos não muda com o teste: só a dose muda. */
-const DESAFIOS_STATUS = 'proposta';       // troque para 'validado' depois da aprovação técnica
+const DESAFIOS_STATUS = 'validado';       // protocolos aprovados pelo Pedro em 24/12/2026. Mudou um protocolo? Volte para 'proposta' até nova aprovação
 
 /* Exercícios que só existem nos desafios (grupo "desafio": o motor das séries não usa) */
 Object.assign(EX, {
