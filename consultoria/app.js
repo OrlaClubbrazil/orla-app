@@ -361,12 +361,13 @@ async function dAluno(id) {
 function htmlPagto(a) {
   const p = a.plano, L = a.pagamentos.filter(x => x.situacao === 'pago');
   return `<h2><span class="sq"></span>Plano e pagamento</h2>${p.aviso ? `<div class="nova" style="margin-top:0"><b>Diz que pagou ${reais(p.aviso.valor)}</b><p>Plano ${PLANO_TXT(p.aviso.plano)}, avisado em ${br(p.aviso.data)}. Confira no seu extrato antes de confirmar.</p><button class="btn full" id="pgc">Recebi, confirmar</button><p style="text-align:center;margin:10px 0 0"><button class="link" id="pgn" style="color:#111">Não recebi</button></p></div>` : ''}
-    <p style="margin:0 0 8px">${p.fim ? `${p.dias < 0 ? 'Venceu em' : 'Válido até'} <b>${brA(p.fim)}</b>.` : 'Nenhum plano registrado.'}</p>${L.map(x => `<div class="item"><span class="nm">${esc(PLANO_TXT(x.plano)[0].toUpperCase() + PLANO_TXT(x.plano).slice(1))}<small>${Number(x.valor) ? reais(x.valor) + ' · ' : ''}${brA(x.inicio)} a ${brA(x.fim)}</small></span><button class="link" data-pgx="${x.id}">Desfazer</button></div>`).join('')}
+    <p style="margin:0 0 8px">${p.fim ? `${p.dias < 0 ? 'Venceu em' : 'Válido até'} <b>${brA(p.fim)}</b>.` : 'Nenhum plano registrado. Os preços aparecem na tela do aluno.'}</p>${p.fim || p.aviso ? '' : '<button class="btn full" id="pgz">Não cobrar: cortesia de 6 meses</button>'}${L.map(x => `<div class="item"><span class="nm">${esc(PLANO_TXT(x.plano)[0].toUpperCase() + PLANO_TXT(x.plano).slice(1))}<small>${Number(x.valor) ? reais(x.valor) + ' · ' : ''}${brA(x.inicio)} a ${brA(x.fim)}</small></span><button class="link" data-pgx="${x.id}">Desfazer</button></div>`).join('')}
     <label class="field" style="margin-top:12px"><span>Registrar sem passar pelo app</span><select id="pgr"><option value="">Escolha</option><option value="mensal">Pagou o mensal</option><option value="trimestral">Pagou o trimestral</option><option value="semestral">Pagou o semestral</option><option value="cortesia1">Cortesia de 1 mês</option><option value="cortesia6">Cortesia de 6 meses</option></select></label>`;
 }
 function ligarPagto(a, ab) {
   const reg = (b, pl) => com(b, async () => { const fim = await api('dirPagamento', S.tk, a.id, pl); await ab(); toast('Plano válido até ' + brA(fim)); });
   if ($('#pgc')) $('#pgc').onclick = () => reg($('#pgc'), a.plano.aviso.plano); if ($('#pgn')) $('#pgn').onclick = () => com($('#pgn'), async () => { await api('dirApagarPagamento', S.tk, a.plano.aviso.id); await ab(); toast('Aviso removido'); });
+  if ($('#pgz')) $('#pgz').onclick = () => reg($('#pgz'), 'cortesia6');
   $('#pgr').onchange = () => { const v = $('#pgr').value; if (v) reg($('#pgr'), v); }; $$('[data-pgx]').forEach(b => b.onclick = () => com(b, async () => { await api('dirApagarPagamento', S.tk, b.dataset.pgx); await ab(); toast('Registro desfeito'); }));
 }
 function htmlIndica(a) {
@@ -443,6 +444,18 @@ if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = demo.ana; S.modo = '
 inicio();
 
 /* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
-const VERSAO = '11';
+const VERSAO = '12';
 async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); location.replace(location.pathname + '?v=' + v); } } catch (e) { } }
+/* Voltou para o app: busca o que mudou (treino liberado, cortesia, recado), sem mexer em treino em andamento, folha aberta ou texto sendo escrito */
+let vistoEm = Date.now();
+const podeAtualizar = () => S.tk && !$('.sheet') && !$('#fim') && !$('#vt') && (S.modo === 'direcao' ? S.d && ['alunos', 'dfotos'].indexOf(S.aba) >= 0 : S.p);
+async function atualizarAoVoltar() {
+  if (Date.now() - vistoEm < 5000 || !podeAtualizar()) return; vistoEm = Date.now();
+  try {
+    const dir = S.modo === 'direcao', aba = S.aba, tk = S.tk, n = await api(dir ? 'dirCarregar' : 'painel', tk);
+    if (tk !== S.tk || aba !== S.aba || !podeAtualizar() || JSON.stringify(n) === JSON.stringify(dir ? S.d : S.p)) return;
+    const y = scrollY; if (dir) { S.d = n; telaDirecao(); } else { S.p = n; telaAluno(); } scrollTo(0, y);
+  } catch (e) { }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) atualizarAoVoltar(); });
 if (!DEMO) { conferirVersao(); document.addEventListener('visibilitychange', () => { if (!document.hidden) conferirVersao(); }); }
