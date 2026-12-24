@@ -416,7 +416,14 @@ function ligarIndica(a, ab) {
   if ($('#img')) $('#img').onclick = () => com($('#img'), async () => { await api('dirMesGratis', S.tk, a.id); await ab(); folha(`<div class="fun"><h3>Mês grátis registrado</h3><p class="sub">Avise ${esc(prim(a.nome))} pelo WhatsApp. A mensagem já está pronta.</p>${waBt('55' + a.tel, `Oi, ${prim(a.nome)}! Aqui é o ${PROF}. Suas indicações completaram e seu próximo mês na consultoria é por minha conta. Obrigado por trazer gente boa!`, 'Avisar agora', 'btn full')}<button class="btn out full" id="ff" style="margin-top:10px">Depois</button></div>`, (d, f) => { $('#ff', d).onclick = f; }); });
 }
 function folhaRecado(para, nome) {
-  folha(`<h3>${para === '*' ? 'Recado para todos' : 'Recado para ' + esc(prim(nome))}</h3><label class="field"><span>Aparece no app, na aba Recados</span><textarea id="rt" maxlength="600"></textarea></label><div class="msg" id="rm"></div><div class="row"><button class="btn out" id="rf">Cancelar</button><button class="btn" id="rs">Publicar</button></div>`, (d, f) => { $('#rt', d).focus(); $('#rf', d).onclick = f; $('#rs', d).onclick = () => com($('#rs', d), async () => { await api('dirRecado', S.tk, para, $('#rt', d).value); f(); toast('Recado publicado'); await recarregarDir(); if (S.aba === 'drecados') telaDirecao(); }, $('#rm', d)); });
+  folha(`<h3>${para === '*' ? 'Recado para todos' : 'Recado para ' + esc(prim(nome))}</h3><label class="field"><span>Aparece no app, na aba Recados</span><textarea id="rt" maxlength="600"></textarea></label><div class="msg" id="rm"></div><div class="row"><button class="btn out" id="rf">Cancelar</button><button class="btn" id="rs">Publicar</button></div>`, (d, f) => { $('#rt', d).focus(); $('#rf', d).onclick = f; $('#rs', d).onclick = () => com($('#rs', d), async () => { await api('dirRecado', S.tk, para, $('#rt', d).value); f(); if (!quemAvisar(para).length) toast('Recado publicado'); await recarregarDir(); if (S.aba === 'drecados') telaDirecao(); folhaAvisar(para, true); }, $('#rm', d)); });
+}
+/* O app não avisa o celular do aluno: o professor avisa pelo WhatsApp, com o texto pronto (sem repetir o recado) */
+const quemAvisar = para => S.d.alunos.filter(a => a.situacao === 'ativo' && (para === '*' || a.id === para));
+function folhaAvisar(para, novo) {
+  const L = quemAvisar(para); if (!L.length) return;
+  const bt = (a, r, c) => waBt('55' + a.tel, `Oi, ${prim(a.nome)}! Aqui é o ${PROF}. Tem recado novo para você no app: ${LINK}`, r, c), um = L.length === 1;
+  folha(`<h3>${novo ? 'Recado publicado' : 'Avisar pelo WhatsApp'}</h3><p class="sub">${um ? `${esc(prim(L[0].nome))} só vê o recado quando abre o app. Avise pelo WhatsApp, com a mensagem pronta.` : 'Os alunos só veem o recado quando abrem o app. Toque em cada um para avisar, com a mensagem pronta.'}</p>${um ? bt(L[0], 'Avisar ' + prim(L[0].nome), 'btn full') : L.map(a => `<div class="item"><span class="nm">${esc(a.nome)}</span>${bt(a, 'Avisar', 'wa')}</div>`).join('')}<button class="btn out full" id="af" style="margin-top:14px">${novo ? 'Agora não' : 'Fechar'}</button>`, (d, f) => { $('#af', d).onclick = f; $$('.item .wa', d).forEach(b => b.addEventListener('click', () => setTimeout(() => { b.classList.add('foi'); b.lastChild.textContent = 'Avisado'; $('#af', d).textContent = 'Fechar'; }, 400))); if (um) $('a.btn', d).addEventListener('click', () => setTimeout(f, 400)); });
 }
 const FB = { bloco: 'A', nivel: '0', met: '' };
 function dBanco() {
@@ -431,8 +438,8 @@ function dBanco() {
 }
 function dRecados() {
   const nome = id => id === '*' ? 'todos' : prim((S.d.alunos.find(a => a.id === id) || {}).nome);
-  $('#main').innerHTML = `<h1>Recados</h1><p class="sub">Aparecem no app dos alunos. Para falar só com um, abra a ficha dele.</p><button class="btn full" id="nr">Novo recado para todos</button><div style="margin-top:14px">${S.d.recados.map(r => `<div class="rec"><small>${br(r.data)} · para ${esc(nome(r.para))} · <button class="link" data-ap="${r.id}">apagar</button></small>${esc(r.texto)}</div>`).join('') || '<p class="empty">Nenhum recado publicado.</p>'}</div>`;
-  $('#nr').onclick = () => folhaRecado('*'); $$('[data-ap]').forEach(b => b.onclick = () => com(b, async () => { await api('dirApagarRecado', S.tk, b.dataset.ap); await recarregarDir(); telaDirecao(); }));
+  $('#main').innerHTML = `<h1>Recados</h1><p class="sub">Aparecem no app dos alunos. Para falar só com um, abra a ficha dele.</p><button class="btn full" id="nr">Novo recado para todos</button><div style="margin-top:14px">${S.d.recados.map(r => `<div class="rec"><small>${br(r.data)} · para ${esc(nome(r.para))} · ${quemAvisar(r.para).length ? `<button class="link" data-av="${r.para}">avisar</button> · ` : ''}<button class="link" data-ap="${r.id}">apagar</button></small>${esc(r.texto)}</div>`).join('') || '<p class="empty">Nenhum recado publicado.</p>'}</div>`;
+  $('#nr').onclick = () => folhaRecado('*'); $$('[data-av]').forEach(b => b.onclick = () => folhaAvisar(b.dataset.av)); $$('[data-ap]').forEach(b => b.onclick = () => com(b, async () => { await api('dirApagarRecado', S.tk, b.dataset.ap); await recarregarDir(); telaDirecao(); }));
 }
 function dAjustes() {
   $('#main').innerHTML = `<h1>Ajustes</h1><h2><span class="sq"></span>Troca mensal de série</h2><p class="sub">Abre depois de 4 semanas e conforme os dias de treino do aluno: 2 por semana = 8 treinos, 3 = 12, 4 = 16 e 5 = 20. A primeira série sempre passa por você.</p>
@@ -479,7 +486,7 @@ if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = demo.ana; S.modo = '
 inicio();
 
 /* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
-const VERSAO = '16';
+const VERSAO = '17';
 async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); location.replace(location.pathname + '?v=' + v); } } catch (e) { } }
 /* Voltou para o app: busca o que mudou (treino liberado, cortesia, recado), sem mexer em treino em andamento, folha aberta ou texto sendo escrito */
 let vistoEm = Date.now();
