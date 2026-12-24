@@ -406,7 +406,7 @@ function criarNucleo(io) {
   const opc = (v, campo, pad) => ANAM[campo].some(o => o[0] === v) ? v : pad;
   const um = (v, campo) => ANAM[campo].some(o => o[0] === String(v)) ? String(v) : erro('Falta responder: ' + { objetivo: 'objetivo', nivel: 'nível', tempo: 'tempo de treino', local: 'onde treina', freq: 'vezes por semana', minutos: 'tempo por treino' }[campo] + '.');
   const dif = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
-  const conf = () => { const o = { renovacao: 'auto', boasvindas: BOAS_VINDAS, metames: String(REGRAS.META_MES), indicacoes: String(REGRAS.INDICACOES), ...CONF_PIX }; io.ler('Config').forEach(r => { o[r.id] = r.valor; }); return o; };
+  const conf = () => { const o = { renovacao: 'ok', boasvindas: BOAS_VINDAS, metames: String(REGRAS.META_MES), indicacoes: String(REGRAS.INDICACOES), ...CONF_PIX }; io.ler('Config').forEach(r => { o[r.id] = r.valor; }); return o; };
 
   const token = (tipo, id, chave) => { const b = tipo + '.' + id + '.' + (io.ms() + REGRAS.HORAS_SESSAO * 36e5); return b + '.' + io.assinar(b + '|' + chave); };
   const abrir = (t, tipo, chaveDe) => {
