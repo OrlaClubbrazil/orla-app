@@ -297,11 +297,36 @@ function telaDirecao() {
   ligarNav(telaDirecao); ({ alunos: dAlunos, dfotos: dFotos, banco: dBanco, drecados: dRecados, ajustes: dAjustes })[S.aba]();
 }
 const recarregarDir = async () => { S.d = await api('dirCarregar', S.tk); };
+/* Novidades: quem treinou ou mandou foto hoje e ontem, mais as fotos ainda sem resposta. "Já falei" fica guardado neste aparelho */
+const diaBR = (menos = 0) => new Date(Date.now() - menos * 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+const falei = { ler() { try { return JSON.parse(guarda.get('falei')) || {}; } catch (e) { return {}; } }, marcar(id, dia) { const o = falei.ler(); o[id] = dia; guarda.set('falei', JSON.stringify(o)); } };
+function novidades() {
+  const hj = diaBR(), on = diaBR(1), ja = falei.ler();
+  return S.d.alunos.filter(a => a.situacao === 'ativo').map(a => {
+    const F = S.d.fotos.filter(f => f.aluno === a.id), nova = F.filter(f => !f.visto), treino = a.ultimo === hj || a.ultimo === on ? a.ultimo : '';
+    const recente = F.filter(f => f.data === hj || f.data === on).map(f => f.data), dia = [treino, ...recente, ...nova.map(f => f.data)].sort().pop();
+    return { a, treino, foto: recente.length > 0, nova: nova.length, dor: treino && a.dor, dia, ok: !nova.length && (!treino || (ja[a.id] || '') >= treino || (!a.dor && F.some(f => f.visto && f.data >= treino))) };
+  }).filter(x => x.dia).sort((x, y) => x.ok - y.ok || (x.dia < y.dia ? 1 : x.dia > y.dia ? -1 : 0));
+}
+function htmlNovidades() {
+  const L = novidades(), hj = diaBR(), on = diaBR(1), falta = L.filter(x => !x.ok).length, q = d => d === hj ? 'hoje' : d === on ? 'ontem' : 'em ' + br(d);
+  const n = L.filter(x => x.treino === hj).length;
+  return `<section class="novi"><h2>${falta ? `<span class="ci"></span>${plural(falta, 'aluno para você responder', 'alunos para você responder')}` : '<span class="sq"></span>Novidades do dia'}</h2><p class="sub">${n ? plural(n, 'aluno treinou hoje', 'alunos treinaram hoje') : 'Ninguém treinou hoje ainda'}.${L.length && !falta ? ' Você já respondeu a todos.' : ''}</p>
+    ${L.map(({ a, treino, foto, nova, dor, dia, ok }) => { const p = esc(prim(a.nome)), oq = [treino ? 'treinou ' + q(treino) : '', nova ? `${foto ? 'mandou foto' : 'foto ou comentário'} sem resposta${treino ? '' : ' ' + q(dia)}` : foto ? 'mandou foto' : '', dor ? 'relatou dor' : ''].filter(Boolean).join(' · ');
+      const msg = dor ? `Oi, ${prim(a.nome)}! Vi que você sentiu dor no treino de ${q(treino)}. Como está agora?` : treino ? `Oi, ${prim(a.nome)}! Vi que você treinou ${q(treino)}. Como foi?` : `Oi, ${prim(a.nome)}! Vi sua foto no app. `;
+      return `<div class="nv${ok ? ' ok' : ''}"><button class="nvn" data-a="${a.id}"><span class="av${dor ? ' eq' : ''}">${p[0]}</span><span class="nm">${p}<small>${esc(oq[0].toUpperCase() + oq.slice(1))}</small></span>${ok ? '<span class="tag">respondido</span>' : ''}</button>${ok ? '' : `<div class="row">${nova ? `<button class="wa hot" data-nf="${a.id}">Ver foto</button>` : ''}${waBt('55' + a.tel, msg, 'WhatsApp', 'wa nvw')}${treino && !nova ? `<button class="link" data-ja="${a.id}">Já falei</button>` : ''}</div>`}</div>`; }).join('')}</section>`;
+}
+function ligarNovidades() {
+  const feito = id => { const x = novidades().find(n => n.a.id === id); if (x && x.treino) falei.marcar(id, x.treino); };
+  $$('.novi [data-ja]').forEach(b => b.onclick = () => { feito(b.dataset.ja); dAlunos(); });
+  $$('.novi .nvw').forEach(b => b.addEventListener('click', () => { feito($('[data-a]', b.closest('.nv')).dataset.a); setTimeout(() => { if ($('.novi')) dAlunos(); }, 600); }));
+  $$('.novi [data-nf]').forEach(b => b.onclick = () => { S.aba = 'dfotos'; telaDirecao(); const f = S.d.fotos.find(x => x.aluno === b.dataset.nf && !x.visto), c = f && $(`#main .fc[data-f="${f.id}"]`); if (c) c.scrollIntoView({ block: 'center' }); });
+}
 function dAlunos() {
   const L = S.d.alunos, pend = L.filter(a => a.pendente && a.situacao !== 'pausado'), olho = L.filter(a => a.situacao === 'ativo' && !a.pendente && (a.parado >= 5 || a.dor)), at = L.filter(a => a.situacao === 'ativo' && pend.indexOf(a) < 0 && olho.indexOf(a) < 0), pa = L.filter(a => a.situacao === 'pausado');
   const li = (a, s, t) => `<button class="vx" data-a="${a.id}"><span class="av${a.vermelho ? ' eq' : ''}">${esc(prim(a.nome)[0])}</span><span class="nm">${esc(a.nome)}<small>${esc(s)}</small></span>${t ? `<span class="tag${t[1] ? ' y' : ''}">${t[0]}</span>` : ''}<span class="vgo"></span></button>`;
   const bloco = (t, X, f, c) => X.length ? `<h2><span class="${c}"></span>${t} (${X.length})</h2>${X.map(f).join('')}` : '';
-  $('#main').innerHTML = `<h1>Alunos</h1><p class="sub">${plural(L.filter(a => a.situacao === 'ativo').length, 'aluno ativo', 'alunos ativos')} na consultoria.</p>${pend.length ? '' : '<p class="empty">Ninguém esperando você agora.</p>'}
+  $('#main').innerHTML = `<h1>Alunos</h1><p class="sub">${plural(L.filter(a => a.situacao === 'ativo').length, 'aluno ativo', 'alunos ativos')} na consultoria.</p>${htmlNovidades()}
     ${bloco('Esperando você', pend, a => li(a, a.situacao === 'analise' ? 'Avaliação nova · ' + a.objetivo : 'Nova série para conferir', a.vermelho ? ['saúde', 1] : null), 'ci')}
     ${bloco('Pagamento para conferir', L.filter(a => a.plano.aviso), a => li(a, `Diz que pagou o ${PLANO_TXT(a.plano.aviso.plano)}: ${reais(a.plano.aviso.valor)}`, ['Pix', 1]), 'ci')}
     ${bloco('Plano vencendo', L.filter(a => a.situacao === 'ativo' && a.plano.fim && a.plano.dias <= 7 && !a.plano.aviso), a => li(a, a.plano.dias < 0 ? `Venceu há ${plural(-a.plano.dias, 'dia', 'dias')}` : a.plano.dias === 0 ? 'Vence hoje' : `Vence em ${plural(a.plano.dias, 'dia', 'dias')}`), 'sq')}
@@ -309,7 +334,7 @@ function dAlunos() {
     ${bloco('De olho', olho, a => li(a, a.dor ? 'Relatou dor no último treino' : `${a.parado} dias sem treinar`), 'sq')}
     ${bloco('Em dia', at, a => li(a, `Série ${a.serie} · ${NIVEIS[a.nivel].toLowerCase()} · ${a.prog ? a.prog.feitos + ' de ' + a.prog.meta + ' treinos' : ''} · ${a.mes.feitos} no mês`, a.mes.feitos >= a.mes.meta ? ['meta do mês', 1] : null), 'sq')}${bloco('Pausados', pa, a => li(a, 'Acesso pausado'), 'sq')}
     <div style="margin-top:24px">${convite('Convidar aluno novo', 'btn out full')}</div>`;
-  $$('[data-a]').forEach(b => b.onclick = () => dAluno(b.dataset.a));
+  $$('[data-a]').forEach(b => b.onclick = () => dAluno(b.dataset.a)); ligarNovidades();
 }
 function dFotos() {
   const L = S.d.fotos;
@@ -448,7 +473,7 @@ if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = demo.ana; S.modo = '
 inicio();
 
 /* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
-const VERSAO = '13';
+const VERSAO = '14';
 async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); location.replace(location.pathname + '?v=' + v); } } catch (e) { } }
 /* Voltou para o app: busca o que mudou (treino liberado, cortesia, recado), sem mexer em treino em andamento, folha aberta ou texto sendo escrito */
 let vistoEm = Date.now();
