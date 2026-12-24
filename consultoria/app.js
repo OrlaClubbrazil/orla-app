@@ -146,10 +146,10 @@ function abaTreino() {
     ${reagiu ? `<div class="comoe" style="margin-top:14px"><b>O ${PROF} respondeu à sua foto</b><button class="link" id="vf">Ver em Fotos</button></div>` : ''}
     <div class="hoje"><div class="tp">${fig(s.princ[0].ex)}<div><span class="bl ${s.bloco}">${s.bloco}</span><h3 style="margin-top:8px">${esc(s.nome)}</h3><p>${s.rot || BLOCOS[s.bloco]}<br>cerca de ${s.min} min</p></div></div>
     <button class="btn full" id="vai">${p.hojeFeito ? 'Ver o próximo treino' : 'Começar treino'}</button>${p.hojeFeito ? '<p style="margin-top:10px;text-align:center">O treino de hoje já está registrado.</p>' : ''}</div>
-    ${barraMes(p.mes)}${cartaoPlano(p.plano)}
+    ${barraMes(p.mes)}${cartaoDesafio(p)}${cartaoPlano(p.plano)}
     <h2><span class="sq"></span>Todos os treinos desta série</h2>${L.map((x, i) => `<button class="vx" data-s="${i}"><span class="bl ${x.bloco}">${x.bloco}</span><span class="nm">${esc(x.nome)}<small>${x.rot || BLOCOS[x.bloco]} · ${x.min} min${i === p.prox ? ' · próximo' : ''}</small></span><span class="vgo"></span></button>`).join('')}
     <h2><span class="ci"></span>Como evoluir no mês</h2>${SEMANAS.map(([a, b], i) => `<div class="item"><span class="nm">${a}${Math.min(3, Math.floor(g.dias / 7)) === i ? ' <span class="tag y">agora</span>' : ''}<small>${b}</small></span></div>`).join('')}`;
-  ligarPlanos($('#main')); $('#vai').onclick = () => telaSessao(p.prox); if ($('#vf')) $('#vf').onclick = () => { S.aba = 'fotos'; window.scrollTo(0, 0); telaAluno(); }; $$('[data-s]').forEach(b => b.onclick = () => telaSessao(+b.dataset.s)); if ($('#nova')) $('#nova').onclick = folhaFechar; if ($('#li')) $('#li').onclick = () => { guarda.set('rec', r.id); $('#li').closest('.comoe').remove(); };
+  ligarDesafio($('#main')); ligarPlanos($('#main')); $('#vai').onclick = () => telaSessao(p.prox); if ($('#vf')) $('#vf').onclick = () => { S.aba = 'fotos'; window.scrollTo(0, 0); telaAluno(); }; $$('[data-s]').forEach(b => b.onclick = () => telaSessao(+b.dataset.s)); if ($('#nova')) $('#nova').onclick = folhaFechar; if ($('#li')) $('#li').onclick = () => { guarda.set('rec', r.id); $('#li').closest('.comoe').remove(); };
 }
 function telaSessao(i) {
   const p = S.p, s = p.serie.plano.sessoes[i], chave = 'and_' + p.serie.id + '_' + i, linhas = s.princ.map(l => l.ex).concat(s.metab.itens.map(x => x[0]));
@@ -334,6 +334,7 @@ function dAlunos() {
   const bloco = (t, X, f, c) => X.length ? `<h2><span class="${c}"></span>${t} (${X.length})</h2>${X.map(f).join('')}` : '';
   $('#main').innerHTML = `<h1>Alunos</h1><p class="sub">${plural(L.filter(a => a.situacao === 'ativo').length, 'aluno ativo', 'alunos ativos')} na consultoria.</p>${htmlNovidades()}
     ${bloco('Esperando você', pend, a => li(a, a.situacao === 'analise' ? 'Avaliação nova · ' + a.objetivo : 'Nova série para conferir', a.vermelho ? ['saúde', 1] : null), 'ci')}
+    ${bloco('Desafio para conferir', L.filter(a => a.situacao === 'ativo' && a.desafio && a.desafio.situacao === 'espera'), a => li(a, `${DESAFIOS[a.desafio.des].nome}: ${a.desafio.motivo}`, ['desafio', 1]), 'ci')}
     ${bloco('Pagamento para conferir', L.filter(a => a.plano.aviso), a => li(a, `Diz que pagou o ${PLANO_TXT(a.plano.aviso.plano)}: ${reais(a.plano.aviso.valor)}`, ['Pix', 1]), 'ci')}
     ${bloco('Plano vencendo', L.filter(a => a.situacao === 'ativo' && a.plano.fim && a.plano.dias <= 7 && !a.plano.aviso), a => li(a, a.plano.dias < 0 ? `Venceu há ${plural(-a.plano.dias, 'dia', 'dias')}` : a.plano.dias === 0 ? 'Vence hoje' : `Vence em ${plural(a.plano.dias, 'dia', 'dias')}`), 'sq')}
     ${bloco('Mês grátis para dar', L.filter(a => a.gratis), a => li(a, 'Completou as indicações', ['indicação', 1]), 'ci')}
@@ -376,11 +377,12 @@ async function dAluno(id) {
       <div class="msg" id="lm"></div><button class="btn full" id="lb">${a.ativa ? 'Liberar nova série' : 'Liberar acesso'}</button>` : ''}
     ${a.ativa ? `<h2><span class="sq"></span>Série atual (${a.ativa.num}ª)</h2><p class="sub">${esc(a.ativa.plano.metodoNome)} · desde ${br(a.ativa.inicio)} · ${plural(a.prog.feitos, 'treino completo', 'treinos completos')}</p>${volumeTxt(a.ativa.plano, an)}${a.ativa.plano.sessoes.map((s, i) => sessaoTxt(s, p ? 1 + i : i + 1, null).replace('data-tr="null', 'data-tr="' + a.ativa.id)).join('')}${p ? '' : '<button class="btn out full" id="ot" style="margin-top:14px">Montar nova série agora</button>'}
       <h2><span class="sq"></span>Treinos</h2>${a.treinos.length ? a.treinos.slice(0, 12).map(t => `<div class="item"><span class="bl ${t.bloco}">${t.bloco}</span><span class="nm">${esc(t.nome)}<small>${br(t.data)} · ${t.feitos} feitos · ${{ leve: 'leve', certo: 'na medida', pesado: 'pesado demais' }[t.esforco] || ''}${t.dor ? ' · dor: ' + esc(rotulo('limites', t.dor).toLowerCase()) : ''}${t.comentario ? '<br>"' + esc(t.comentario) + '"' : ''}${Object.keys(t.cargas).length ? '<br>' + esc(Object.keys(t.cargas).filter(k => EX[k]).map(k => EX[k].nome + ' ' + kg(t.cargas[k])).join(', ')) : ''}</small></span></div>`).join('') : '<p class="empty">Nenhum treino registrado ainda.</p>'}` : ''}
+    ${htmlDesafios(a)}
     ${htmlPagto(a)}
     ${htmlIndica(a)}
     <h2><span class="sq"></span>Suas anotações</h2><textarea id="ob" maxlength="1000" placeholder="Só a direção vê">${esc(a.obs)}</textarea><button class="btn out sm" id="os" style="margin-top:8px">Salvar anotação</button>
     <h2><span class="sq"></span>Acesso</h2><div class="row" style="flex-wrap:wrap"><button class="btn out sm" id="np">Gerar novo PIN</button>${a.situacao === 'analise' ? '' : `<button class="btn out sm" id="ps">${a.situacao === 'pausado' ? 'Reativar acesso' : 'Pausar acesso'}</button>`}<button class="btn out sm" id="xx" style="color:#b00020;border-color:#b00020">Excluir aluno</button></div>`;
-  window.scrollTo(0, 0); figs(m); $('#vt').onclick = telaDirecao; ligarIndica(a, ab); ligarPagto(a, ab);
+  window.scrollTo(0, 0); figs(m); $('#vt').onclick = telaDirecao; ligarIndica(a, ab); ligarPagto(a, ab); ligarDesafiosDir(a, ab);
   const c = { nivel: p ? p.nivel : a.nivel, local: an.local, limites: an.limites || [] };
   $$('[data-tr]', m).forEach(b => b.onclick = () => { const [s, i, k, ex] = b.dataset.tr.split('|'), us = p.plano.sessoes[i].princ.map(l => l.ex), L = equivalentes(ex, c).filter(x => us.indexOf(x) < 0);
     folha(`<h3>Trocar ${esc(EX[ex].nome.toLowerCase())}</h3><p class="sub">Opções do mesmo padrão que respeitam o nível, o local e as limitações.</p>${L.map(x => `<button class="vx" data-n="${x}">${fig(x)}<span class="nm">${esc(EX[x].nome)}<small>${esc(EX[x].sente)}</small></span></button>`).join('') || '<p class="empty">Não há outra opção segura para este caso.</p>'}<button class="btn out full" id="tf" style="margin-top:14px">Fechar</button>`, (d, f) => { figs(d); $('#tf', d).onclick = f; $$('[data-n]', d).forEach(x => x.onclick = () => com(x, async () => { await api('dirTrocar', S.tk, s, +i, +k, x.dataset.n); f(); toast('Exercício trocado'); const y = scrollY; await dAluno(id); scrollTo(0, y); })); }); });
@@ -456,10 +458,11 @@ const FB = { bloco: 'A', nivel: '0', met: '' };
 function dBanco() {
   const todos = listarBanco(), L = listarBanco({ bloco: FB.bloco, nivel: FB.nivel }), mets = [...new Set(L.map(x => x.metodo))]; if (mets.indexOf(FB.met) < 0) FB.met = '';
   const V = L.filter(x => !FB.met || x.metodo === FB.met);
-  $('#main').innerHTML = `<h1>Banco de treinos</h1><p class="sub">${todos.length} treinos e ${Object.keys(EX).length} exercícios.</p>${BANCO_STATUS === 'proposta' ? '<p class="vaviso"><i></i>Proposta, em validação técnica</p>' : ''}
+  $('#main').innerHTML = `<h1>Banco de treinos</h1><p class="sub">${todos.length} treinos e ${Object.keys(EX).length} exercícios.</p>${BANCO_STATUS === 'proposta' ? '<p class="vaviso"><i></i>Proposta, em validação técnica</p>' : ''}${listaDesafiosDir()}
     <div class="chips" style="margin-top:12px">${Object.keys(BLOCOS).map(b => `<button class="chip" data-b="${b}" aria-pressed="${FB.bloco === b}">${b} · ${BLOCOS[b]}</button>`).join('')}</div><div class="chips">${NIVEIS.map((n, i) => `<button class="chip" data-n="${i}" aria-pressed="${FB.nivel === String(i)}">${n}</button>`).join('')}</div>
     <label class="field" style="margin-top:8px"><span>${FB.bloco === 'C' ? 'Modelo' : 'Método'}</span><select id="mt"><option value="">Todos (${L.length})</option>${mets.map(x => `<option${x === FB.met ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
     ${V.map(x => `<button class="vx" data-c="${x.cod}"><span class="bl ${x.bloco}">${x.bloco}</span><span class="nm">${esc(x.nome)}<small>${esc(x.metodo)} · ${x.cod}</small></span><span class="vgo"></span></button>`).join('')}`;
+  figs($('#main')); $$('[data-dk]').forEach(b => b.onclick = () => folhaProtocolo(b.dataset.dk));
   $$('[data-b]').forEach(b => b.onclick = () => { FB.bloco = b.dataset.b; dBanco(); }); $$('#main [data-n]').forEach(b => b.onclick = () => { FB.nivel = b.dataset.n; dBanco(); }); $('#mt').onchange = () => { FB.met = $('#mt').value; dBanco(); };
   $$('[data-c]').forEach(b => b.onclick = () => { const s = abrirDoBanco(b.dataset.c); folha(`<h3>${esc(s.nome)}</h3><div class="comoe"><b>${esc(s.metodo)}</b>${esc(s.como)}</div>${sessaoTxt(s, 0)}<button class="btn full" id="bf" style="margin-top:14px">Fechar</button>`, (d, f) => { figs(d); $('#bf', d).onclick = f; }); });
 }
@@ -499,7 +502,8 @@ function criarDemo() {
   N.enviarFoto(ana, { img: desenho('#e2e2e2', '#f2c300'), legenda: 'Fechei a série de hoje!' }); const f1 = N.painel(ana).fotos[0].id; N.dirCurtir(D(), f1, true); N.comentarFoto(D(), f1, 'Boa, Ana! Semana que vem dá para subir a carga do supino.'); N.enviarFoto(rui, { img: desenho('#f3f3f1', '#9a9a9a'), legenda: 'Dia de puxada' });
   novo({ nome: 'Leo Exemplo', tel: '27900000006', idade: 33, objetivo: 'saude', nivel: '0', tempo: 'parado', freq: '2', minutos: '45', indicado: cod }); N.dirQuemIndicou(D(), idDe('Rui Exemplo'), idDe('Ana Exemplo')); N.dirAssinou(D(), idDe('Rui Exemplo'), true);
   N.dirPix(D(), { tipo: 'email', chave: 'demonstracao@exemplo.com', nome: 'Conta de demonstracao', mensal: '59,90', trimestral: '149,90', semestral: '239,90' }); N.dirPagamento(D(), idDe('Ana Exemplo'), 'cortesia1'); const bia = N.entrar('27900000003', '1234').token; N.avisarPagamento(bia, 'semestral');
-  return { N, ana, D };
+  N.desafioComecar(ana, { des: 'flexoes', teste: 8, variacao: 'flexaoinclinada' }); N.dirLiberar(D(), idDe('Lara Exemplo')); N.desafioComecar(N.entrar('27900000005', '1234').token, { des: 'barras', teste: 0 });
+  return { N, ana, D, io, hoje: io.hoje };
 }
 let demo = null;
 function barraDemo() {
@@ -513,7 +517,7 @@ if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = demo.ana; S.modo = '
 inicio();
 
 /* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
-const VERSAO = '18';
+const VERSAO = '19';
 async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); location.replace(location.pathname + '?v=' + v); } } catch (e) { } }
 /* Voltou para o app: busca o que mudou (treino liberado, cortesia, recado), sem mexer em treino em andamento, folha aberta ou texto sendo escrito */
 let vistoEm = Date.now();

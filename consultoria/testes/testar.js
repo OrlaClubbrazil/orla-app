@@ -1,7 +1,7 @@
 /* node consultoria/testes/testar.js · confere o motor em todas as combinações de anamnese e o fluxo completo */
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-const M = new Function(ler('banco.js') + ler('nucleo.js') + ler('memoria.js') + ';return { EX, ANAM, SELECOES, METODOS, MODELOS_C, gerarSerie, listarBanco, abrirDoBanco, podeUsar, criarNucleo, memoria, nivelSeguro, volumeSemana, pixCodigo, chavePix, somaMeses };')();
+const M = new Function(ler('banco.js') + ler('nucleo.js') + ler('desafios.js') + ler('memoria.js') + ';return { EX, ANAM, SELECOES, METODOS, MODELOS_C, gerarSerie, listarBanco, abrirDoBanco, podeUsar, criarNucleo, memoria, nivelSeguro, volumeSemana, pixCodigo, chavePix, somaMeses, DESAFIOS, motivoDesafio };')();
 Object.keys(M.EX).forEach(k => { const e = M.EX[k]; assert(e.nome && e.como && e.cuidado && e.poses && e.g && e.sente, 'ficha incompleta: ' + k); });
 let vt = 0, va = 0, pior = {}, n = 0, curtos = {}, maxMin = {}, soma = {}, qt = {};
 const limites = [[], ...M.ANAM.limites.map(l => [l[0]]), ['joelho', 'lombar'], ['ombro', 'punho'], ['joelho', 'lombar', 'ombro', 'quadril', 'tornozelo', 'punho', 'cervical']];
@@ -116,6 +116,26 @@ console.log('troca por dias da semana: ok');
   console.log('planos e Pix: ok');
 }
 
+/* desafios */
+{
+  const K = Object.keys(M.DESAFIOS); assert(K.length >= 6);
+  K.forEach(k => { const D = M.DESAFIOS[k], vs = D.varia ? D.varia.L.map(o => o[0]) : ['']; let tam = null;
+    vs.forEach(v => { for (let b = D.teste.min; b <= D.teste.max; b++) { const P = D.passos(b, v); if (tam == null) tam = P.length; assert.strictEqual(P.length, tam, 'passos ' + k); assert(P[tam - 1].fim && P.filter(s => s.fim).length === 1);
+      P.forEach((s, i) => { assert(s.t && s.n && s.gap >= 1 && s.itens.length, k + i); s.itens.forEach(([e, d]) => { assert(M.EX[e], k + ' ' + e); assert(d && !/undefined|NaN|\b0×|×0\b/.test(d), k + i + d); }); assert(!/undefined|NaN/.test(s.n)); }); } }); });
+  const io3 = M.memoria(null), N3 = M.criarNucleo(io3), D3 = N3.entrarDirecao('0000').token, novo = (tel, nome, x) => { const t = N3.enviarAnamnese({ ...an, tel, nome, ...x }).token, i = N3.dirCarregar(D3).alunos.find(a => a.nome === nome).id; N3.dirLiberar(D3, i, true); return [t, i]; };
+  // percurso inteiro de cada desafio, respeitando o descanso
+  K.forEach((k, q) => { const D = M.DESAFIOS[k], [t] = novo('2790000020' + q, 'Aluno ' + k), v = D.varia ? D.varia.L[0][0] : '', b = Math.max(D.teste.min, 5);
+    falha(() => N3.desafioComecar(t, { des: k, teste: '', variacao: v }), /Confira/); assert(!N3.desafioComecar(t, { des: k, teste: b, variacao: v }).espera); falha(() => N3.desafioComecar(t, { des: k, teste: b, variacao: v }), /já tem/);
+    let dias = 0, n = 0; for (;;) { const x = N3.painel(t).desafio; if (!x) break; const s = D.passos(x.base, x.variacao)[x.passo]; while (N3.painel(t).desafio.abre > io3.hoje()) { falha(() => N3.desafioRegistrar(t, { id: x.id, passo: x.passo, res: 'certo', valor: 20 }), /descanso/); io3.avancar(1); dias++; } N3.desafioRegistrar(t, { id: x.id, passo: x.passo, res: 'certo', valor: s.teste || s.fim ? (k === 'mobilidade' ? 3 : 20) : undefined }); assert(++n < 99); }
+    const c = N3.painel(t).desafiosFeitos; assert(c.length === 1 && c[0].final != null); console.log('desafio', k, n, 'sessões em', dias + 1, 'dias'); });
+  const [t, i] = novo('27900000301', 'Ombro Teste', { limites: ['ombro'], dorTipo: 'antiga', ombroLado: 'dir', ombroTempo: 'm12', ombroDor: '1' });
+  assert(N3.desafioComecar(t, { des: 'flexoes', teste: 10, variacao: 'flexao' }).espera, 'ombro espera'); let x = N3.painel(t).desafio; falha(() => N3.desafioRegistrar(t, { id: x.id, passo: 0, res: 'certo' }), /mudou/); falha(() => N3.dirDesafio(t, x.id, true), /SESSAO/);
+  N3.dirDesafio(D3, x.id, true); assert(N3.desafioRegistrar(t, { id: x.id, passo: 0, res: 'nao' }).repete); x = N3.painel(t).desafio; assert(x.passo === 0 && x.repete); falha(() => N3.desafioRegistrar(t, { id: x.id, passo: 0, res: 'certo' }), /descanso/);
+  io3.avancar(2); assert(N3.desafioRegistrar(t, { id: x.id, passo: 0, res: 'certo', dor: 'ombro' }).espera); assert(/ombro/.test(N3.dirCarregar(D3).alunos.find(a => a.id === i).desafio.motivo)); N3.dirDesafio(D3, x.id, false); assert(!N3.painel(t).desafio);
+  falha(() => N3.desafioComecar(t, { des: 'constructor', teste: 5 }), /não encontrado/); falha(() => N3.desafioComecar(t, { des: 'barras', teste: 12 }), /passou da meta/); N3.desafioComecar(t, { des: 'corrida5k', teste: 5 }); assert.strictEqual(N3.painel(t).desafio.passo, 9); N3.desafioSair(t); assert(!N3.painel(t).desafio);
+  N3.dirExcluir(D3, i); assert(!io3.ler('Desafios').some(z => z.aluno === i)); const [, j] = novo('27900000302', 'Idoso Teste', { idade: 67 }); assert(M.motivoDesafio('mobilidade', N3.dirAluno(D3, j).anam)); console.log('desafios: ok');
+}
+
 /* Apps Script com planilha simulada */
 const abas = {}, props = {}, cch = {}, cr = require('crypto');
 const Sheet = () => { const L = []; return { L, getMaxRows: () => 1000, getLastRow: () => L.length, setFrozenRows() { }, deleteRow: n => L.splice(n - 1, 1), getRange: (r, c, h = 1, w = 1) => { const g = { setNumberFormat: () => g, setFontWeight: () => g, setValue: v => g.setValues([[v]]), setValues: V => { V.forEach((l, i) => { L[r - 1 + i] = L[r - 1 + i] || []; l.forEach((v, j) => { L[r - 1 + i][c - 1 + j] = String(v).replace(/^'/, ''); }); }); return g; }, getDisplayValues: () => [...Array(h)].map((_, i) => [...Array(w)].map((_, j) => (L[r - 1 + i] || [])[c - 1 + j] || '')) }; return g; } }; };
@@ -123,10 +143,11 @@ const arq = {}, pasta = { getId: () => 'pasta', createFile: b => { arq['f' + b.n
 const amb = { SpreadsheetApp: { flush() { }, getActiveSpreadsheet: () => ({ getSheetByName: n => abas[n], insertSheet: n => (abas[n] = Sheet()) }) }, PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) }, CacheService: { getScriptCache: () => ({ get: k => cch[k] || null, put: (k, v) => { cch[k] = v; }, remove: k => { delete cch[k]; } }) }, LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() { } }) }, Logger: { log() { } },
   DriveApp: { createFolder: () => pasta, getFolderById: () => pasta, getFileById: i => ({ getBlob: () => ({ getBytes: () => arq[i] }), setTrashed: () => { delete arq[i]; } }) },
   ContentService: { MimeType: {}, createTextOutput: t => ({ t, setMimeType() { return this; } }) }, Utilities: { base64Decode: t => Buffer.from(t, 'base64'), base64Encode: b => Buffer.from(b).toString('base64'), newBlob: (b, t, n) => ({ b, n }), getUuid: () => cr.randomUUID(), base64EncodeWebSafe: b => Buffer.from(b).toString('base64url'), computeHmacSha256Signature: (t, k) => cr.createHmac('sha256', k).update(t).digest(), formatDate: (d, f, p) => d.toISOString().slice(0, 10) } };
-const G = new Function(...Object.keys(amb), ler('banco.js') + ler('nucleo.js') + ler('apps-script/Codigo.gs') + ';return { doPost, instalar };')(...Object.values(amb));
+const G = new Function(...Object.keys(amb), ler('banco.js') + ler('nucleo.js') + ler('desafios.js') + ler('apps-script/Codigo.gs') + ';return { doPost, instalar };')(...Object.values(amb));
 const senha = G.instalar().match(/\d{6}/)[0], ch = (fn, ...args) => { const r = JSON.parse(G.doPost({ postData: { contents: JSON.stringify({ fn, args }) } }).t); if (!r.ok) throw new Error(r.erro); return r.r; };
 const gt = ch('enviarAnamnese', { ...an, nome: '=HYPERLINK("x")', pin: '0904' }).token; assert.strictEqual(ch('painel', gt).nome, '=HYPERLINK("x")'); ch('entrar', an.tel, '0904');
 const gd = ch('entrarDirecao', senha).token, ga = ch('dirCarregar', gd).alunos[0]; ch('dirLiberar', gd, ga.id); const gp = ch('painel', gt); ch('concluirTreino', gt, { serie: gp.serie.id, sessao: 0, feitos: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], cargas: { [gp.serie.plano.sessoes[0].princ[0].ex]: '22,5' }, esforco: 'certo' });
 assert.strictEqual(ch('painel', gt).prog.feitos, 1); assert(!JSON.stringify(abas.Alunos.L).includes('0904'), 'PIN não fica legível'); falha(() => ch('segredo_'), /inválido/); falha(() => ch('constructor'), /inválido/);
 ch('enviarFoto', gt, { img: 'data:image/jpeg;base64,/9j/4AAQ', legenda: '=1+1' }); const gf = ch('painel', gt).fotos[0]; assert(gf.legenda === '=1+1' && ch('foto', gd, gf.id) === 'data:image/jpeg;base64,/9j/4AAQ'); ch('comentarFoto', gd, gf.id, 'Boa!'); assert.strictEqual(ch('painel', gt).fotos[0].com.length, 1);
+ch('desafioComecar', gt, { des: 'barras', teste: 0 }); const gx = ch('painel', gt).desafio; ch('desafioRegistrar', gt, { id: gx.id, passo: 0, res: 'certo' }); assert.strictEqual(ch('painel', gt).desafio.passo, 1);
 ch('dirExcluir', gd, ga.id); assert.strictEqual(Object.keys(arq).length, 0); assert.strictEqual(abas.Alunos.L.length, 1); console.log('Apps Script simulado: ok');

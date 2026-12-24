@@ -1,6 +1,6 @@
 /**
  * ORLA CONSULTORIA · dados na planilha
- * Projeto Apps Script com 3 arquivos: Codigo.gs (este), Banco.gs (= banco.js) e Nucleo.gs (= nucleo.js).
+ * Projeto Apps Script com 4 arquivos, nesta ordem: Codigo.gs (este), Banco.gs (= banco.js), Nucleo.gs (= nucleo.js) e Desafios.gs (= desafios.js).
  * 1ª vez: rode instalar(). A senha da direção aparece no registro de execução. Depois publique como App da Web
  * (executar como: eu; acesso: qualquer pessoa) e coloque o endereço /exec em API_URL, no app.js.
  */
@@ -8,7 +8,8 @@ const FUSO = 'America/Sao_Paulo';
 const PUBLICAS = ['enviarAnamnese', 'entrar', 'entrarDirecao', 'painel', 'concluirTreino', 'desfazerHoje', 'fecharSerie',
   'dirCarregar', 'dirAluno', 'dirRefazer', 'dirTrocar', 'dirLiberar', 'dirSituacao', 'dirObs', 'dirNovoPin', 'dirExcluir', 'dirRecado', 'dirApagarRecado', 'dirConfig', 'dirBoasVindas',
   'enviarFoto', 'foto', 'comentarFoto', 'apagarFoto', 'dirMetas', 'dirCurtir', 'dirQuemIndicou', 'dirAssinou', 'dirMesGratis',
-  'avisarPagamento', 'dirPagamento', 'dirApagarPagamento', 'dirPix'];
+  'avisarPagamento', 'dirPagamento', 'dirApagarPagamento', 'dirPix',
+  'desafioComecar', 'desafioRegistrar', 'desafioSair', 'dirDesafio'];
 const PASTA_FOTOS = 'Orla Consultoria · Fotos dos alunos';   // pasta privada no Drive desta conta
 
 function doGet() { return ContentService.createTextOutput('Orla Consultoria: servidor no ar.'); }
