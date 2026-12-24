@@ -418,14 +418,41 @@ function ligarIndica(a, ab) {
   if ($('#img')) $('#img').onclick = () => com($('#img'), async () => { await api('dirMesGratis', S.tk, a.id); await ab(); folha(`<div class="fun"><h3>Mês grátis registrado</h3><p class="sub">Avise ${esc(prim(a.nome))} pelo WhatsApp. A mensagem já está pronta.</p>${waBt('55' + a.tel, `Oi, ${prim(a.nome)}! Aqui é o ${PROF}. Suas indicações completaram e seu próximo mês na consultoria é por minha conta. Obrigado por trazer gente boa!`, 'Avisar agora', 'btn full')}<button class="btn out full" id="ff" style="margin-top:10px">Depois</button></div>`, (d, f) => { $('#ff', d).onclick = f; }); });
 }
 function folhaRecado(para, nome) {
-  folha(`<h3>${para === '*' ? 'Recado para todos' : 'Recado para ' + esc(prim(nome))}</h3><label class="field"><span>Aparece no app, na aba Recados</span><textarea id="rt" maxlength="600"></textarea></label><div class="msg" id="rm"></div><div class="row"><button class="btn out" id="rf">Cancelar</button><button class="btn" id="rs">Publicar</button></div>`, (d, f) => { $('#rt', d).focus(); $('#rf', d).onclick = f; $('#rs', d).onclick = () => com($('#rs', d), async () => { await api('dirRecado', S.tk, para, $('#rt', d).value); f(); if (!quemAvisar(para).length) toast('Recado publicado'); await recarregarDir(); if (S.aba === 'drecados') telaDirecao(); folhaAvisar(para, true); }, $('#rm', d)); });
+  folha(`<h3>${para === '*' ? 'Recado para todos' : 'Recado para ' + esc(prim(nome))}</h3><label class="field"><span>Aparece no app, na aba Recados</span><textarea id="rt" maxlength="600"></textarea></label><div class="msg" id="rm"></div><div class="row"><button class="btn out" id="rf">Cancelar</button><button class="btn" id="rs">Publicar</button></div>`, (d, f) => { $('#rt', d).focus(); $('#rf', d).onclick = f; $('#rs', d).onclick = () => com($('#rs', d), async () => { await api('dirRecado', S.tk, para, $('#rt', d).value); f(); toast('Recado publicado'); await recarregarDir(); if (S.aba === 'drecados') telaDirecao(); }, $('#rm', d)); });
 }
-/* O app não avisa o celular do aluno: o professor avisa pelo WhatsApp, com o texto pronto (sem repetir o recado) */
+/* Opcional, pelo link "avisar" em Recados (o Pedro não quer ser cobrado a cada recado): WhatsApp com o texto pronto, sem repetir o recado */
 const quemAvisar = para => S.d.alunos.filter(a => a.situacao === 'ativo' && (para === '*' || a.id === para));
-function folhaAvisar(para, novo) {
+const avisoTxt = a => `Oi${a ? ', ' + prim(a.nome) : ''}! Aqui é o ${PROF}. Tem recado novo para você no app: ${LINK}`;
+/* A fila fica guardada no aparelho: se o app recarregar enquanto o professor está no WhatsApp, ele continua de onde parou */
+const fila = { ler() { try { const f = JSON.parse(guarda.get('fila')); return f && Date.now() - f.t < 864e5 ? f : null; } catch (e) { return null; } }, gravar(f) { guarda.set('fila', f ? JSON.stringify(f) : ''); }, falta: f => f ? f.ids.filter(id => f.ja.indexOf(id) < 0 && S.d.alunos.some(a => a.id === id)) : [] };
+async function copiar(t) {
+  try { await navigator.clipboard.writeText(t); } catch (e) { const x = document.createElement('textarea'); x.value = t; document.body.appendChild(x); x.select(); document.execCommand('copy'); x.remove(); }
+  toast('Texto copiado');
+}
+function folhaAvisar(para) {
   const L = quemAvisar(para); if (!L.length) return;
-  const bt = (a, r, c) => waBt('55' + a.tel, `Oi, ${prim(a.nome)}! Aqui é o ${PROF}. Tem recado novo para você no app: ${LINK}`, r, c), um = L.length === 1;
-  folha(`<h3>${novo ? 'Recado publicado' : 'Avisar pelo WhatsApp'}</h3><p class="sub">${um ? `${esc(prim(L[0].nome))} só vê o recado quando abre o app. Avise pelo WhatsApp, com a mensagem pronta.` : 'Os alunos só veem o recado quando abrem o app. Toque em cada um para avisar, com a mensagem pronta.'}</p>${um ? bt(L[0], 'Avisar ' + prim(L[0].nome), 'btn full') : L.map(a => `<div class="item"><span class="nm">${esc(a.nome)}</span>${bt(a, 'Avisar', 'wa')}</div>`).join('')}<button class="btn out full" id="af" style="margin-top:14px">${novo ? 'Agora não' : 'Fechar'}</button>`, (d, f) => { $('#af', d).onclick = f; $$('.item .wa', d).forEach(b => b.addEventListener('click', () => setTimeout(() => { b.classList.add('foi'); b.lastChild.textContent = 'Avisado'; $('#af', d).textContent = 'Fechar'; }, 400))); if (um) $('a.btn', d).addEventListener('click', () => setTimeout(f, 400)); });
+  if (L.length === 1) return folha(`<h3>Avisar pelo WhatsApp</h3><p class="sub">${esc(prim(L[0].nome))} só vê o recado quando abre o app. Avise pelo WhatsApp, com a mensagem pronta.</p>${waBt('55' + L[0].tel, avisoTxt(L[0]), 'Avisar ' + prim(L[0].nome), 'btn full')}<button class="btn out full" id="af" style="margin-top:14px">Fechar</button>`, (d, f) => { $('#af', d).onclick = f; $('a.btn', d).addEventListener('click', () => setTimeout(f, 400)); });
+  folha(`<h3>Avisar pelo WhatsApp</h3><p class="sub">Quem você quer avisar pelo WhatsApp? O app abre uma conversa por vez, com o texto pronto. Você só toca em enviar.</p><button type="button" class="link" id="at" style="min-height:38px"></button><div class="quem2">${L.map(a => `<button type="button" class="op" data-q="${a.id}" aria-pressed="true"><i></i><span>${esc(a.nome)}</span></button>`).join('')}</div>
+    <button class="btn full" id="ai" style="margin-top:14px"></button><button class="btn out full" id="af" style="margin-top:10px">Fechar</button><p class="sub" style="margin:16px 0 0;font-size:14px">Prefere uma lista de transmissão? <button class="link" id="ac">Copiar o texto</button> e cole nela. Só recebe quem tem o seu número salvo.</p>`, (d, f) => {
+    const M = () => $$('[data-q][aria-pressed=true]', d).map(b => b.dataset.q), ver = () => { const n = M().length; $('#at', d).textContent = n === L.length ? 'Desmarcar todos' : 'Marcar todos'; $('#ai', d).textContent = n ? `Avisar ${plural(n, 'aluno', 'alunos')}` : 'Marque quem avisar'; $('#ai', d).disabled = !n; };
+    $$('[data-q]', d).forEach(b => b.onclick = () => { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); ver(); });
+    $('#at', d).onclick = () => { const v = M().length !== L.length; $$('[data-q]', d).forEach(b => b.setAttribute('aria-pressed', v)); ver(); };
+    $('#af', d).onclick = f; $('#ac', d).onclick = () => copiar(avisoTxt()); $('#ai', d).onclick = () => { fila.gravar({ t: Date.now(), ids: M(), ja: [] }); f(); folhaFila(); }; ver();
+  });
+}
+function folhaFila() {
+  folha('<div id="fq"></div>', (d, f) => {
+    const fim = () => { f(); if (S.aba === 'drecados' && $('#nr')) dRecados(); };
+    d.onclick = e => { if (e.target === d) fim(); };
+    const passo = () => {
+      const q = fila.ler(), R = fila.falta(q), a = R.length && S.d.alunos.find(x => x.id === R[0]), c = $('#fq', d);
+      if (!a) { fila.gravar(null); c.innerHTML = '<div class="fun"><h3>Fila concluída</h3><p class="sub">O app abriu a conversa de cada aluno que você marcou.</p><button class="btn full" id="fz">Fechar</button></div>'; $('#fz', d).onclick = fim; return; }
+      const n = q.ids.length - R.length + 1, seg = () => { q.ja.push(a.id); fila.gravar(q); };
+      c.innerHTML = `<p class="sub" style="margin:0">${n} de ${q.ids.length}</p><h3>${esc(a.nome)}</h3><div class="pg"><i style="width:${100 * (n - 1) / q.ids.length}%"></i></div><p class="sub">Toque para abrir a conversa, envie e volte aqui. O próximo já vai estar pronto.</p>${waBt('55' + a.tel, avisoTxt(a), 'Avisar ' + prim(a.nome), 'btn full')}<div class="row" style="margin-top:10px"><button class="btn out" id="fp" style="flex:1">Pular</button><button class="btn out" id="fz" style="flex:1">Parar</button></div>`;
+      $('a.btn', c).addEventListener('click', () => { seg(); setTimeout(passo, 400); }); $('#fp', c).onclick = () => { seg(); passo(); }; $('#fz', c).onclick = fim;
+    };
+    passo();
+  });
 }
 const FB = { bloco: 'A', nivel: '0', met: '' };
 function dBanco() {
@@ -441,8 +468,8 @@ function dBanco() {
 }
 function dRecados() {
   const nome = id => id === '*' ? 'todos' : prim((S.d.alunos.find(a => a.id === id) || {}).nome);
-  $('#main').innerHTML = `<h1>Recados</h1><p class="sub">Aparecem no app dos alunos. Para falar só com um, abra a ficha dele.</p><button class="btn full" id="nr">Novo recado para todos</button><div style="margin-top:14px">${S.d.recados.map(r => `<div class="rec"><small>${br(r.data)} · para ${esc(nome(r.para))} · ${quemAvisar(r.para).length ? `<button class="link" data-av="${r.para}">avisar</button> · ` : ''}<button class="link" data-ap="${r.id}">apagar</button></small>${esc(r.texto)}</div>`).join('') || '<p class="empty">Nenhum recado publicado.</p>'}</div>`;
-  $('#nr').onclick = () => folhaRecado('*'); $$('[data-av]').forEach(b => b.onclick = () => folhaAvisar(b.dataset.av)); $$('[data-ap]').forEach(b => b.onclick = () => com(b, async () => { await api('dirApagarRecado', S.tk, b.dataset.ap); await recarregarDir(); telaDirecao(); }));
+  $('#main').innerHTML = `<h1>Recados</h1><p class="sub">Aparecem no app dos alunos. Para falar só com um, abra a ficha dele.</p><button class="btn full" id="nr">Novo recado para todos</button><div style="margin-top:14px">${(n => n ? `<button class="link" id="fc" style="min-height:38px">Continuar os avisos (${plural(n, 'aluno', 'alunos')})</button>` : '')(fila.falta(fila.ler()).length)}${S.d.recados.map(r => `<div class="rec"><small>${br(r.data)} · para ${esc(nome(r.para))} · ${quemAvisar(r.para).length ? `<button class="link" data-av="${r.para}">avisar</button> · ` : ''}<button class="link" data-ap="${r.id}">apagar</button></small>${esc(r.texto)}</div>`).join('') || '<p class="empty">Nenhum recado publicado.</p>'}</div>`;
+  $('#nr').onclick = () => folhaRecado('*'); if ($('#fc')) $('#fc').onclick = folhaFila; $$('[data-av]').forEach(b => b.onclick = () => folhaAvisar(b.dataset.av)); $$('[data-ap]').forEach(b => b.onclick = () => com(b, async () => { await api('dirApagarRecado', S.tk, b.dataset.ap); await recarregarDir(); telaDirecao(); }));
 }
 function dAjustes() {
   $('#main').innerHTML = `<h1>Ajustes</h1><h2><span class="sq"></span>Troca mensal de série</h2><p class="sub">Abre depois de 4 semanas e conforme os dias de treino do aluno: 2 por semana = 8 treinos, 3 = 12, 4 = 16 e 5 = 20. A primeira série sempre passa por você.</p>
@@ -490,7 +517,7 @@ if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = demo.ana; S.modo = '
 inicio();
 
 /* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
-const VERSAO = '18';
+const VERSAO = '19';
 async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); location.replace(location.pathname + '?v=' + v); } } catch (e) { } }
 /* Voltou para o app: busca o que mudou (treino liberado, cortesia, recado), sem mexer em treino em andamento, folha aberta ou texto sendo escrito */
 let vistoEm = Date.now();
