@@ -432,6 +432,14 @@ function criarNucleo(io) {
   function proxima(s, plano, treinos) { const L = treinos.filter(t => t.serie === s.id); return L.length ? (Number(L[L.length - 1].sessao) + 1) % plano.sessoes.length : 0; }
   function ultimasCargas(treinos) { const o = {}; treinos.forEach(t => { const c = J(t.cargas); Object.keys(c).forEach(k => { o[k] = c[k]; }); }); return o; }
   function evolucao(treinos) { const o = {}; treinos.forEach(t => { const c = J(t.cargas); Object.keys(c).forEach(k => { (o[k] = o[k] || { ini: c[k], max: 0, vezes: 0 }).fim = c[k]; o[k].max = Math.max(o[k].max, c[k]); o[k].vezes++; }); }); return o; }
+  /* O recado já está salvo: se o aviso falhar, o recado continua valendo. Endereço que não existe mais sai da lista */
+  function avisar(para) {
+    try {
+      const at = io.ler('Alunos').filter(a => a.situacao === 'ativo' && (para === '*' || a.id === para)).map(a => a.id), L = io.ler('Avisos').filter(x => at.indexOf(x.aluno) >= 0); if (!L.length) return 0;
+      const r = io.enviarAvisos(L.map(x => x.endereco)), mortos = L.filter((x, i) => r[i] === 404 || r[i] === 410); if (mortos.length) io.trava(() => mortos.forEach(x => io.apagar('Avisos', 'id', x.id)));
+      return new Set(L.filter((x, i) => r[i] >= 200 && r[i] < 300).map(x => x.aluno)).size;
+    } catch (e) { return 0; }
+  }
   const boas = a => { const t = conf().boasvindas; return t ? [{ id: 'bv', data: a.criado, texto: t, meu: true }] : []; };
   const recadosDe = (a) => io.ler('Recados').filter(r => r.para === '*' ? r.data >= a.criado : r.para === a.id).map(r => ({ id: r.id, data: r.data, texto: r.texto, meu: r.para !== '*' })).reverse().slice(0, 30).concat(boas(a));
 
@@ -528,7 +536,7 @@ function criarNucleo(io) {
     painel(t) {
       const al = doAluno(t), a = { nome: al.nome, situacao: al.situacao, recados: al.situacao === 'analise' ? boas(al) : recadosDe(al), plano: planoDe(al, true) };
       if (al.situacao !== 'ativo') return a;
-      const s = ativa(al.id); if (!s) return a;
+      a.aviso = io.chaveAviso(); const s = ativa(al.id); if (!s) return a;
       const tr = treinosDe(al.id), plano = J(s.plano);
       a.serie = { id: s.id, num: Number(s.num), inicio: s.inicio, plano }; a.prog = progresso(s, tr); a.prox = proxima(s, plano, tr); a.cargas = ultimasCargas(tr); a.evolucao = evolucao(tr);
       a.novaEmAnalise = !!proposta(al.id); a.hojeFeito = tr.some(x => x.data === io.hoje());
@@ -637,12 +645,12 @@ function criarNucleo(io) {
 
     /* direção */
     dirCarregar(t) {
-      direcao(t); const S = io.ler('Series'), T = io.ler('Treinos'), DS = io.ler('Desafios'), hoje = io.hoje();
+      direcao(t); const AV = io.ler('Avisos'), S = io.ler('Series'), T = io.ler('Treinos'), DS = io.ler('Desafios'), hoje = io.hoje();
       const AL = io.ler('Alunos'), nomeDe = i => (AL.find(x => x.id === i) || {}).nome || '';
       return { conf: conf(), recados: io.ler('Recados').slice().reverse().slice(0, 40), fotos: io.ler('Fotos').reverse().slice(0, 80).map(f => Object.assign(fotoTela(f), { aluno: f.aluno, nome: nomeDe(f.aluno) })), alunos: AL.map(al => {
         const a = J(al.anamnese), tr = T.filter(x => x.aluno === al.id), s = S.filter(x => x.aluno === al.id && x.situacao === 'ativa').pop(), pend = S.some(x => x.aluno === al.id && x.situacao === 'proposta'), u = tr[tr.length - 1];
         const parado = al.situacao === 'ativo' && s ? dif(u && u.data > s.inicio ? u.data : s.inicio, hoje) : 0;
-        return { id: al.id, nome: al.nome, tel: al.tel, situacao: al.situacao, criado: al.criado, nivel: Number(al.nivel), pendente: pend, vermelho: cuidadoAlto(a) || false, objetivo: rotulo('objetivo', a.objetivo), prog: s ? progresso(s, tr) : null, serie: s ? Number(s.num) : 0, mes: mesDe(tr), gratis: indicacoesDe(al.id).meses, plano: planoDe(al), ultimo: u ? u.data : '', parado, dor: u && u.dor ? u.dor : '', desafio: (x => x ? desafioTela(x) : null)(DS.find(x => x.aluno === al.id && (x.situacao === 'ativo' || x.situacao === 'espera'))) };
+        return { id: al.id, nome: al.nome, tel: al.tel, situacao: al.situacao, criado: al.criado, nivel: Number(al.nivel), pendente: pend, avisos: AV.some(x => x.aluno === al.id), vermelho: cuidadoAlto(a) || false, objetivo: rotulo('objetivo', a.objetivo), prog: s ? progresso(s, tr) : null, serie: s ? Number(s.num) : 0, mes: mesDe(tr), gratis: indicacoesDe(al.id).meses, plano: planoDe(al), ultimo: u ? u.data : '', parado, dor: u && u.dor ? u.dor : '', desafio: (x => x ? desafioTela(x) : null)(DS.find(x => x.aluno === al.id && (x.situacao === 'ativo' || x.situacao === 'espera'))) };
       }) };
     },
     dirAluno(t, id) {
@@ -683,8 +691,18 @@ function criarNucleo(io) {
     dirSituacao(t, id, pausar) { direcao(t); return io.trava(() => { io.mudar('Alunos', id, { situacao: pausar ? 'pausado' : (ativa(id) ? 'ativo' : 'analise') }); return true; }); },
     dirObs(t, id, obs) { direcao(t); return io.trava(() => { io.mudar('Alunos', id, { obs: txt(obs, 1000) }); return true; }); },
     dirNovoPin(t, id) { direcao(t); return io.trava(() => { const p = String(1000 + io.sorte(9000)); io.mudar('Alunos', id, { pin: io.hash(id + ':' + p) }); return p; }); },
-    dirExcluir(t, id) { direcao(t); return io.trava(() => { apagarFotos(io.ler('Fotos').filter(f => f.aluno === id)); ['Treinos', 'Series', 'Indicacoes', 'Pagamentos', 'Desafios'].forEach(n => io.apagar(n, 'aluno', id)); io.ler('Indicacoes').filter(x => x.amigo === id && x.situacao === 'respondeu').forEach(x => io.apagar('Indicacoes', 'id', x.id)); io.apagar('Recados', 'para', id); io.apagar('Alunos', 'id', id); return true; }); },
-    dirRecado(t, para, texto) { direcao(t); texto = txt(texto, 600); if (!texto) erro('Escreva o recado.'); if (para !== '*' && !alunoPor(para)) erro('Aluno não encontrado.'); return io.trava(() => { io.inserir('Recados', { id: io.id(), data: io.hoje(), para, texto }); return true; }); },
+    dirExcluir(t, id) { direcao(t); return io.trava(() => { apagarFotos(io.ler('Fotos').filter(f => f.aluno === id)); ['Treinos', 'Series', 'Indicacoes', 'Pagamentos', 'Desafios', 'Avisos'].forEach(n => io.apagar(n, 'aluno', id)); io.ler('Indicacoes').filter(x => x.amigo === id && x.situacao === 'respondeu').forEach(x => io.apagar('Indicacoes', 'id', x.id)); io.apagar('Recados', 'para', id); io.apagar('Alunos', 'id', id); return true; }); },
+    dirRecado(t, para, texto) { direcao(t); texto = txt(texto, 600); if (!texto) erro('Escreva o recado.'); if (para !== '*' && !alunoPor(para)) erro('Aluno não encontrado.'); io.trava(() => io.inserir('Recados', { id: io.id(), data: io.hoje(), para, texto })); return { avisados: avisar(para) }; },
+    ligarAviso(t, endereco) {             // um aparelho pertence a um aluno só: o último que entrou nele
+      const al = doAluno(t); if (al.situacao !== 'ativo') erro('Seu acesso está pausado. Fale com o Pedro.'); if (!avisoHost(endereco)) erro('Este navegador não recebe avisos.');
+      return io.trava(() => {
+        const L = io.ler('Avisos'), ja = L.filter(x => x.endereco === endereco); if (ja.length === 1 && ja[0].aluno === al.id) return true;
+        if (ja.length) io.apagar('Avisos', 'endereco', endereco);
+        L.filter(x => x.aluno === al.id && x.endereco !== endereco).slice(0, -(AVISO_MAX - 1)).forEach(x => io.apagar('Avisos', 'id', x.id));
+        io.inserir('Avisos', { id: io.id(), aluno: al.id, endereco, criado: io.hoje() }); return true;
+      });
+    },
+    desligarAviso(t, endereco) { const al = doAluno(t); return io.trava(() => { io.ler('Avisos').filter(x => x.aluno === al.id && x.endereco === endereco).forEach(x => io.apagar('Avisos', 'id', x.id)); return true; }); },
     dirApagarRecado(t, id) { direcao(t); return io.trava(() => { io.apagar('Recados', 'id', id); return true; }); },
     dirBoasVindas(t, texto) { direcao(t); return gravarConf('boasvindas', txt(texto, 600)); },
     dirConfig(t, valor) { direcao(t); if (['auto', 'ok'].indexOf(valor) < 0) erro('Opção inválida.'); return gravarConf('renovacao', valor); },
@@ -730,5 +748,6 @@ const ABAS_DADOS = {
   Comentarios: ['id', 'foto', 'data', 'de', 'texto'],
   Pagamentos: ['id', 'aluno', 'data', 'plano', 'valor', 'situacao', 'inicio', 'fim'],
   Indicacoes: ['id', 'data', 'aluno', 'amigo', 'nome', 'situacao'],
-  Desafios: ['id', 'aluno', 'desafio', 'situacao', 'motivo', 'criado', 'inicio', 'fim', 'variacao', 'teste', 'base', 'passo', 'final', 'registros']
+  Desafios: ['id', 'aluno', 'desafio', 'situacao', 'motivo', 'criado', 'inicio', 'fim', 'variacao', 'teste', 'base', 'passo', 'final', 'registros'],
+  Avisos: ['id', 'aluno', 'endereco', 'criado']
 };
