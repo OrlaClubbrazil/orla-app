@@ -65,7 +65,7 @@ async function inicio() {
 function telaEntrada() {
   $('#app').innerHTML = `<div class="login"><img src="${LOGO}" alt="Orla Club Brazil"><div class="art" aria-hidden="true"><span class="c"></span><span></span><span class="q"></span><span class="h"></span></div>
     <h1 class="tt">Seu treino de academia, montado para você.</h1>
-    <p class="sub">Responda uma avaliação de 3 minutos. O professor ${PROF_NOME} confere e libera seu treino, com o Sistema Orla.</p>
+    <p class="sub">Responda uma avaliação de 3 minutos. O professor ${PROF_NOME} analisa suas respostas antes de liberar seu treino, com o Sistema Orla.</p>
     <button class="btn full" id="nv">Fazer minha avaliação</button><hr class="sep">
     <form id="fe"><b style="display:block;margin-bottom:12px">Já tenho acesso</b>
     <label class="field"><span>WhatsApp com DDD</span><input id="et" type="tel" inputmode="tel" autocomplete="tel" placeholder="(27) 99999-9999"></label>
@@ -124,7 +124,7 @@ function telaAluno() {
   const p = S.p, m = $('#app'), fala = falaBt(`Oi, ${PROF}! Aqui é ${prim(p.nome)}, da consultoria. `);
   if (p.situacao !== 'ativo' || !p.serie) {
     const an = p.situacao === 'analise' || p.situacao === 'ativo';
-    m.innerHTML = topo(fala) + `<div class="art" aria-hidden="true" style="margin:34px 0 26px"><span class="c"></span><span class="s"></span><span class="q"></span><span class="h"></span></div><h1>${an ? `Recebido, ${esc(prim(p.nome))}` : 'Seu acesso está pausado'}</h1><p class="sub">${an ? `Seu treino já foi montado e o ${PROF} está conferindo antes de liberar. Quando estiver pronto, ele avisa pelo WhatsApp e o treino aparece aqui.` : `Para voltar, fale com o ${PROF}. Seu histórico continua guardado.`}</p>${an ? p.recados.map(r => `<div class="rec" style="margin-bottom:16px">${comFoto(`<small>Recado do ${PROF}</small>${esc(r.texto)}`, 'gr')}</div>`).join('') : ''}${an ? cartaoPlano(p.plano) : ''}<button class="btn out full" id="at">Atualizar</button><p style="text-align:center;margin-top:22px"><button class="link" id="sa">Sair</button></p>`;
+    m.innerHTML = topo(fala) + `<div class="art" aria-hidden="true" style="margin:34px 0 26px"><span class="c"></span><span class="s"></span><span class="q"></span><span class="h"></span></div><h1>${an ? `Recebido, ${esc(prim(p.nome))}` : 'Seu acesso está pausado'}</h1><p class="sub">${an ? `O ${PROF} vai receber sua avaliação e analisar com cuidado, para individualizar o treino dentro das suas limitações e dos seus objetivos.</p><p class="sub"><b style="color:var(--ink)">Aguarde o retorno dele em até 2 dias.</b> Ele chama você no WhatsApp, e o treino aparece aqui.` : `Para voltar, fale com o ${PROF}. Seu histórico continua guardado.`}</p>${an ? p.recados.map(r => `<div class="rec" style="margin-bottom:16px">${comFoto(`<small>Recado do ${PROF}</small>${esc(r.texto)}`, 'gr')}</div>`).join('') : ''}${an ? cartaoPlano(p.plano) : ''}<button class="btn out full" id="at">Atualizar</button><p style="text-align:center;margin-top:22px"><button class="link" id="sa">Sair</button></p>`;
     ligarPlanos(m); $('#at').onclick = inicio; $('#sa').onclick = sair; return;
   }
   m.innerHTML = topo(fala) + '<main id="main"></main>' + nav([['treino', 'Treino'], ['progresso', 'Progresso'], ['fotos', 'Fotos'], ['indicar', 'Indicar'], ['recados', 'Recados']]);
@@ -473,7 +473,7 @@ if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = demo.ana; S.modo = '
 inicio();
 
 /* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
-const VERSAO = '14';
+const VERSAO = '15';
 async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); location.replace(location.pathname + '?v=' + v); } } catch (e) { } }
 /* Voltou para o app: busca o que mudou (treino liberado, cortesia, recado), sem mexer em treino em andamento, folha aberta ou texto sendo escrito */
 let vistoEm = Date.now();
