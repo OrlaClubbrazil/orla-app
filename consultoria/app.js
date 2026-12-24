@@ -231,12 +231,13 @@ function ligarFoto(r, antes) {
 function cartaoFoto(f, dir) {
   return `<article class="fc" data-f="${f.id}"><div class="fi" data-img="${f.id}"></div>${dir ? `<div class="fn"><button class="link" data-al="${f.aluno}">${esc(f.nome)}</button>${f.visto ? '' : ' <span class="tag y">nova</span>'}</div>` : ''}<p><small>${br(f.data)}</small>${esc(f.legenda)}</p>
     ${f.com.map(c => `<p class="cm ${c.de === (dir ? 'direcao' : 'aluno') ? 'eu' : ''}"><b>${c.de === 'direcao' ? PROF : dir ? esc(prim(f.nome)) : 'Você'}</b> ${esc(c.texto)}</p>`).join('')}
-    <div class="fa">${dir ? `<button class="chip" data-cur aria-pressed="${f.curtida}">${f.curtida ? 'Curtida' : 'Curtir'}</button>` : f.curtida ? `<span class="tag y">${PROF} curtiu</span>` : ''}<button class="link" data-com>Comentar</button><button class="link" data-del>Apagar</button></div></article>`;
+    <div class="fa">${dir ? `<button class="chip" data-cur aria-pressed="${f.curtida}">${f.curtida ? 'Curtida' : 'Curtir'}</button>` : f.curtida ? `<span class="tag y">${PROF} curtiu</span>` : ''}${dir ? '' : '<button class="chip" data-cmp>Compartilhar</button>'}<button class="link" data-com>Comentar</button><button class="link" data-del>Apagar</button></div></article>`;
 }
 function ligarFotos(L, recarrega) {
   const ver = new IntersectionObserver(E => E.forEach(async e => { if (!e.isIntersecting) return; ver.unobserve(e.target); const el = e.target, id = el.dataset.img; try { FOTOS[id] = FOTOS[id] || await api('foto', S.tk, id); el.innerHTML = `<img src="${FOTOS[id]}" alt="Foto do treino">`; } catch (x) { el.textContent = 'Não consegui carregar a foto.'; } }), { rootMargin: '300px' });
   $$('.fc').forEach(c => { const f = L.find(x => x.id === c.dataset.f), volta = async () => { const y = scrollY; await recarrega(); scrollTo(0, y); }; ver.observe($('.fi', c));
     if ($('[data-cur]', c)) $('[data-cur]', c).onclick = () => com($('[data-cur]', c), async () => { await api('dirCurtir', S.tk, f.id, !f.curtida); await volta(); });
+    if ($('[data-cmp]', c)) $('[data-cmp]', c).onclick = () => com($('[data-cmp]', c), async () => { FOTOS[f.id] = FOTOS[f.id] || await api('foto', S.tk, f.id); await folhaCompartilhar(FOTOS[f.id]); });
     $('[data-com]', c).onclick = () => folha(`<h3>Comentar</h3><label class="field"><span>Só ${S.modo === 'direcao' ? esc(prim(f.nome)) + ' e você veem' : 'você e o ' + PROF + ' veem'}</span><textarea id="ct" maxlength="400"></textarea></label><div class="msg" id="cx"></div><div class="row"><button class="btn out" id="cf">Cancelar</button><button class="btn" id="cs">Enviar</button></div>`, (d, z) => { $('#ct', d).focus(); $('#cf', d).onclick = z; $('#cs', d).onclick = () => com($('#cs', d), async () => { await api('comentarFoto', S.tk, f.id, $('#ct', d).value); z(); await volta(); }, $('#cx', d)); });
     $('[data-del]', c).onclick = () => folha(`<h3>Apagar esta foto?</h3><p class="sub">Os comentários dela também saem.</p><div class="row"><button class="btn out" id="df">Cancelar</button><button class="btn" id="ds">Apagar</button></div>`, (d, z) => { $('#df', d).onclick = z; $('#ds', d).onclick = () => com($('#ds', d), async () => { await api('apagarFoto', S.tk, f.id); z(); await volta(); toast('Foto apagada'); }); }); });
 }
@@ -442,6 +443,6 @@ if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = demo.ana; S.modo = '
 inicio();
 
 /* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
-const VERSAO = '10';
+const VERSAO = '11';
 async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); location.replace(location.pathname + '?v=' + v); } } catch (e) { } }
 if (!DEMO) { conferirVersao(); document.addEventListener('visibilitychange', () => { if (!document.hidden) conferirVersao(); }); }
