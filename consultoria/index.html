@@ -116,6 +116,15 @@ nav button[aria-current=page] i{background:var(--ink)}
 /* folha (formulário sobreposto) */
 .sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}
 .sheet .pn{background:#fff;width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow:auto}
+/* recado em destaque */
+.sheet.dest{align-items:center;padding:16px;background:rgba(0,0,0,.6)}.sheet.dest .pn{border-radius:20px;padding-bottom:0;max-height:88vh}
+.dtx{font-size:20px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;margin:16px 0}.dtx small{display:block;font-size:13px;color:var(--g);margin-bottom:4px}.dtx+.dtx{border-top:1px solid var(--line);padding-top:16px}
+/* cronômetro de descanso */
+.ln{flex-wrap:wrap}.ln .vx{flex:1 1 calc(100% - 50px);min-width:0;width:auto}.ln [data-cg]{display:block}
+.dbt{display:inline-flex;align-items:center;gap:8px;margin:-2px 0 12px 118px;min-height:40px;padding:0 14px;border:1.5px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);font-size:14px;font-weight:600;cursor:pointer}
+.dbt i{border-left:9px solid var(--ink);border-top:6px solid transparent;border-bottom:6px solid transparent}
+.pe:has(.desc:not([hidden])){flex-wrap:wrap}.desc{flex:0 0 100%}.dsl{display:flex;align-items:center;gap:6px}.dsl span{flex:1;font-size:12px;color:var(--g)}.dsl b{display:block;font-size:26px;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums}
+.pe .dsl .btn{flex:none;padding:0 11px}.desc.ok .dsl{background:var(--y);border-radius:14px;padding:12px 14px}.desc.ok b{flex:1;font-size:18px}.db{display:block;height:5px;border-radius:9px;background:var(--line);margin-top:8px;overflow:hidden}.db u{display:block;height:100%;background:var(--ink)}
 .sheet h3{margin:0 0 16px;font-size:22px}
 .toggle{display:flex;align-items:center;gap:10px;margin:4px 0 16px;font-size:15px}
 .toggle input{width:22px;height:22px;accent-color:#111}
@@ -311,6 +320,7 @@ const WA_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="current
 <script src="compartilhar.js?v=20"></script>
 <script src="desafios-tela.js?v=20"></script>
 <script src="avisos-tela.js?v=20"></script>
+<script src="descanso.js?v=20"></script>
 <script src="app.js?v=20"></script>
 </body>
 </html>

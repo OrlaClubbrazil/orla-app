@@ -134,15 +134,22 @@ function telaAluno() {
     ligarPlanos(m); $('#at').onclick = inicio; $('#sa').onclick = sairDoApp; return;
   }
   m.innerHTML = topo(fala) + '<main id="main"></main>' + nav([['treino', 'Treino'], ['progresso', 'Progresso'], ['fotos', 'Fotos'], ['indicar', 'Indicar'], ['recados', 'Recados']]);
-  ligarNav(telaAluno); ({ treino: abaTreino, progresso: abaProgresso, fotos: abaFotos, indicar: abaIndicar, recados: abaRecados })[S.aba](); figs(m);
+  ligarNav(telaAluno); ({ treino: abaTreino, progresso: abaProgresso, fotos: abaFotos, indicar: abaIndicar, recados: abaRecados })[S.aba](); figs(m); recadoEmDestaque();
+}
+/* Recado que o aluno ainda não confirmou abre grande e só fecha no "Ok, vi". Celular novo mostra só o mais recente */
+function recadoEmDestaque() {
+  const L = S.p.recados, i = L.findIndex(r => r.id === guarda.get('rec')), novos = i < 0 ? L.slice(0, 1) : L.slice(0, i);
+  if (!novos.length || $('.sheet')) return;
+  folha(`<div class="cfoto quem">${retrato('gr')}<div><b>${novos.length > 1 ? 'Recados' : 'Recado'} do ${PROF}</b><small>${PROF_NOME}</small></div></div>${novos.map(r => `<div class="dtx"><small>${br(r.data)}${r.meu ? ' · só para você' : ''}</small>${esc(r.texto)}</div>`).join('')}<div class="pe"><button class="btn" id="okv">Ok, vi</button></div>`, (d, f) => {
+    d.classList.add('dest'); d.onclick = null; $('#okv', d).onclick = () => { guarda.set('rec', novos[0].id); f(); };
+  });
 }
 function abaTreino() {
-  const p = S.p, g = p.prog, L = p.serie.plano.sessoes, s = L[p.prox], f = Math.min(g.feitos, g.meta), r = p.recados[0], visto = guarda.get('rec'), reagiu = reacoes(p.fotos) > Number(guarda.get('fot') || 0);
+  const p = S.p, g = p.prog, L = p.serie.plano.sessoes, s = L[p.prox], f = Math.min(g.feitos, g.meta), reagiu = reacoes(p.fotos) > Number(guarda.get('fot') || 0);
   const status = p.novaEmAnalise ? `O ${PROF} vai analisar suas respostas com cuidado para planejar a próxima série. O retorno vem em até 2 dias. Enquanto isso, continue nesta.` : g.pode ? '' : g.feitos >= g.meta ? `Treinos completos. A nova série abre em ${plural(g.faltamDias, 'dia', 'dias')}. Continue nesta e busque subir as cargas.` : `${f} de ${g.meta} treinos para a próxima série.`;
   $('#main').innerHTML = `<h1>Oi, ${esc(prim(p.nome))}</h1><p class="sub" style="margin:0">Série ${p.serie.num} · ${esc(p.serie.plano.metodoNome)}</p>
     <div class="dots" style="grid-template-columns:repeat(${g.meta > 8 ? g.meta / 2 : 8},minmax(0,34px))" role="img" aria-label="${f} de ${g.meta} treinos">${[...Array(g.meta)].map((_, i) => `<i class="${i < f ? 'on' : ''}"></i>`).join('')}</div><p class="sub" style="margin:0;font-size:14px">${status}</p>
     ${g.pode && !p.novaEmAnalise ? `<div class="nova"><b>Hora da nova série</b><p>Conte como foram as cargas e o corpo. São três perguntas, e o ${PROF} usa suas respostas na próxima série.</p><button class="btn full" id="nova">Responder agora</button></div>` : ''}
-    ${r && r.id !== visto ? `<div class="comoe" style="margin-top:14px">${comFoto(`<b>Recado do ${PROF}</b>${esc(r.texto)} <button class="link" id="li">Já li</button>`)}</div>` : ''}
     ${espacoAvisos('treino')}
     ${reagiu ? `<div class="comoe" style="margin-top:14px"><b>O ${PROF} respondeu à sua foto</b><button class="link" id="vf">Ver em Fotos</button></div>` : ''}
     <div class="hoje"><div class="tp">${fig(s.princ[0].ex)}<div><span class="bl ${s.bloco}">${s.bloco}</span><h3 style="margin-top:8px">${esc(s.nome)}</h3><p>${s.rot || BLOCOS[s.bloco]}<br>cerca de ${s.min} min</p></div></div>
@@ -150,15 +157,15 @@ function abaTreino() {
     ${barraMes(p.mes)}${cartaoDesafio(p)}${cartaoPlano(p.plano)}
     <h2><span class="sq"></span>Todos os treinos desta série</h2>${L.map((x, i) => `<button class="vx" data-s="${i}"><span class="bl ${x.bloco}">${x.bloco}</span><span class="nm">${esc(x.nome)}<small>${x.rot || BLOCOS[x.bloco]} · ${x.min} min${i === p.prox ? ' · próximo' : ''}</small></span><span class="vgo"></span></button>`).join('')}
     <h2><span class="ci"></span>Como evoluir no mês</h2>${SEMANAS.map(([a, b], i) => `<div class="item"><span class="nm">${a}${Math.min(3, Math.floor(g.dias / 7)) === i ? ' <span class="tag y">agora</span>' : ''}<small>${b}</small></span></div>`).join('')}`;
-  ligarAvisos($('#main')); ligarDesafio($('#main')); ligarPlanos($('#main')); $('#vai').onclick = () => telaSessao(p.prox); if ($('#vf')) $('#vf').onclick = () => { S.aba = 'fotos'; window.scrollTo(0, 0); telaAluno(); }; $$('[data-s]').forEach(b => b.onclick = () => telaSessao(+b.dataset.s)); if ($('#nova')) $('#nova').onclick = folhaFechar; if ($('#li')) $('#li').onclick = () => { guarda.set('rec', r.id); $('#li').closest('.comoe').remove(); };
+  ligarAvisos($('#main')); ligarDesafio($('#main')); ligarPlanos($('#main')); $('#vai').onclick = () => telaSessao(p.prox); if ($('#vf')) $('#vf').onclick = () => { S.aba = 'fotos'; window.scrollTo(0, 0); telaAluno(); }; $$('[data-s]').forEach(b => b.onclick = () => telaSessao(+b.dataset.s)); if ($('#nova')) $('#nova').onclick = folhaFechar;
 }
 function telaSessao(i) {
   const p = S.p, s = p.serie.plano.sessoes[i], chave = 'and_' + p.serie.id + '_' + i, linhas = s.princ.map(l => l.ex).concat(s.metab.itens.map(x => x[0]));
   let A; try { A = JSON.parse(guarda.get(chave) || '{}'); } catch (e) { A = {}; } if (!A.dia || Date.now() - A.dia > 12 * 36e5) A = { dia: Date.now(), f: [], c: {} };
   const salva = () => guarda.set(chave, JSON.stringify(A));
   const simples = L => `<ul class="vlist">${L.map(([id, d]) => `<li><button class="vx" data-x="${id}" data-d="${esc(d)}">${fig(id)}<span class="nm">${esc(EX[id].nome)}<small>${esc(d)}</small></span><span class="vgo"></span></button></li>`).join('')}</ul>`;
-  const ln = (k, id, g, t, sub) => `<div class="ln${A.f.indexOf(k) >= 0 ? ' on' : ''}" data-l="${k}"><button class="ck" data-k="${k}" aria-pressed="${A.f.indexOf(k) >= 0}" aria-label="Marcar ${esc(EX[id].nome)} como feito"><span class="mk" style="display:block"></span></button><button class="vx" data-x="${id}" data-d="${esc(t)}" data-n="${esc(sub)}" data-carga="${EX[id].eq2 !== 'livre' && EX[id].eq2 !== 'cardio' ? 1 : ''}">${fig(id)}<span class="nm">${g ? `<b>${esc(g)}</b> ` : ''}${esc(EX[id].nome)}<small>${esc(t)}${sub ? `<em>${esc(sub)}</em>` : ''}<span data-cg="${id}">${A.c[id] ? 'hoje: ' + kg(A.c[id]) : p.cargas[id] ? 'última: ' + kg(p.cargas[id]) : ''}</span></small></span></button></div>`;
-  const grupos = []; s.princ.forEach((l, k) => { const n = /[ABC]$/.test(l.g) ? parseInt(l.g, 10) : l.g + '_', u = grupos[grupos.length - 1]; const h = ln(k, l.ex, l.g, doseTxt(l), [l.d ? 'descanso ' + l.d : '', l.n].filter(Boolean).join(' · ')); u && u.n === n ? u.h.push(h) : grupos.push({ n, h: [h] }); });
+  const ln = (k, id, g, t, sub, desc = '') => `<div class="ln${A.f.indexOf(k) >= 0 ? ' on' : ''}" data-l="${k}"><button class="ck" data-k="${k}" aria-pressed="${A.f.indexOf(k) >= 0}" aria-label="Marcar ${esc(EX[id].nome)} como feito"><span class="mk" style="display:block"></span></button><button class="vx" data-x="${id}" data-d="${esc(t)}" data-n="${esc(sub)}" data-carga="${EX[id].eq2 !== 'livre' && EX[id].eq2 !== 'cardio' ? 1 : ''}">${fig(id)}<span class="nm">${g ? `<b>${esc(g)}</b> ` : ''}${esc(EX[id].nome)}<small>${esc(t)}${sub ? `<em>${esc(sub)}</em>` : ''}<span data-cg="${id}">${A.c[id] ? 'hoje: ' + kg(A.c[id]) : p.cargas[id] ? 'última: ' + kg(p.cargas[id]) : ''}</span></small></span></button>${desc}</div>`;
+  const grupoDe = l => /[ABC]$/.test(l.g) ? parseInt(l.g, 10) : l.g + '_', grupos = []; s.princ.forEach((l, k) => { const n = grupoDe(l), prox = s.princ[k + 1], bt = descBotao(l.d, !prox || (/volta/.test(l.d) ? !/volta/.test(prox.d) : grupoDe(prox) !== n)), u = grupos[grupos.length - 1]; const h = ln(k, l.ex, l.g, doseTxt(l), [l.d && !bt ? 'descanso ' + l.d : '', l.n].filter(Boolean).join(' · '), bt); u && u.n === n ? u.h.push(h) : grupos.push({ n, h: [h] }); });
   $('#main').innerHTML = `<button class="link vback" id="vt">← Voltar</button><h1>${esc(s.nome)}</h1><p class="sub">Bloco ${s.bloco} · ${s.rot || BLOCOS[s.bloco]} · cerca de ${s.min} min</p>
     ${PARTES_NOME.map(([k, t, c, min], j) => `<h2><span class="vi ${c}"></span>${j + 1}. ${t}<span class="vtm">${min} min</span></h2>${simples(s[k])}`).join('')}
     ${(s.prev || []).length ? `<h2><span class="vi q"></span>Preventivos: ${esc(s.prevDe)}<span class="vtm">3 a 5 min</span></h2><p class="vfmt">Carga leve e sem dor. Complementam o treino e não substituem avaliação médica ou fisioterapia.</p>${simples(s.prev)}` : ''}
@@ -166,10 +173,11 @@ function telaSessao(i) {
     <div class="vmet"><h2><span class="vi y"></span>4. Metabólico final<span class="vtm">${s.metab.tempo}</span></h2><p class="vfmt"><b>${esc(s.metab.tipo)}.</b> ${esc(s.metab.formato)}</p>${s.metab.itens.map(([id, d], k) => ln(s.princ.length + k, id, '', d, '')).join('')}</div>
     <h2><span class="vi h"></span>5. Volta à calma<span class="vtm">3 min</span></h2>${simples(s.calma)}
     <p class="foot">Sentiu dor no peito, tontura ou falta de ar fora do normal? Pare o treino e procure atendimento. Outras dores: pare o exercício e fale com o ${PROF}.</p>
-    <div class="pe" style="bottom:calc(66px + env(safe-area-inset-bottom,0px))"><button class="btn" id="fim"></button></div>`;
+    <div class="pe" style="bottom:calc(66px + env(safe-area-inset-bottom,0px))"><div id="desc" class="desc" hidden></div><button class="btn" id="fim"></button></div>`;
   window.scrollTo(0, 0); figs($('#main'));
+  ligarDescanso($('#main'), $('#desc'));
   const cont = () => { $('#fim').textContent = p.hojeFeito ? 'Treino de hoje já registrado' : `Concluir treino (${A.f.length} de ${linhas.length})`; $('#fim').disabled = p.hojeFeito || !A.f.length; }; cont();
-  $('#vt').onclick = () => { telaAluno(); window.scrollTo(0, 0); };
+  $('#vt').onclick = () => { descParar(); telaAluno(); window.scrollTo(0, 0); };
   const marca = (k, on) => { A.f = A.f.filter(x => x !== k).concat(on ? [k] : []); salva(); const e = $(`[data-l="${k}"]`); e.classList.toggle('on', on); $('.ck', e).setAttribute('aria-pressed', on); cont(); };
   $$('.ck').forEach(b => b.onclick = () => { const k = +b.dataset.k; marca(k, A.f.indexOf(k) < 0); });
   $$('#main [data-x]').forEach(b => b.onclick = () => { const id = b.dataset.x, l = b.closest('.ln'); folhaEx(id, b.dataset.d, b.dataset.n, b.dataset.carga ? { v: A.c[id], u: p.cargas[id], salvar: v => { if (v) A.c[id] = v; else delete A.c[id]; salva(); $$(`[data-cg="${id}"]`).forEach(x => x.textContent = v ? 'hoje: ' + kg(v) : ''); marca(+l.dataset.l, true); } } : l ? { feito: () => marca(+l.dataset.l, true) } : null); });
@@ -294,7 +302,7 @@ function abaIndicar() {
     <h2><span class="sq"></span>Seus indicados</h2>${x.lista.map(i => `<div class="item"><span class="nm">${esc(i.nome)}<small>${br(i.data)} · ${SIT[i.situacao]}</small></span>${i.situacao === 'respondeu' ? '' : '<span class="tag y">conta</span>'}</div>`).join('') || '<p class="empty">Quem responder pelo seu link aparece aqui.</p>'}`;
 }
 function abaRecados() {
-  const p = S.p; if (p.recados[0]) guarda.set('rec', p.recados[0].id);
+  const p = S.p;
   $('#main').innerHTML = `<h1>Recados</h1>${FOTO ? `<div class="cfoto quem">${retrato('gr')}<div><b>${PROF_NOME}</b><small>Seu professor</small></div></div>` : `<p class="sub">Mensagens do ${PROF} para você.</p>`}${p.recados.length ? p.recados.map(r => `<div class="rec"><small>${br(r.data)}${r.meu ? ' · só para você' : ''}</small>${esc(r.texto)}</div>`).join('') : '<p class="empty">Nenhum recado por enquanto.</p>'}${espacoAvisos('recados')}<div class="vfale"><span>Dúvida no treino?</span>${falaBt(`Oi, ${PROF}! Tenho uma dúvida sobre meu treino: `)}</div>`;
   ligarAvisos($('#main'));
 }
@@ -420,7 +428,7 @@ function ligarIndica(a, ab) {
   if ($('#img')) $('#img').onclick = () => com($('#img'), async () => { await api('dirMesGratis', S.tk, a.id); await ab(); folha(`<div class="fun"><h3>Mês grátis registrado</h3><p class="sub">Avise ${esc(prim(a.nome))} pelo WhatsApp. A mensagem já está pronta.</p>${waBt('55' + a.tel, `Oi, ${prim(a.nome)}! Aqui é o ${PROF}. Suas indicações completaram e seu próximo mês na consultoria é por minha conta. Obrigado por trazer gente boa!`, 'Avisar agora', 'btn full')}<button class="btn out full" id="ff" style="margin-top:10px">Depois</button></div>`, (d, f) => { $('#ff', d).onclick = f; }); });
 }
 function folhaRecado(para, nome) {
-  folha(`<h3>${para === '*' ? 'Recado para todos' : 'Recado para ' + esc(prim(nome))}</h3><label class="field"><span>Aparece no app, na aba Recados</span><textarea id="rt" maxlength="600"></textarea></label><div class="msg" id="rm"></div><div class="row"><button class="btn out" id="rf">Cancelar</button><button class="btn" id="rs">Publicar</button></div>`, (d, f) => { $('#rt', d).focus(); $('#rf', d).onclick = f; $('#rs', d).onclick = () => com($('#rs', d), async () => { const r = await api('dirRecado', S.tk, para, $('#rt', d).value); f(); toast('Recado publicado' + (r && r.avisados ? `. ${plural(r.avisados, 'aluno avisado', 'alunos avisados')} no celular` : '')); await recarregarDir(); if (S.aba === 'drecados') telaDirecao(); }, $('#rm', d)); });
+  folha(`<h3>${para === '*' ? 'Recado para todos' : 'Recado para ' + esc(prim(nome))}</h3><label class="field"><span>Abre em destaque quando o aluno entra no app</span><textarea id="rt" maxlength="600"></textarea></label><div class="msg" id="rm"></div><div class="row"><button class="btn out" id="rf">Cancelar</button><button class="btn" id="rs">Publicar</button></div>`, (d, f) => { $('#rt', d).focus(); $('#rf', d).onclick = f; $('#rs', d).onclick = () => com($('#rs', d), async () => { const r = await api('dirRecado', S.tk, para, $('#rt', d).value); f(); toast('Recado publicado' + (r && r.avisados ? `. ${plural(r.avisados, 'aluno avisado', 'alunos avisados')} no celular` : '')); await recarregarDir(); if (S.aba === 'drecados') telaDirecao(); }, $('#rm', d)); });
 }
 /* Opcional, pelo link "avisar" em Recados (o Pedro não quer ser cobrado a cada recado): WhatsApp com o texto pronto, sem repetir o recado */
 const quemAvisar = para => S.d.alunos.filter(a => a.situacao === 'ativo' && (para === '*' || a.id === para));
@@ -470,7 +478,7 @@ function dBanco() {
 }
 function dRecados() {
   const nome = id => id === '*' ? 'todos' : prim((S.d.alunos.find(a => a.id === id) || {}).nome);
-  $('#main').innerHTML = `<h1>Recados</h1><p class="sub">Aparecem no app dos alunos. Para falar só com um, abra a ficha dele.${(L => L.length ? ` ${L.filter(a => a.avisos).length} de ${plural(L.length, 'aluno recebe', 'alunos recebem')} aviso no celular.` : '')(quemAvisar('*'))}</p><button class="btn full" id="nr">Novo recado para todos</button><div style="margin-top:14px">${(n => n ? `<button class="link" id="fc" style="min-height:38px">Continuar os avisos (${plural(n, 'aluno', 'alunos')})</button>` : '')(fila.falta(fila.ler()).length)}${S.d.recados.map(r => `<div class="rec"><small>${br(r.data)} · para ${esc(nome(r.para))} · ${quemAvisar(r.para).length ? `<button class="link" data-av="${r.para}">avisar</button> · ` : ''}<button class="link" data-ap="${r.id}">apagar</button></small>${esc(r.texto)}</div>`).join('') || '<p class="empty">Nenhum recado publicado.</p>'}</div>`;
+  $('#main').innerHTML = `<h1>Recados</h1><p class="sub">Aparecem no app dos alunos. Para falar só com um, abra a ficha dele.${(L => L.some(a => a.avisos) ? ` ${L.filter(a => a.avisos).length} de ${plural(L.length, 'aluno recebe', 'alunos recebem')} aviso no celular.` : '')(quemAvisar('*'))}</p><button class="btn full" id="nr">Novo recado para todos</button><div style="margin-top:14px">${(n => n ? `<button class="link" id="fc" style="min-height:38px">Continuar os avisos (${plural(n, 'aluno', 'alunos')})</button>` : '')(fila.falta(fila.ler()).length)}${S.d.recados.map(r => `<div class="rec"><small>${br(r.data)} · para ${esc(nome(r.para))} · ${quemAvisar(r.para).length ? `<button class="link" data-av="${r.para}">avisar</button> · ` : ''}<button class="link" data-ap="${r.id}">apagar</button></small>${esc(r.texto)}</div>`).join('') || '<p class="empty">Nenhum recado publicado.</p>'}</div>`;
   $('#nr').onclick = () => folhaRecado('*'); if ($('#fc')) $('#fc').onclick = folhaFila; $$('[data-av]').forEach(b => b.onclick = () => folhaAvisar(b.dataset.av)); $$('[data-ap]').forEach(b => b.onclick = () => com(b, async () => { await api('dirApagarRecado', S.tk, b.dataset.ap); await recarregarDir(); telaDirecao(); }));
 }
 function dAjustes() {
