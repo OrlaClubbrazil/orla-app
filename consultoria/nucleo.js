@@ -42,6 +42,9 @@ const DICAS_OBJECAO = {
   repetitivo: 'Enjoa fácil: a seleção de exercícios muda por completo a cada série.'
 };
 /* Primeiro recado, automático, assim que a pessoa entra. Editável em Ajustes; vazio desliga. */
+/* Recados automáticos do aluno novo. {nome} vira o primeiro nome. RECEBIDA aparece assim que ele envia a avaliação; BOAS_VINDAS entra no lugar quando o treino é liberado. */
+const RECEBIDA = 'Ei, {nome}! Recebi sua anamnese. Em até 2 dias, seu treino estará pronto e disponível. Boas-vindas à consultoria. Vamos juntos!';
+const comNome = (t, nome) => t.replace(/\{nome\}/gi, String(nome || '').trim().split(/\s+/)[0]);
 const BOAS_VINDAS = 'Bem-vindo(a) à assessoria! Estou à disposição para tudo aquilo que você precisar, à distância de um WhatsApp. É só me mandar uma mensagem. Vamos junto!';
 const rotulo = (campo, v) => { const o = (ANAM[campo] || []).find(x => x[0] === String(v)); return o ? o[1] : String(v || ''); };
 
@@ -406,7 +409,7 @@ function criarNucleo(io) {
   const opc = (v, campo, pad) => ANAM[campo].some(o => o[0] === v) ? v : pad;
   const um = (v, campo) => ANAM[campo].some(o => o[0] === String(v)) ? String(v) : erro('Falta responder: ' + { objetivo: 'objetivo', nivel: 'nível', tempo: 'tempo de treino', local: 'onde treina', freq: 'vezes por semana', minutos: 'tempo por treino' }[campo] + '.');
   const dif = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
-  const conf = () => { const o = { renovacao: 'ok', boasvindas: BOAS_VINDAS, metames: String(REGRAS.META_MES), indicacoes: String(REGRAS.INDICACOES), ...CONF_PIX }; io.ler('Config').forEach(r => { o[r.id] = r.valor; }); return o; };
+  const conf = () => { const o = { renovacao: 'ok', boasvindas: BOAS_VINDAS, recebida: RECEBIDA, metames: String(REGRAS.META_MES), indicacoes: String(REGRAS.INDICACOES), ...CONF_PIX }; io.ler('Config').forEach(r => { o[r.id] = r.valor; }); return o; };
 
   const token = (tipo, id, chave) => { const b = tipo + '.' + id + '.' + (io.ms() + REGRAS.HORAS_SESSAO * 36e5); return b + '.' + io.assinar(b + '|' + chave); };
   const abrir = (t, tipo, chaveDe) => {
@@ -440,7 +443,7 @@ function criarNucleo(io) {
       return new Set(L.filter((x, i) => r[i] >= 200 && r[i] < 300).map(x => x.aluno)).size;
     } catch (e) { return 0; }
   }
-  const boas = a => { const t = conf().boasvindas; return t ? [{ id: 'bv', data: a.criado, texto: t, meu: true }] : []; };
+  const auto = (a, id, chave) => { const t = conf()[chave]; return t ? [{ id, data: a.criado, texto: comNome(t, a.nome), meu: true }] : []; }, boas = a => auto(a, 'bv', 'boasvindas');
   const recadosDe = (a) => io.ler('Recados').filter(r => r.para === '*' ? r.data >= a.criado : r.para === a.id).map(r => ({ id: r.id, data: r.data, texto: r.texto, meu: r.para !== '*' })).reverse().slice(0, 30).concat(boas(a));
 
   const gravarConf = (id, valor) => io.trava(() => { if (io.ler('Config').some(r => r.id === id)) io.mudar('Config', id, { valor }); else io.inserir('Config', { id, valor }); return true; });
@@ -534,7 +537,7 @@ function criarNucleo(io) {
 
     /* aluno */
     painel(t) {
-      const al = doAluno(t), a = { nome: al.nome, situacao: al.situacao, recados: al.situacao === 'analise' ? boas(al) : recadosDe(al), plano: planoDe(al, true) };
+      const al = doAluno(t), a = { nome: al.nome, situacao: al.situacao, recados: al.situacao === 'analise' ? auto(al, 'rc', 'recebida') : recadosDe(al), plano: planoDe(al, true) };
       if (al.situacao !== 'ativo') return a;
       a.aviso = io.chaveAviso(); const s = ativa(al.id); if (!s) return a;
       const tr = treinosDe(al.id), plano = J(s.plano);
@@ -704,7 +707,7 @@ function criarNucleo(io) {
     },
     desligarAviso(t, endereco) { const al = doAluno(t); return io.trava(() => { io.ler('Avisos').filter(x => x.aluno === al.id && x.endereco === endereco).forEach(x => io.apagar('Avisos', 'id', x.id)); return true; }); },
     dirApagarRecado(t, id) { direcao(t); return io.trava(() => { io.apagar('Recados', 'id', id); return true; }); },
-    dirBoasVindas(t, texto) { direcao(t); return gravarConf('boasvindas', txt(texto, 600)); },
+    dirBoasVindas(t, texto, qual) { direcao(t); return gravarConf(qual === 'recebida' ? 'recebida' : 'boasvindas', txt(texto, 600)); },
     dirConfig(t, valor) { direcao(t); if (['auto', 'ok'].indexOf(valor) < 0) erro('Opção inválida.'); return gravarConf('renovacao', valor); },
     dirMetas(t, mes, indic) { direcao(t); mes = Math.floor(Number(mes)); indic = Math.floor(Number(indic)); if (!(mes >= 1 && mes <= 31)) erro('A meta de check-ins vai de 1 a 31.'); if (!(indic >= 1 && indic <= 20)) erro('O número de amigos vai de 1 a 20.'); gravarConf('metames', String(mes)); return gravarConf('indicacoes', String(indic)); },
     dirCurtir(t, id, sim) { direcao(t); return io.trava(() => { io.mudar('Fotos', id, { curtida: sim ? 'Sim' : '', visto: 'Sim' }); return true; }); },

@@ -138,6 +138,9 @@ nav button[aria-current=page] i{background:var(--ink)}
 .sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}
 .sheet .pn{background:#fff;width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow:auto}
 .sheet h3{margin:0 0 16px;font-size:22px}
+.sheet.dest{align-items:center;padding:16px;background:rgba(0,0,0,.6)}.sheet.dest .pn{border-radius:20px;max-height:88vh}
+.dest .rh img{height:30px;width:auto;display:block;margin-bottom:14px}.dest .rh b{display:block;font-size:22px}.dest .rh small{color:var(--g);font-size:14px}.dest .pe{position:sticky;bottom:calc(-22px - env(safe-area-inset-bottom,0px));background:#fff;padding:12px 0 22px;margin-bottom:-22px}
+.dtx{font-size:20px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;margin:16px 0}.dtx small{display:block;font-size:13px;color:var(--g);margin-bottom:4px}.dtx+.dtx{border-top:1px solid var(--line);padding-top:16px}
 .toggle{display:flex;align-items:center;gap:10px;margin:4px 0 16px;font-size:15px}
 .toggle input{width:22px;height:22px;accent-color:#111}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
@@ -1433,6 +1436,7 @@ async function telaAluno() {
   $('#out').onclick = sairAluno;
   document.querySelectorAll('[data-al]').forEach(b => b.onclick = () => irAluno(b.dataset.al));
   irAluno(S.abaAluno);
+  if (S.abaAluno !== 'mural') verRecados();
 }
 function irAluno(aba) {
   S.abaAluno = aba; localStorage.setItem('orla_aba_aluno', aba);
@@ -2049,10 +2053,33 @@ async function telaMural(m) {
   await maisMural(true);
   $('#mmais').onclick = () => maisMural(false);
 }
+/* Recado em destaque (Pedro, 26/12): recado novo abre grande quando o aluno entra e só fecha no "Ok, vi".
+   O "visto" fica no próprio celular, como lista de ids (os recados vencem e somem da lista). Celular novo mostra só o mais recente. */
+let recadosT = 0;
+async function verRecados() {
+  if (S.modo !== 'aluno' || !S.tokenAluno) return;
+  recadosT = Date.now();
+  try { recadoEmDestaque((await api('recados', S.tokenAluno)).recados); } catch (e) { }
+}
+function recadoEmDestaque(L) {
+  recadosT = Date.now();
+  const k = 'orla_rec_vistos_' + (S.nomeAluno || localStorage.getItem('orla_nome_aluno') || ''), salvo = localStorage.getItem(k);
+  let vistos = []; try { vistos = JSON.parse(salvo || '[]'); } catch (e) { }
+  const rec = (L || []).filter(x => x.tipo === 'recado'), novos = salvo === null ? rec.slice(0, 1) : rec.filter(x => vistos.indexOf(x.id) < 0);
+  if (!novos.length || $('.sheet')) return;
+  folha(`<div class="rh"><img src="${LOGO}" alt=""><div><b>${novos.length > 1 ? 'Recados' : 'Recado'} do Orla</b><small>${esc([...new Set(novos.map(x => x.por))].join(', '))}</small></div></div>
+    ${novos.map(x => `<div class="dtx"><small>${br(x.em)}</small>${esc(x.texto)}</div>`).join('')}
+    <div class="pe"><button class="btn full" id="okv">Ok, vi</button></div>`, (d, fechar) => {
+    d.classList.add('dest'); d.onclick = null;
+    d.querySelector('#okv').onclick = () => { localStorage.setItem(k, JSON.stringify([...new Set(rec.map(x => x.id).concat(vistos))].slice(0, 100))); fechar(); };
+  });
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - recadosT > 120000) verRecados(); });
 /* mural de recados: fixados no topo do Mural por um prazo; só a direção publica. O sorteado do mês entra sozinho. */
 async function carregarRecados(r) {
   const box = $('#rec'); if (!box) return;
   if (!r) { try { r = await api('recados', tokenAtual()); } catch (e) { return; } }
+  if (S.modo === 'aluno') recadoEmDestaque(r.recados);
   if (!$('#rec')) return;
   const card = x => x.tipo === 'niver'
     ? `<div class="sorte"><span class="ci"></span><small>Hoje é seu dia</small><b>Feliz aniversário, ${esc(primeiroNome(S.nomeAluno || ''))}!</b><span>Toda a equipe do Orla deseja um novo ano com saúde, movimento e bons encontros. Obrigado por treinar com a gente.</span></div>`
@@ -2766,7 +2793,7 @@ const Demo = (() => {
 /* ---------- atualização automática (versão hospedada) ----------
    A cada publicação, VERSAO aqui e o arquivo version.json mudam juntos. Ao abrir o app ou voltar para ele,
    compara com o version.json publicado e recarrega sozinho (o login fica salvo no aparelho). */
-const VERSAO = '202612180959';
+const VERSAO = '202612260921';
 let versaoT = 0;
 async function checarVersao() {
   if (!API_URL || Date.now() - versaoT < 60000) return;

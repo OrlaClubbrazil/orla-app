@@ -48,7 +48,7 @@ for (const nivel of [0, 1, 2]) for (let q = 0; q < 12; q++) { let ant = null; fo
 const io = M.memoria(null), N = M.criarNucleo(io), falha = (f, re) => assert.throws(f, re);
 const an = { nome: 'Ana Teste', tel: '(27) 90000-0009', idade: 38, pin: '4321', aceite: true, objetivo: 'forca', nivel: '1', tempo: 'ate2', local: 'completa', freq: '3', minutos: '60', limites: [], saude: [], objecoes: ['tempo'] };
 const { token } = N.enviarAnamnese(an); falha(() => N.enviarAnamnese(an), /já tem cadastro/); falha(() => N.enviarAnamnese({ ...an, tel: '27900000008', aceite: false }), /autorizar/);
-assert.strictEqual(N.painel(token).situacao, 'analise'); assert(/WhatsApp/.test(N.painel(token).recados[0].texto), 'boas-vindas na espera'); assert(!N.painel(token).serie);
+assert.strictEqual(N.painel(token).situacao, 'analise'); assert(/^Ei, [^ {]+! Recebi sua anamnese\. Em até 2 dias/.test(N.painel(token).recados[0].texto) && N.painel(token).recados.length === 1, 'recado com o nome na espera'); assert(!N.painel(token).serie);
 falha(() => N.dirCarregar(token), /SESSAO/); falha(() => N.painel(token + 'x'), /SESSAO/);
 const D = N.entrarDirecao('0000').token; assert.equal(N.dirCarregar(D).conf.renovacao, 'ok', 'toda troca passa pelo Pedro por padrão'); N.dirConfig(D, 'auto'); falha(() => N.painel(D), /SESSAO/); falha(() => N.entrarDirecao('1111'), /não confere/);
 const id = N.dirCarregar(D).alunos[0].id; N.dirLiberar(D, id);
@@ -64,7 +64,7 @@ for (let i = 0; i < 12; i++) treinar(token, 4);
 assert(!N.fecharSerie(token, { evoluiu: 'nao', sentiu: 'certo', dor: ['joelho'] }).liberada, 'dor segura'); assert(N.painel(token).novaEmAnalise && N.painel(token).serie.num === 2);
 let f = N.dirAluno(D, id); assert(f.proposta && /joelho/.test(f.proposta.motivo)); N.dirRefazer(D, id, 0); f = N.dirAluno(D, id); assert(f.proposta.nivel === 0 && f.proposta.num === 3);
 N.dirLiberar(D, id); assert.strictEqual(N.painel(token).serie.num, 3);
-N.dirRecado(D, '*', 'Oi'); N.dirRecado(D, id, 'Só para você'); assert.strictEqual(N.painel(token).recados.length, 3); assert(/^Bem-vindo/.test(N.painel(token).recados[2].texto)); N.dirBoasVindas(D, 'Olá!'); assert.strictEqual(N.painel(token).recados[2].texto, 'Olá!'); N.dirBoasVindas(D, ''); assert.strictEqual(N.painel(token).recados.length, 2);
+N.dirRecado(D, '*', 'Oi'); N.dirRecado(D, id, 'Só para você'); assert.strictEqual(N.painel(token).recados.length, 3); assert(/^Bem-vindo/.test(N.painel(token).recados[2].texto)); N.dirBoasVindas(D, 'x', 'recebida'); N.dirBoasVindas(D, 'Olá!'); assert.strictEqual(N.painel(token).recados[2].texto, 'Olá!'); N.dirBoasVindas(D, ''); assert.strictEqual(N.painel(token).recados.length, 2);
 N.dirSituacao(D, id, true); assert(!N.painel(token).serie); falha(() => N.fecharSerie(token, {}), /pausado/); N.dirSituacao(D, id, false); assert(N.painel(token).serie);
 const np = N.dirNovoPin(D, id); falha(() => N.painel(token), /SESSAO/); const t2 = N.entrar('27900000009', np).token;
 N.dirConfig(D, 'ok'); for (let i = 0; i < 12; i++) treinar(t2, 4); assert(!N.fecharSerie(t2, { evoluiu: 'sim', sentiu: 'certo', dor: [] }).liberada);
