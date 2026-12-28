@@ -10,7 +10,7 @@ const PUBLICAS = ['enviarAnamnese', 'entrar', 'entrarDirecao', 'painel', 'conclu
   'enviarFoto', 'foto', 'comentarFoto', 'apagarFoto', 'dirMetas', 'dirCurtir', 'dirQuemIndicou', 'dirAssinou', 'dirMesGratis',
   'avisarPagamento', 'dirPagamento', 'dirApagarPagamento', 'dirPix',
   'desafioComecar', 'desafioRegistrar', 'desafioSair', 'dirDesafio',
-  'ligarAviso', 'desligarAviso'];
+  'ligarAviso', 'desligarAviso', 'salvarAparelhos'];
 const SITE = 'https://orlaclubbrazil.github.io/orla-app/consultoria/';
 const PASTA_FOTOS = 'Orla Consultoria · Fotos dos alunos';   // pasta privada no Drive desta conta
 
@@ -71,6 +71,12 @@ function enviarAvisos_(L) {
 function testarAviso() {
   chaveAviso_(); const r = ['https://fcm.googleapis.com/fcm/send/teste', 'https://web.push.apple.com/teste'].map(u => { const x = UrlFetchApp.fetch(u, { method: 'post', payload: '', headers: { Authorization: avisoCabecalho(avisoHost(u), SITE, Date.now(), JSON.parse(PropertiesService.getScriptProperties().getProperty('AVISO_CHAVE')), chaveAviso_(), cripto_, b64_), TTL: '60' }, muteHttpExceptions: true }); return x.getResponseCode() + ' ' + x.getContentText().slice(0, 200); });
   Logger.log(r.join('\n')); return r;
+}
+/** Rodada única de 28/12/2026: guarda uma cópia da aba Series e aplica as regras novas às séries já montadas. O registro mostra o que mudou. */
+function corrigirSeries() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), nome = 'Series antes de 28-12';
+  if (!ss.getSheetByName(nome)) ss.getSheetByName('Series').copyTo(ss).setName(nome).hideSheet();
+  const r = criarNucleo(io_()).corrigirSeries(); Logger.log(r.join('\n')); return r;
 }
 function hmac_(t) { return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(t, segredo_())).replace(/=+$/, ''); }
 

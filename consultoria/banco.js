@@ -300,8 +300,9 @@ const NIV_COD = ['INI', 'INT', 'AVA'];
 // quem apoia ou força o punho também sobrecarrega o cotovelo
 Object.keys(EX).forEach(id => { const e = EX[id]; if (e.evita.indexOf('punho') >= 0 || ['barrafixa', 'graviton', 'cavalinho', 'slam', 'kbswing', 'cordanaval', 'remoergo'].indexOf(id) >= 0) e.evita = e.evita.concat('cotovelo'); });
 const BLOCOS = { A: 'Empurrada + quadril', B: 'Puxada + joelho', C: 'Metabólico', P: 'Dia de perna' };
-/* AP, BP e P: variações para quem prefere concentrar a perna em um dia. O restante do corpo fica em AP e BP. */
-const ROTULOS = { AP: 'Empurrada', BP: 'Puxada', P: 'Perna completa' };
+/* Superior e inferior em dias alternados (regra do Pedro, 28/12/2026): cada bloco do Sistema Orla vira dois treinos.
+   A = empurrada (AP) e quadril (AQ); B = puxada (BP) e joelho (BJ). Nesta ordem nunca há dois dias seguidos de superior, nem quando o rodízio recomeça. */
+const ROTULOS = { AP: 'Superior · empurrada', AQ: 'Inferior · quadril', BP: 'Superior · puxada', BJ: 'Inferior · joelho' };
 const nivelDe = (s, n) => { const p = String(s).split('|'); return p.length > 1 ? p[Math.min(n, p.length - 1)] : p[0]; };
 
 /* Seleções. princ = os exercícios base do bloco, na ordem; comp = complementares, por prioridade de tempo */
@@ -329,8 +330,10 @@ const SELECOES = {
 };
 
 (() => {
-  const acha = (L, re) => L.find(x => re.test(x)), nomes = ['Base com barra', 'Máquinas e polias', 'Halteres', 'Ênfase no terra', 'Uma perna de cada vez', 'Glúteo em destaque', 'Agachamento em destaque', 'Posterior em destaque'];
-  SELECOES.P = SELECOES.A.map((a, i) => ({ id: 'P' + (i + 1), nome: nomes[i], princ: [acha(SELECOES.B[i].princ, /agach|legpress|boxsquat/), acha(a.princ, /^hipthrust/), acha(a.princ, /^terra|^pullthrough/)], comp: a.comp.concat(SELECOES.B[i].comp) }));
+  const acha = (L, re) => L.find(x => re.test(x)), nomes = ['Glúteo e posterior com barra', 'Quadril nas máquinas', 'Quadril com halteres', 'Terra em destaque', 'Quadril, um lado por vez', 'Glúteo em destaque', 'Hip thrust em destaque', 'Posterior em destaque'],
+    nomesJ = ['Agachamento e afundo', 'Pernas nas máquinas', 'Pernas com halteres', 'Agachamento em destaque', 'Pernas, uma de cada vez', 'Quadríceps e glúteo', 'Agachamento e leg press', 'Controle no agachamento'];
+  SELECOES.AQ = SELECOES.A.map((a, i) => ({ id: 'AQ' + (i + 1), nome: nomes[i], princ: [acha(a.princ, /^hipthrust/), acha(a.princ, /^terra|^pullthrough/)].sort((x, y) => a.princ.indexOf(x) - a.princ.indexOf(y)), comp: a.comp }));
+  SELECOES.BJ = SELECOES.B.map((b, i) => ({ id: 'BJ' + (i + 1), nome: nomesJ[i], princ: [acha(b.princ, /agach|legpress|boxsquat/), acha(b.comp, /^stepup|^afundo|^passada|^bulgaro/) || 'afundo|afundohalter|passada'], comp: b.comp }));
   const noms = { A: ['Base com barra', 'Máquinas e polias', 'Halteres', 'Peito inclinado', 'Base com halteres', 'Ombro em destaque', 'Peito em destaque', 'Empurrada mista'], B: SELECOES.B.map(b => b.nome.replace('Pernas em destaque', 'Polias').replace('Uma perna de cada vez', 'Um braço de cada vez')) };
   SELECOES.AP = SELECOES.A.map((a, i) => ({ id: 'AP' + (i + 1), nome: noms.A[i], princ: [acha(a.princ, /^supino/) || acha(a.comp, /^supino/), acha(a.princ.concat(a.comp), /^desenv/) || 'desenvsentado|desenvolvimento|arnold'], comp: a.comp }));
   SELECOES.BP = SELECOES.B.map((b, i) => ({ id: 'BP' + (i + 1), nome: noms.B[i], princ: [acha(b.princ, /^remada/), acha(b.comp, /^puxada|^pulldown/) || 'puxadaneutra'], comp: b.comp }));
@@ -392,8 +395,18 @@ const FINAIS = [
   { id: 'F11', tipo: 'HIIT', niv: 0, nome: 'Corda naval', formato: '20 s de ondas, 40 s de pausa. Iniciante pode fazer 15 s por 45 s.', itens: [['cordanaval', '15 s / 45 s|20 s / 40 s|30 s / 30 s']] },
   { id: 'F12', tipo: 'EMOM', niv: 1, nome: 'Três minutos, três tarefas', formato: 'Minuto 1, minuto 2, minuto 3, e recomeça. Descanse o que sobrar de cada minuto.', itens: [['remoergo', '30 s forte'], ['burpee', '6|8|10'], ['slam', '10|12|15']] },
   { id: 'F13', tipo: 'Pirâmide de tempo', niv: 0, nome: 'Pirâmide na esteira ou elíptico', formato: 'Forte por 20, 30, 40, 30 e 20 s, sempre com o mesmo tempo leve depois. Repita até fechar o tempo.', itens: [['eliptico', '20-30-40-30-20 s']] },
-  { id: 'F14', tipo: 'Contínuo', leve: 1, niv: 0, nome: 'Bike moderada', formato: 'Ritmo constante e confortável, sem perder o fôlego.', itens: [['bike', 'até fechar o tempo']] }
+  { id: 'F14', tipo: 'Contínuo', leve: 1, niv: 0, nome: 'Bike moderada', formato: 'Ritmo constante e confortável, sem perder o fôlego.', itens: [['bike', 'até fechar o tempo']] },
+  { id: 'F15', tipo: 'Contínuo', leve: 1, niv: 0, nome: 'Elíptico constante', formato: 'Ritmo constante, em que dá para falar frases inteiras.', itens: [['eliptico', 'até fechar o tempo']] },
+  { id: 'F16', tipo: 'Circuito leve', leve: 1, niv: 0, nome: 'Sem aparelho, leve', formato: 'Uma volta atrás da outra, sem pressa e sem perder o fôlego, até fechar o tempo.', itens: [['agachlivre', '10'], ['ponte', '12'], ['birddog', '6 cada lado']] },
+  { id: 'F17', tipo: 'Intervalado', niv: 0, nome: '40 por 20 sem aparelho', formato: '40 s de exercício, 20 s de pausa. Alterne os exercícios até fechar o tempo.', itens: [['agachlivre', '40 s'], ['escalador', '40 s'], ['ponte', '40 s']] },
+  { id: 'F18', tipo: 'HIIT', niv: 1, nome: 'Tiros na esteira', formato: '30 s forte, 60 s caminhando, até fechar o tempo.', itens: [['corrida', '30 s forte / 60 s caminhando']] },
+  { id: 'F19', tipo: 'Intervalado', niv: 1, nome: 'Corda de pular', formato: '20 s pulando, 40 s de pausa, até fechar o tempo. Se a corda travar, continue o tempo com passos no lugar.', itens: [['corda', '20 s / 40 s|30 s / 30 s|40 s / 20 s']] }
 ];
+
+/* Aparelho ou material que o exercício pede, conforme a pergunta da avaliação. O swing fica fora do automático em todos os níveis:
+   só entra quando a direção escolhe, para aluno avançado (regra do Pedro, 28/12/2026). */
+const PEDE = { esteira: ['esteira'], corrida: ['esteira'], bike: ['bike', 'spin'], eliptico: ['eliptico'], remoergo: ['remo'], escada: ['escada'], corda: ['corda'], cordanaval: ['cordanaval'], slam: ['bola'], arremessopeito: ['bola'], saltocaixa: ['caixa'] };
+const CARDIO_PADRAO = ['esteira', 'bike'];     // quem ainda não respondeu: conta só com o que quase toda academia tem
 
 /* Bloco C: parte principal metabólica. dur em minutos por nível. */
 const MODELOS_C = [
@@ -437,7 +450,8 @@ const COTA = {
   B: ['remada', 'afundo', 'leg', 'vert', 'remada', 'subida', 'biceps', 'post', 'core'],
   AP: ['press', 'lateral', 'peito', 'frontal', 'triceps', 'triceps', 'core'],
   BP: ['remada', 'vert', 'remada', 'post', 'biceps', 'biceps', 'core'],
-  P: ['leg', 'afundo', 'mesa', 'subida', 'pant', 'stiff', 'extensora', 'abdutor']
+  AQ: ['mesa', 'stiff', 'leg', 'abdutor', 'subida', 'pant', 'core'],
+  BJ: ['leg', 'mesa', 'extensora', 'subida', 'abdutor', 'pant', 'core']
 };
 /* Série do ombro, para quem marcou dor ou rigidez no ombro sem sinal de alerta. Repete nos dois treinos de força da semana.
    Exercício ativo como primeira conduta: diretriz JOSPT 2025 (manguito rotador). Alongamento conforme a irritabilidade: diretriz JOSPT 2013 (capsulite). Exercícios e doses são proposta a validar. */
@@ -457,7 +471,7 @@ const VAGAS = {
 const MAX_EX = { 30: [5, 5, 5], 45: [7, 7, 7], 60: [8, 9, 9], 75: [9, 10, 11] };
 const MIN_EX = { 30: [4, 4, 4], 45: [6, 6, 6], 60: [7, 8, 8], 75: [8, 9, 9] };
 /* Foco escolhido na avaliação: um exercício a mais na frente da fila de cada bloco e meta maior para o músculo */
-const FOCO = { gluteos: { A: 'abdutor', B: 'abdutor', P: 'abdutor', m: ['gluteos'] }, pernas: { A: 'mesa', B: 'extensora', P: 'extensora', m: ['quadriceps', 'posterior'] }, peito: { A: 'peito', AP: 'peito', m: ['peito'] }, costas: { B: 'vert', BP: 'vert', m: ['costas'] }, ombros: { A: 'lateral', B: 'post', AP: 'lateral', BP: 'post', m: ['ombros'] }, bracos: { A: 'triceps', B: 'biceps', AP: 'triceps', BP: 'biceps', m: ['triceps', 'biceps'] } };
+const FOCO = { gluteos: { A: 'abdutor', B: 'abdutor', AQ: 'abdutor', BJ: 'abdutor', m: ['gluteos'] }, pernas: { A: 'mesa', B: 'extensora', AQ: 'mesa', BJ: 'extensora', m: ['quadriceps', 'posterior'] }, peito: { A: 'peito', AP: 'peito', m: ['peito'] }, costas: { B: 'vert', BP: 'vert', m: ['costas'] }, ombros: { A: 'lateral', B: 'post', AP: 'lateral', BP: 'post', m: ['ombros'] }, bracos: { A: 'triceps', B: 'biceps', AP: 'triceps', BP: 'biceps', m: ['triceps', 'biceps'] } };
 
 /* ---------- Preventivos por queixa ----------
    Complemento leve antes da parte principal. Não é tratamento: dor forte, recente ou piorando não recebe estes exercícios e para na direção.

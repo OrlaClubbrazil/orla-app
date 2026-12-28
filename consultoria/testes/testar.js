@@ -1,18 +1,22 @@
 /* node consultoria/testes/testar.js · confere o motor em todas as combinações de anamnese e o fluxo completo */
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-const M = new Function(ler('banco.js') + ler('nucleo.js') + ler('desafios.js') + ler('avisos.js') + ler('memoria.js') + ';return { P256, avisoHost, EX, ANAM, SELECOES, METODOS, MODELOS_C, gerarSerie, listarBanco, abrirDoBanco, podeUsar, criarNucleo, memoria, nivelSeguro, volumeSemana, pixCodigo, chavePix, somaMeses, DESAFIOS, motivoDesafio };')();
+const M = new Function(ler('banco.js') + ler('nucleo.js') + ler('desafios.js') + ler('avisos.js') + ler('memoria.js') + ';return { P256, avisoHost, EX, ANAM, SELECOES, METODOS, MODELOS_C, gerarSerie, listarBanco, abrirDoBanco, podeUsar, criarNucleo, memoria, nivelSeguro, volumeSemana, pixCodigo, chavePix, somaMeses, DESAFIOS, motivoDesafio, PEDE, FINAIS, finaisManual, rodizio };')();
 Object.keys(M.EX).forEach(k => { const e = M.EX[k]; assert(e.nome && e.como && e.cuidado && e.poses && e.g && e.sente, 'ficha incompleta: ' + k); });
 let vt = 0, va = 0, pior = {}, n = 0, curtos = {}, maxMin = {}, soma = {}, qt = {};
 const limites = [[], ...M.ANAM.limites.map(l => [l[0]]), ['joelho', 'lombar'], ['ombro', 'punho'], ['joelho', 'lombar', 'ombro', 'quadril', 'tornozelo', 'punho', 'cervical']];
 for (const local of ['completa', 'pequena']) for (const nivel of [0, 1, 2]) for (const minutos of ['30', '45', '60', '75']) for (const objetivo of ['forca', 'emagrecer']) for (const lim of limites) for (const saude of [[], ['coracao']]) for (let giro = 0; giro < 10; giro++) {
-  const nv = saude.length ? 0 : nivel, anam = { local, minutos, objetivo, limites: lim, saude, freq: ['2', '3', '4', '5'][giro % 4], objecoes: [], foco: ['geral', 'gluteos', 'peito', 'costas', 'ombros', 'bracos', 'pernas'][giro % 7], perna: giro % 3 ? 'junto' : 'dia', gosto: ['medio', 'curto', 'longo'][(giro >> 1) % 3], dorTipo: ['antiga', 'semaval', 'forte'][giro % 3], ombroDor: ['0', '1', '2', '3'][giro % 4], ombroMov: giro % 5 ? ['acima'] : ['empurrar'] }, forte = lim.length && (anam.dorTipo === 'forte' || (lim.includes('ombro') && anam.ombroDor === '3'));
-  const s = M.gerarSerie({ id: 'x' + giro, anam, nivel: nv, num: 1, giro, volume: [-1, 0, 1][giro % 3] }), c = { nivel: nv, local, limites: lim };
+  const nv = saude.length ? 0 : nivel, anam = { local, minutos, objetivo, limites: lim, saude, freq: ['2', '3', '4', '5'][giro % 4], objecoes: [], foco: ['geral', 'gluteos', 'peito', 'costas', 'ombros', 'bracos', 'pernas'][giro % 7], perna: giro % 3 ? 'junto' : 'dia', gosto: ['medio', 'curto', 'longo'][(giro >> 1) % 3], dorTipo: ['antiga', 'semaval', 'forte'][giro % 3], ombroDor: ['0', '1', '2', '3'][giro % 4], ombroMov: giro % 5 ? ['acima'] : ['empurrar'], cardio: [undefined, ['nenhuma'], ['remo'], ['esteira', 'corda'], ['eliptico', 'escada', 'cordanaval'], M.ANAM.cardio.map(x => x[0])][(giro * 5 + nivel) % 6] }, forte = lim.length && (anam.dorTipo === 'forte' || (lim.includes('ombro') && anam.ombroDor === '3'));
+  const s = M.gerarSerie({ id: 'x' + giro, anam, nivel: nv, num: 1, giro, volume: [-1, 0, 1][giro % 3] }), c = { nivel: nv, local, limites: lim, cardio: anam.cardio };
+  // regra de 28/12/2026: superior e inferior alternados, inclusive quando o rodízio recomeça; swing nunca entra sozinho
+  const lado = t => t.bloco === 'C' ? 'C' : !t.rot ? 'tudo' : t.rot.split(' ')[0], or = s.sessoes.map(lado); or.forEach((x, i) => { const y = or[(i + 1) % or.length]; if (x === 'Superior') assert.strictEqual(y, 'Inferior', or.join()); if (x === 'Inferior') assert.notStrictEqual(y, 'Inferior', or.join()); });
+  if (+anam.freq >= 4 || (anam.freq === '3' && anam.perna === 'dia')) assert(!or.includes('tudo'), 'blocos inteiros em dias seguidos'); else assert(!or.includes('Superior'));
+  assert(!/kbswing/.test(JSON.stringify(s.sessoes)), 'swing no automático');
   assert(s.sessoes.length >= 2);
   if (anam.perna !== 'dia') assert.strictEqual(s.sessoes.some(x => x.bloco === 'C'), objetivo !== 'forca' && +anam.freq >= 3, 'bloco C ' + objetivo + anam.freq);
   M.volumeSemana(s, anam).forEach(v => { vt++; if (v.feito > v.teto) { va++; const k = v.m + ' ' + ['ini', 'int', 'ava'][nv] + ' ' + anam.freq + 'x'; pior[k] = Math.max(pior[k] || 0, v.feito - v.teto); } });
   s.sessoes.forEach(t => assert(!('base_' in t) && (t.bloco === 'C' || t.princ.every(l => l.s >= 2)), 'séries ' + t.cod));
-  if (lim.join() === 'ombro' && !forte) { const om = s.sessoes.filter(t => t.ombro); assert(om.length && om.length / s.sessoes.length * anam.freq >= (+anam.freq === 2 || +anam.freq === 3 ? 2 : 4 / 3), 'ombro 2x ' + anam.freq); om.forEach(t => assert(t.princ.filter(l => /Série do ombro/.test(l.n)).length >= 2, 'série do ombro ' + minutos + t.cod + JSON.stringify(t.princ.map(l => l.ex)))); }
+  if (lim.join() === 'ombro' && !forte) { const om = s.sessoes.filter(t => t.ombro); assert(om.length && om.length / s.sessoes.length * anam.freq >= (+anam.freq === 2 || (+anam.freq === 3 && anam.perna !== 'dia') ? 2 : 4 / 3), 'ombro 2x ' + anam.freq); om.forEach(t => assert(t.princ.filter(l => /Série do ombro/.test(l.n)).length >= 2, 'série do ombro ' + minutos + t.cod + JSON.stringify(t.princ.map(l => l.ex)))); }
   s.sessoes.forEach(t => {
     const ids = [...t.princ.map(l => l.ex), ...t.metab.itens.map(i => i[0]), ...[...t.mob, ...t.ativ, ...t.calma].map(i => i[0])];
     ids.forEach(id => assert(M.podeUsar(id, c), `${t.cod} ${id} lim=${lim} local=${local} nv=${nv}`));
@@ -20,18 +24,18 @@ for (const local of ['completa', 'pequena']) for (const nivel of [0, 1, 2]) for 
     t.princ.forEach(l => assert(l.r && l.r.indexOf('undefined') < 0 && (t.bloco === 'C' || l.s > 0), t.cod + JSON.stringify(l)));
     assert(t.metab.itens.length && t.calma.length && t.mob.length);
     if (t.princ.length < 2 && t.bloco !== 'C') curtos[t.cod] = lim.join();
-    const real = anam.gosto === 'curto' ? { 75: '60', 60: '45' }[minutos] || '30' : minutos, so = /^[AB]P/.test(t.cod);
+    const real = anam.gosto === 'curto' ? { 75: '60', 60: '45' }[minutos] || '30' : minutos, so = /^[AB]P/.test(t.cod), inf = /^Inferior/.test(t.rot || ''), hx = /^AQ/.test(t.cod);
     if (forte) assert(!t.prev.length, 'preventivo com dor forte'); else if (lim.length) assert(t.prev.length || t.ombro, 'sem preventivo ' + lim);
     t.prev.forEach(x => { assert(M.EX[x[0]] && !p.includes(x[0]), 'preventivo repetido ' + t.cod + x); });
     if (t.bloco !== 'C') { const q = g => p.filter(i => g.includes(M.EX[i].g)).length; soma[real] = (soma[real] || 0) + p.length; qt[real] = (qt[real] || 0) + 1;
       if (real !== '30' && !lim.length) {
-        if (t.bloco === 'A') assert(q(['supino', 'peito']) >= 2 && q(['ombro']) >= 2, 'cota A ' + t.cod + p);
+        if (t.bloco === 'A' && !inf) assert(q(['supino', 'peito']) >= 2 && q(['ombro']) >= 2, 'cota A ' + t.cod + p);
         if (t.bloco === 'A' && !so) assert(q(['terra', 'hip', 'gluteo']) >= 2, 'cota A quadril ' + t.cod + p);
-        if (t.bloco === 'B') assert(q(['remada', 'vert']) >= 3 && (so || q(['agach', 'uni']) >= 3), 'cota B ' + real + t.cod + p);
-        if (t.bloco === 'P') assert(q(['agach', 'uni']) >= 3 && q(['hip', 'terra']) >= 2, 'cota P ' + t.cod + p);
+        if (t.bloco === 'B' && !inf) assert(q(['remada', 'vert']) >= 3 && (so || q(['agach', 'uni']) >= 3), 'cota B ' + real + t.cod + p);
+        if (inf) assert(hx ? q(['hip', 'terra', 'gluteo']) >= 3 && q(['agach', 'uni']) >= 1 : q(['agach', 'uni']) >= 3 && q(['gluteo', 'terra', 'hip']) >= 1, 'cota inferior ' + t.cod + p);
         assert(p.length >= 6, real + t.cod + p); } }
     if (t.bloco === 'A' && !so) assert(p.some(i => M.EX[i].g === 'hip'), 'A sem quadril ' + t.cod + lim + p);
-    if (t.bloco === 'B') assert((so || p.some(i => M.EX[i].g === 'agach')) && p.some(i => M.EX[i].g === 'remada'), 'B sem base ' + t.cod);
+    if (t.bloco === 'B') assert((so || p.some(i => M.EX[i].g === 'agach')) && (inf || p.some(i => M.EX[i].g === 'remada')), 'B sem base ' + t.cod);
     if (t.bloco !== 'C') { maxMin[real] = Math.max(maxMin[real] || 0, t.min); assert(t.min <= +real + 10, t.cod + ' ' + t.min + ' min para ' + minutos); }
     n++;
   });
@@ -69,7 +73,7 @@ N.dirSituacao(D, id, true); assert(!N.painel(token).serie); falha(() => N.fechar
 const np = N.dirNovoPin(D, id); falha(() => N.painel(token), /SESSAO/); const t2 = N.entrar('27900000009', np).token;
 N.dirConfig(D, 'ok'); for (let i = 0; i < 12; i++) treinar(t2, 4); assert(!N.fecharSerie(t2, { evoluiu: 'sim', sentiu: 'certo', dor: [] }).liberada);
 const g = N.enviarAnamnese({ ...an, tel: '27900000007', saude: ['gestante'] }).token, gid = N.dirCarregar(D).alunos.find(a => a.vermelho).id; falha(() => N.dirLiberar(D, gid), /condição de saúde/); N.dirLiberar(D, gid, true);
-N.painel(g).serie.plano.sessoes.forEach(s => assert(['Contínuo'].includes(s.metab.tipo)));
+N.painel(g).serie.plano.sessoes.forEach(s => assert(['Contínuo', 'Circuito leve'].includes(s.metab.tipo)));
 for (let i = 0; i < 6; i++) falha(() => N.entrar('27900000009', '9999'), /não conferem/); falha(() => N.entrar('27900000009', np), /Muitas tentativas/);
 N.dirExcluir(D, id); assert(!io.ler('Treinos').length); falha(() => N.painel(t2), /SESSAO/);
 console.log('fluxo completo: ok');
@@ -144,6 +148,23 @@ const sinal = b => [...new Int8Array(b)], enviados = [], morto = { cod: 410 };  
 const amb = { UrlFetchApp: { fetchAll: L => L.map(q => { enviados.push(q); return { getResponseCode: () => /morto/.test(q.url) ? morto.cod : 201 }; }) }, SpreadsheetApp: { flush() { }, getActiveSpreadsheet: () => ({ getSheetByName: n => abas[n], insertSheet: n => (abas[n] = Sheet()) }) }, PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) }, CacheService: { getScriptCache: () => ({ get: k => cch[k] || null, put: (k, v) => { cch[k] = v; }, remove: k => { delete cch[k]; } }) }, LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() { } }) }, Logger: { log() { } },
   DriveApp: { createFolder: () => pasta, getFolderById: () => pasta, getFileById: i => ({ getBlob: () => ({ getBytes: () => arq[i] }), setTrashed: () => { delete arq[i]; } }) },
   ContentService: { MimeType: {}, createTextOutput: t => ({ t, setMimeType() { return this; } }) }, Utilities: { base64Decode: t => Buffer.from(t, 'base64'), base64Encode: b => Buffer.from(b).toString('base64'), newBlob: (b, t, n) => ({ b, n }), getUuid: () => cr.randomUUID(), base64EncodeWebSafe: b => Buffer.from(b).toString('base64url'), DigestAlgorithm: { SHA_256: 1 }, computeDigest: (a, b) => sinal(cr.createHash('sha256').update(Buffer.from(b)).digest()), computeHmacSha256Signature: (t, k) => { const by = x => typeof x === 'string' ? x : Buffer.from(x); return sinal(cr.createHmac('sha256', by(k)).update(by(t)).digest()); }, formatDate: (d, f, p) => d.toISOString().slice(0, 10) } };
+/* aparelhos da academia, metabólico à mão e correção das séries antigas */
+{
+  const io2 = M.memoria(null), Q = M.criarNucleo(io2), D2 = Q.entrarDirecao('0000').token, base = { nome: 'Teste Um', idade: 30, objetivo: 'forca', nivel: '2', tempo: 'mais2', local: 'completa', freq: '5', minutos: '60', perna: 'dia', limites: [], saude: [], objecoes: [], pin: '1234', aceite: true };
+  const t1 = Q.enviarAnamnese({ ...base, tel: '27911110001' }).token, id1 = io2.ler('Alunos')[0].id; assert(Q.painel(t1).pedeAparelhos, 'pergunta na espera'); Q.dirLiberar(D2, id1);
+  const metab = () => Q.painel(t1).serie.plano.sessoes.map(s => s.metab.itens.map(x => x[0])).flat(), princ = () => JSON.stringify(Q.painel(t1).serie.plano.sessoes.map(s => s.princ)), antes = princ();
+  falha(() => Q.salvarAparelhos(t1, []), /Marque/); Q.salvarAparelhos(t1, ['remo'], 'Tem uma bike velha'); assert(!Q.painel(t1).pedeAparelhos); assert(!metab().some(x => ['esteira', 'corrida', 'bike', 'eliptico', 'escada', 'slam'].includes(x)), 'só o que tem: ' + metab()); assert.strictEqual(princ(), antes, 'o resto do treino não muda');
+  const se = Q.painel(t1).serie.id; Q.dirTrocar(D2, se, 1, 'metab', 'F6'); assert(metab().includes('kbswing'), 'swing à mão no avançado'); falha(() => Q.dirTrocar(D2, se, 1, 'metab', 'F2'), /não serve/); Q.salvarAparelhos(t1, ['nenhuma']); assert(metab().includes('kbswing') && !metab().includes('remoergo'), 'o que foi posto à mão fica'); falha(() => Q.dirTrocar(t1, se, 1, 'metab', 'F6'), /SESSAO/);
+  const t2 = Q.enviarAnamnese({ ...base, nome: 'Teste Dois', tel: '27911110002', nivel: '1' }).token, id2 = io2.ler('Alunos')[1].id; Q.dirLiberar(D2, id2); falha(() => Q.dirTrocar(D2, Q.painel(t2).serie.id, 0, 'metab', 'F6'), /não serve/);
+  // série no formato antigo: empurrada, puxada, perna
+  for (const [feitos, lado] of [[0, 'Superior'], [1, 'Inferior'], [2, 'Inferior'], [3, 'Superior'], [4, 'Inferior'], [6, 'Superior']]) {
+    const s = io2.ler('Series').find(x => x.aluno === id2 && x.situacao === 'ativa'), p = JSON.parse(s.plano), rots = ['Empurrada', 'Puxada', 'Perna completa'], B = ['A', 'B', 'P'];
+    p.sessoes = [0, 1, 2, 3, 4, 5].map(i => ({ ...p.sessoes[i % 4], rot: rots[i % 3], bloco: B[i % 3] })); io2.mudar('Series', s.id, { plano: JSON.stringify(p) }); io2.apagar('Treinos', 'aluno', id2);
+    for (let i = 0; i < feitos; i++) io2.inserir('Treinos', { id: 't' + i, aluno: id2, serie: s.id, data: '2026-12-2' + i, sessao: i, nome: 'x', bloco: B[i % 3], completo: 'Sim', cargas: '{}' });
+    const r = Q.corrigirSeries(); assert(/refeita/.test(r[1]) && /sem mudança/.test(r[0]), r.join()); const z = Q.painel(t2), o = z.serie.plano.sessoes.map(x => x.rot.split(' ')[0]); assert.strictEqual(o[z.prox], lado, feitos + ' feitos: ' + o + z.prox); o.forEach((x, i) => assert.notStrictEqual(x, o[(i + 1) % o.length])); assert(Q.corrigirSeries().every(x => /sem mudança/.test(x)), 'rodar de novo não muda nada');
+  }
+  console.log('aparelhos, metabólico à mão e correção das séries: ok');
+}
 const G = new Function(...Object.keys(amb), ler('banco.js') + ler('nucleo.js') + ler('desafios.js') + ler('avisos.js') + ler('apps-script/Codigo.gs') + ';return { doPost, instalar };')(...Object.values(amb));
 const senha = G.instalar().match(/\d{6}/)[0], ch = (fn, ...args) => { const r = JSON.parse(G.doPost({ postData: { contents: JSON.stringify({ fn, args }) } }).t); if (!r.ok) throw new Error(r.erro); return r.r; };
 const gt = ch('enviarAnamnese', { ...an, nome: '=HYPERLINK("x")', pin: '0904' }).token; assert.strictEqual(ch('painel', gt).nome, '=HYPERLINK("x")'); ch('entrar', an.tel, '0904');
