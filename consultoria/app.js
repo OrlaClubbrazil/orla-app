@@ -141,6 +141,7 @@ function telaAluno() {
 /* Quem se cadastrou antes de a avaliação perguntar os aparelhos responde uma vez aqui. O servidor ajusta só o metabólico */
 let aparelhosDepois = false;
 function folhaAparelhos() {
+  if (!DEMO) return;      // parada até a resposta passar pela revisão do Pedro (28/12/2026)
   if (!S.p.pedeAparelhos || aparelhosDepois || $('.sheet')) return; let L = [], esp = '';
   folha(`<h3 style="margin-bottom:6px">O que a sua academia tem?</h3><p class="sub" style="margin:0 0 12px">Marque todos. O final do seu treino só vai usar o que existe aí.</p><div id="ap">${opcoes(ANAM.cardio, L, true)}</div><label class="field" style="margin-top:14px"><span>Tem outro aparelho? (opcional)</span><input id="apt" type="text" maxlength="200"></label>${S.p.pedeAparelhos === 'tudo' ? `<h3 style="margin:18px 0 10px">Entre uma série e outra, o que você prefere?</h3><div id="esp">${opcoes(ANAM.espera, '')}</div>` : ''}<div class="msg" id="apm"></div><div class="pe" style="margin-top:10px"><button class="btn out" id="apd">Depois</button><button class="btn" id="aps">Salvar</button></div>`, (d, f) => {
     d.onclick = null; d.firstChild.style.paddingBottom = 0;
@@ -545,7 +546,7 @@ if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = demo.ana; S.modo = '
 inicio();
 
 /* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
-const VERSAO = '22';
+const VERSAO = '23';
 async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); location.replace(location.pathname + '?v=' + v); } } catch (e) { } }
 /* Voltou para o app: busca o que mudou (treino liberado, cortesia, recado), sem mexer em treino em andamento, folha aberta ou texto sendo escrito */
 let vistoEm = Date.now();
