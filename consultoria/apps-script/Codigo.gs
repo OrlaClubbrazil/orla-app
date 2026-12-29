@@ -10,7 +10,7 @@ const PUBLICAS = ['enviarAnamnese', 'entrar', 'entrarDirecao', 'painel', 'conclu
   'enviarFoto', 'foto', 'comentarFoto', 'apagarFoto', 'dirMetas', 'dirCurtir', 'dirQuemIndicou', 'dirAssinou', 'dirMesGratis',
   'avisarPagamento', 'dirPagamento', 'dirApagarPagamento', 'dirPix',
   'desafioComecar', 'desafioRegistrar', 'desafioSair', 'dirDesafio',
-  'ligarAviso', 'desligarAviso', 'salvarAparelhos'];
+  'ligarAviso', 'desligarAviso', 'salvarAparelhos', 'dirAjuste'];
 const SITE = 'https://orlaclubbrazil.github.io/orla-app/consultoria/';
 const PASTA_FOTOS = 'Orla Consultoria · Fotos dos alunos';   // pasta privada no Drive desta conta
 
