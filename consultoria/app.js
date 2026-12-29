@@ -28,6 +28,9 @@ function folha(html, montar) { const d = document.createElement('div'); d.classN
 
 /* ---------- quem chega por indicação: o código do link fica guardado até enviar a avaliação ---------- */
 { const c = new URLSearchParams(location.search).get('i'); if (c && /^\w{4,12}$/.test(c)) guarda.set('ind', c); }
+/* Link de venda (?novo=1) e de indicação (?i=código): quem ainda não tem acesso cai direto na avaliação, uma vez só; Voltar leva à entrada */
+let convidado = ['novo', 'i'].some(k => new URLSearchParams(location.search).has(k));
+const LINK_VENDA = LINK && LINK + '?novo=1';
 
 /* ---------- comunicação ---------- */
 let nucleoDemo = null;
@@ -61,25 +64,26 @@ async function trocaComOk() {
 }
 async function inicio() {
   barraDemo(); const m = $('#app');
-  if (!S.tk) return telaEntrada();
+  if (!S.tk) { if (convidado) { convidado = false; return anamnese(); } return telaEntrada(); }
   m.innerHTML = topo() + '<p class="empty">Carregando…</p>';
   try { if (S.modo === 'direcao') { S.d = await api('dirCarregar', S.tk); await trocaComOk(); S.aba = S.aba || 'alunos'; telaDirecao(); } else { S.p = await api('painel', S.tk); if (AV.abrir) { AV.abrir = false; if (S.p.serie) S.aba = 'recados'; } S.aba = S.aba || 'treino'; telaAluno(); } }
   catch (e) { if (e.message === 'SESSAO') return sair(); m.innerHTML = topo() + `<p class="empty">${esc(e.message)}</p><button class="btn" id="tn">Tentar de novo</button>`; $('#tn').onclick = inicio; }
 }
 
 /* ---------- entrada ---------- */
-function telaEntrada() {
+function telaEntrada(entrar) {     // o login fica fechado: quem chega pela primeira vez não pode achar que precisa de PIN
   $('#app').innerHTML = `<div class="login"><img src="${LOGO}" alt="Orla Club Brazil"><div class="art" aria-hidden="true"><span class="c"></span><span></span><span class="q"></span><span class="h"></span></div>
     <h1 class="tt">Seu treino de academia, montado para você.</h1>
     <p class="sub">Responda uma avaliação de 3 minutos. O professor ${PROF_NOME} analisa suas respostas antes de liberar seu treino, com o Sistema Orla.</p>
-    <button class="btn full" id="nv">Fazer minha avaliação</button><hr class="sep">
-    <form id="fe"><b style="display:block;margin-bottom:12px">Já tenho acesso</b>
+    <b style="display:block;margin-bottom:12px">Primeira vez aqui?</b><button class="btn full" id="nv">Fazer minha avaliação</button><hr class="sep">
+    <b style="display:block;margin-bottom:12px">Já fez a avaliação?</b><button class="btn out full" id="ja"${entrar ? ' hidden' : ''}>Entrar com meu PIN</button>
+    <form id="fe"${entrar ? '' : ' hidden'}>
     <label class="field"><span>WhatsApp com DDD</span><input id="et" type="tel" inputmode="tel" autocomplete="tel" placeholder="(27) 99999-9999"></label>
     <label class="field"><span>PIN</span><input id="ep" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6"></label>
     <div class="msg" id="em"></div><button class="btn out full" id="eb">Entrar</button></form>
     <p style="margin-top:26px;text-align:center"><button class="link" id="eq">Sou da equipe</button></p></div>`;
-  $('#nv').onclick = () => anamnese();
-  $('#fe').onsubmit = e => { e.preventDefault(); com($('#eb'), async () => entrarCom('aluno', (await api('entrar', $('#et').value, $('#ep').value)).token), $('#em')); };
+  $('#nv').onclick = () => anamnese(); $('#ja').onclick = () => { $('#ja').hidden = true; $('#fe').hidden = false; $('#et').focus(); };
+  $('#fe').onsubmit = e => { e.preventDefault(); com($('#eb'), async () => entrarCom('aluno', (await api('entrar', $('#et').value, $('#ep').value)).token), $('#em')).then(() => { const m = $('#em'); if (m && /não conferem/.test(m.textContent)) { m.innerHTML = `${esc(m.textContent)}<br>Primeira vez aqui? O PIN é criado no fim da avaliação. <button type="button" class="link" id="en">Fazer minha avaliação</button>`; $('#en').onclick = () => anamnese(); } }); };
   $('#eq').onclick = () => folha(`<h3>Área da equipe</h3><form id="fd"><label class="field"><span>Senha</span><input type="password" id="sd" autocomplete="current-password"></label>${DEMO ? '<p class="sub">Na demonstração, a senha é 0000.</p>' : ''}<div class="msg" id="sm"></div><button class="btn full" id="sb">Entrar</button></form>`, (d, f) => {
     $('#sd', d).focus(); $('#fd', d).onsubmit = e => { e.preventDefault(); com($('#sb', d), async () => { const r = await api('entrarDirecao', $('#sd', d).value); f(); entrarCom('direcao', r.token); }, $('#sm', d)); };
   });
@@ -118,7 +122,8 @@ function anamnese() {
   }
   function ver() {
     const q = Q[i], V = Q.filter(x => !x.se || x.se()), v = V.indexOf(q); window.scrollTo(0, 0);
-    $('#app').innerHTML = topo(`<span class="who">${v + 1} de ${V.length}</span>`) + `<div class="pg"><i style="width:${100 * (v + 1) / V.length}%"></i></div><h1 style="margin-top:0;text-wrap:balance">${q.t}</h1><p class="sub">${q.s || ''}</p><form id="q">${q.h()}</form><div class="msg" id="qm" role="alert"></div><div class="pe"><button class="btn out" id="qb">Voltar</button><button class="btn" id="qv">${i === Q.length - 1 ? 'Enviar avaliação' : 'Continuar'}</button></div>`;
+    $('#app').innerHTML = topo(`<span class="who">${v + 1} de ${V.length}</span>`) + `<div class="pg"><i style="width:${100 * (v + 1) / V.length}%"></i></div><h1 style="margin-top:0;text-wrap:balance">${q.t}</h1><p class="sub">${q.s || ''}</p><form id="q">${q.h()}</form><div class="msg" id="qm" role="alert"></div>${i ? '' : '<p style="margin:0 0 14px"><button type="button" class="link" id="qe" style="min-height:44px">Já fiz a avaliação, quero entrar</button></p>'}<div class="pe"><button class="btn out" id="qb">Voltar</button><button class="btn" id="qv">${i === Q.length - 1 ? 'Enviar avaliação' : 'Continuar'}</button></div>`;
+    if ($('#qe')) $('#qe').onclick = () => telaEntrada(true);
     q.l(); $('#qb').onclick = () => ir(-1); $('#qv').onclick = () => ir(1); $('#q').onsubmit = e => { e.preventDefault(); ir(1); };
   }
   ver();
@@ -376,7 +381,7 @@ function dFotos() {
   $('#main').innerHTML = `<h1>Fotos</h1><p class="sub">Cada aluno vê só as próprias fotos e o que você responde nelas.</p>${L.map(f => cartaoFoto(f, true)).join('') || '<p class="empty">Nenhuma foto enviada ainda.</p>'}`;
   ligarFotos(L, async () => { await recarregarDir(); telaDirecao(); }); $$('[data-al]').forEach(b => b.onclick = () => { S.aba = 'alunos'; telaDirecao(); dAluno(b.dataset.al); });
 }
-const convite = (rot, cls) => waBt('', `Oi! Aqui é o ${PROF_NOME}, professor do Orla. Para eu montar seu treino de academia, responda esta avaliação de 3 minutos: ${LINK || '(link do app)'}`, rot, cls);
+const convite = (rot, cls) => waBt('', `Oi! Aqui é o ${PROF_NOME}, professor do Orla. Para eu montar seu treino de academia, responda esta avaliação de 3 minutos: ${LINK_VENDA || '(link do app)'}`, rot, cls);
 function volumeTxt(plano, an) {
   const L = volumeSemana(plano, an), max = Math.max(...L.map(x => Math.max(x.feito, x.meta))), falta = L.filter(x => x.feito < x.meta), acima = L.filter(x => x.feito > x.teto);
   return `<div class="vol"><b>Séries por músculo na semana</b>${L.map(x => `<div class="vl"><span>${x.nome}</span><i><u class="${x.feito < x.meta ? 'f' : ''}" style="width:${100 * x.feito / max}%"></u><s style="left:${100 * x.meta / max}%"></s></i><em>${String(x.feito).replace('.', ',')}</em></div>`).join('')}<small>O traço é o mínimo para este objetivo e nível.${falta.length ? ` Abaixo dele: ${falta.map(x => x.nome.toLowerCase()).join(', ')}. Mais dias ou mais tempo por treino resolvem.` : ''}${acima.length ? ` Acima do teto proposto: ${acima.map(x => `${x.nome.toLowerCase()} (teto ${x.teto})`).join(', ')}.` : ''}</small></div>`;
@@ -553,8 +558,8 @@ if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = demo.ana; S.modo = '
 inicio();
 
 /* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
-const VERSAO = '25';
-async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); location.replace(location.pathname + '?v=' + v); } } catch (e) { } }
+const VERSAO = '26';
+async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); const q = new URLSearchParams(location.search); q.set('v', v); location.replace(location.pathname + '?' + q); } } catch (e) { } }
 /* Voltou para o app: busca o que mudou (treino liberado, cortesia, recado), sem mexer em treino em andamento, folha aberta ou texto sendo escrito */
 let vistoEm = Date.now();
 const podeAtualizar = () => S.tk && !$('.sheet') && !$('#fim') && !$('#vt') && (S.modo === 'direcao' ? S.d && ['alunos', 'dfotos'].indexOf(S.aba) >= 0 : S.p);
