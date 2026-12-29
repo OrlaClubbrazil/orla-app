@@ -398,10 +398,36 @@ function ajustarMetabolicos(p, a, id) {
   });
   return mudou;
 }
-/* O que mudaria no treino atual com a resposta do aluno, para a direção revisar antes */
-function ajusteSugerido(plano, a, id) {
-  const de = JSON.parse(JSON.stringify(plano)), para = JSON.parse(JSON.stringify(plano)), nomes = s => (s.bloco === 'C' ? s.princ.map(l => l.ex) : s.metab.itens.map(x => x[0])).map(e => EX[e].nome).join(', ');
-  ajustarMetabolicos(para, a, id); return de.sessoes.map((s, i) => ({ i, nome: s.rot || s.nome, de: nomes(s), para: nomes(para.sessoes[i]) })).filter((x, i) => JSON.stringify([de.sessoes[i].metab, de.sessoes[i].princ]) !== JSON.stringify([para.sessoes[i].metab, para.sessoes[i].princ]));
+/* Treino atual revisto com a resposta do aluno (aparelhos, descanso e duração). A mesma conta serve para mostrar à direção e para aplicar.
+   Mantém a série, a ordem e a posição de cada treino, para o aluno não perder o que já fez, e mantém o que a direção trocou à mão. */
+function planoRevisado(plano, a, s, ultimo) {
+  const copia = x => JSON.parse(JSON.stringify(x)), gera = o => gerarSerie({ id: s.aluno, anam: Object.assign({}, a, o), nivel: Number(s.nivel), num: Number(s.num), giro: Number(s.giro), volume: Number(s.volume) });
+  const forca = p => JSON.stringify(p.sessoes.filter(x => x.bloco !== 'C').map(x => [x.princ, x.min])), novo = gera({}), n = plano.sessoes.length;
+  const deslocado = v => { if (v.sessoes.length !== n) return -1; for (let r = 0; r < n; r++) if (plano.sessoes.every((x, i) => { const y = v.sessoes[(i + r) % n]; return x.bloco === 'C' ? y.bloco === 'C' : x.cod === y.cod; })) return r; return -1; };
+  // como a série foi montada: com as preferências de antes da resposta
+  const antes = (a.revisar && a.revisar.antes ? [a.revisar.antes] : ANAM.gosto.map(g => ({ gosto: g[0], espera: '' }))).map(o => { const v = gera(o), r = deslocado(v); return { v, r, dif: r < 0 ? 1e6 : plano.sessoes.reduce((t, x, i) => t + x.princ.filter((l, k) => JSON.stringify(l) !== JSON.stringify(v.sessoes[(i + r) % n].princ[k])).length, 0) }; }).sort((x, y) => x.dif - y.dif)[0];
+  let p = copia(plano);
+  if (forca(antes.v) !== forca(novo)) {
+    p = copia(novo);
+    if (antes.r >= 0 && p.sessoes.length === n) {
+      p.sessoes = p.sessoes.map((_, i) => novo.sessoes[(i + antes.r) % n]).map(copia);
+      p.sessoes.forEach((x, i) => {
+        const eu = plano.sessoes[i], era = antes.v.sessoes[(i + antes.r) % n]; if (x.bloco === 'C' && eu.bloco === 'C') { p.sessoes[i] = copia(eu); return; }
+        x.metab = copia(eu.metab);
+        if (era.princ.length === eu.princ.length) era.princ.forEach((l, k) => { const meu = eu.princ[k].ex; if (l.ex === meu) return; const q = x.princ.find(z => z.ex === l.ex); if (q && !x.princ.some(z => z.ex === meu)) q.ex = meu; });
+      });
+    } else if (ultimo) seguirDe(p, plano.sessoes[Number(ultimo.sessao)], Number(ultimo.sessao) + 1);
+  }
+  ajustarMetabolicos(p, a, s.aluno); return p;
+}
+/* O que muda, treino por treino, para a direção revisar antes */
+function ajusteSugerido(plano, a, s, ultimo) {
+  const p = planoRevisado(plano, a, s, ultimo), nome = e => EX[e].nome, met = x => x.bloco === 'C' ? x.princ.map(l => nome(l.ex)).join(', ') : x.metab.itens.map(y => nome(y[0])).join(', ');
+  const pausa = x => { const L = [].concat(...x.princ.map(l => (String(l.d).match(/\d+/g) || []).map(Number))).filter(v => v >= 30); return L.length ? [Math.min(...L), Math.max(...L)].filter((v, i, q) => q.indexOf(v) === i).join(' a ') + ' s' : ''; };
+  return plano.sessoes.map((x, i) => {
+    const y = p.sessoes[i] || x, ex = z => z.princ.map(l => l.ex), forca = x.bloco !== 'C' && JSON.stringify(x.princ) !== JSON.stringify(y.princ), m = JSON.stringify([x.metab, x.bloco === 'C' && x.princ]) !== JSON.stringify([y.metab, y.bloco === 'C' && y.princ]);
+    return forca || m ? { nome: x.rot || x.nome, de: m ? met(x) : '', para: m ? met(y) : '', forca: forca ? { min: [x.min, y.min], pausa: [pausa(x), pausa(y)], metodo: [x.metodo, y.metodo], sai: ex(x).filter(e => ex(y).indexOf(e) < 0).map(nome), entra: ex(y).filter(e => ex(x).indexOf(e) < 0).map(nome) } : null } : null;
+  }).filter(Boolean);
 }
 function gerarSerie(x) {
   const a = x.anam, c = contexto(a, x.nivel, x.volume);
@@ -727,7 +753,7 @@ function criarNucleo(io) {
     dirAluno(t, id) {
       direcao(t); const al = alunoPor(id) || erro('Aluno não encontrado.'), a = J(al.anamnese), f = s => s && ({ id: s.id, num: Number(s.num), nivel: Number(s.nivel), motivo: s.motivo, inicio: s.inicio, plano: J(s.plano) }), s = ativa(id), tr = treinosDe(id);
       return { id, nome: al.nome, tel: al.tel, situacao: al.situacao, criado: al.criado, nivel: Number(al.nivel), obs: al.obs, anam: a, alertas: alertasAnamnese(a), plano: planoDe(al), pagamentos: io.ler('Pagamentos').filter(p => p.aluno === id).reverse().slice(0, 12), indica: indicacoesDe(id), mes: mesDe(tr), indicou: (x => x && ({ de: x.aluno, situacao: x.situacao }))(io.ler('Indicacoes').find(x => x.amigo === id)),
-        dicas: (a.objecoes || []).map(o => DICAS_OBJECAO[o]).filter(Boolean), ativa: f(s), proposta: f(proposta(id)), ajuste: a.revisar && s ? ajusteSugerido(J(s.plano), a, id) : null, prog: s ? progresso(s, tr) : null,
+        dicas: (a.objecoes || []).map(o => DICAS_OBJECAO[o]).filter(Boolean), ativa: f(s), proposta: f(proposta(id)), ajuste: a.revisar && s ? ajusteSugerido(J(s.plano), a, s, tr.filter(x => x.serie === s.id).pop()) : null, prog: s ? progresso(s, tr) : null,
         treinos: tr.slice(-30).reverse().map(x => ({ data: x.data, nome: x.nome, bloco: x.bloco, completo: x.completo, feitos: x.feitos, esforco: x.esforco, dor: x.dor, comentario: x.comentario, cargas: J(x.cargas) })), desafios: desafiosDe(id).map(desafioTela).reverse(), fechamentos: series(id).filter(x => x.fechamento).map(x => Object.assign({ num: Number(x.num) }, J(x.fechamento))).reverse() };
     },
     dirRefazer(t, id, nivel) {            // monta outra proposta, no nível escolhido
@@ -744,16 +770,16 @@ function criarNucleo(io) {
     salvarAparelhos(t, L, outro, espera, gosto) {
       const al = doAluno(t), cardio = lista(L, 'cardio'); if (!cardio.length) erro('Marque pelo menos uma opção.');
       return io.trava(() => {
-        const a = Object.assign(J(al.anamnese), { cardio, cardioTxt: txt(outro, 200) }, espera ? { espera: opc(espera, 'espera', 'tanto') } : {}, gosto ? { gosto: opc(gosto, 'gosto', 'medio') } : {}, ativa(al.id) ? { revisar: 1 } : {}); io.mudar('Alunos', al.id, { anamnese: JSON.stringify(a) });
+        const era = J(al.anamnese), a = Object.assign({}, era, { cardio, cardioTxt: txt(outro, 200) }, espera ? { espera: opc(espera, 'espera', 'tanto') } : {}, gosto ? { gosto: opc(gosto, 'gosto', 'medio') } : {}, ativa(al.id) ? { revisar: era.revisar || { antes: { gosto: era.gosto || 'medio', espera: era.espera || '' } } } : {}); io.mudar('Alunos', al.id, { anamnese: JSON.stringify(a) });
         const s = proposta(al.id), p = s && J(s.plano); if (s && ajustarMetabolicos(p, a, al.id)) io.mudar('Series', s.id, { plano: JSON.stringify(p) });      // a série sugerida só a direção vê
         return true;
       });
     },
-    /* A direção revisa a resposta: aplica os metabólicos sugeridos ou deixa o treino como está */
+    /* A direção revisa a resposta: aplica metabólico, descanso e duração na série atual ou deixa o treino como está */
     dirAjuste(t, id, aplicar) {
       direcao(t); return io.trava(() => {
         const al = alunoPor(id) || erro('Aluno não encontrado.'), a = J(al.anamnese), s = ativa(id), p = s && J(s.plano); if (!a.revisar) erro('Esta resposta já foi revisada.');
-        if (aplicar && s && ajustarMetabolicos(p, a, id)) io.mudar('Series', s.id, { plano: JSON.stringify(p) });
+        if (aplicar && s) io.mudar('Series', s.id, { plano: JSON.stringify(planoRevisado(p, a, s, treinosDe(id).filter(x => x.serie === s.id).pop())) });
         delete a.revisar; io.mudar('Alunos', id, { anamnese: JSON.stringify(a) }); return true;
       });
     },
