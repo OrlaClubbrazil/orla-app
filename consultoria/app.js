@@ -361,6 +361,7 @@ function dAlunos() {
   const bloco = (t, X, f, c) => X.length ? `<h2><span class="${c}"></span>${t} (${X.length})</h2>${X.map(f).join('')}` : '';
   $('#main').innerHTML = `<h1>Alunos</h1><p class="sub">${plural(L.filter(a => a.situacao === 'ativo').length, 'aluno ativo', 'alunos ativos')} na consultoria.</p>${htmlNovidades()}
     ${bloco('Esperando você', pend, a => li(a, a.situacao === 'analise' ? 'Avaliação nova · ' + a.objetivo : a.pendente ? 'Nova série para conferir' : 'Respondeu suas perguntas', a.vermelho ? ['saúde', 1] : null), 'ci')}
+    ${(F => F.length ? `<p class="sub" style="margin:14px 0 0">Ainda não responderam suas perguntas (${F.length}): ${esc(F.map(a => prim(a.nome)).join(', '))}.</p>` : '')(L.filter(a => a.situacao === 'ativo' && a.falta))}
     ${bloco('Desafio para conferir', L.filter(a => a.situacao === 'ativo' && a.desafio && a.desafio.situacao === 'espera'), a => li(a, `${DESAFIOS[a.desafio.des].nome}: ${a.desafio.motivo}`, ['desafio', 1]), 'ci')}
     ${bloco('Pagamento para conferir', L.filter(a => a.plano.aviso), a => li(a, `Diz que pagou o ${PLANO_TXT(a.plano.aviso.plano)}: ${reais(a.plano.aviso.valor)}`, ['Pix', 1]), 'ci')}
     ${bloco('Plano vencendo', L.filter(a => a.situacao === 'ativo' && a.plano.fim && a.plano.dias <= 7 && !a.plano.aviso), a => li(a, a.plano.dias < 0 ? `Venceu há ${plural(-a.plano.dias, 'dia', 'dias')}` : a.plano.dias === 0 ? 'Vence hoje' : `Vence em ${plural(a.plano.dias, 'dia', 'dias')}`), 'sq')}
