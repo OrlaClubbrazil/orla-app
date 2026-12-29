@@ -398,6 +398,11 @@ function ajustarMetabolicos(p, a, id) {
   });
   return mudou;
 }
+/* O que mudaria no treino atual com a resposta do aluno, para a direção revisar antes */
+function ajusteSugerido(plano, a, id) {
+  const de = JSON.parse(JSON.stringify(plano)), para = JSON.parse(JSON.stringify(plano)), nomes = s => (s.bloco === 'C' ? s.princ.map(l => l.ex) : s.metab.itens.map(x => x[0])).map(e => EX[e].nome).join(', ');
+  ajustarMetabolicos(para, a, id); return de.sessoes.map((s, i) => ({ i, nome: s.rot || s.nome, de: nomes(s), para: nomes(para.sessoes[i]) })).filter((x, i) => JSON.stringify([de.sessoes[i].metab, de.sessoes[i].princ]) !== JSON.stringify([para.sessoes[i].metab, para.sessoes[i].princ]));
+}
 function gerarSerie(x) {
   const a = x.anam, c = contexto(a, x.nivel, x.volume);
   const curto = c.breve || a.gosto === 'curto' || dinamico(a);
@@ -600,7 +605,7 @@ function criarNucleo(io) {
     /* aluno */
     painel(t) {
       const al = doAluno(t), a = { nome: al.nome, situacao: al.situacao, recados: al.situacao === 'analise' ? auto(al, 'rc', 'recebida') : recadosDe(al), plano: planoDe(al, true) };
-      a.pedeAparelhos = al.situacao !== 'pausado' && !J(al.anamnese).cardio && (J(al.anamnese).espera ? 'so' : 'tudo');
+      a.pergunta = al.situacao !== 'pausado' && !J(al.anamnese).cardio;
       if (al.situacao !== 'ativo') return a;
       a.aviso = io.chaveAviso(); const s = ativa(al.id); if (!s) return a;
       const tr = treinosDe(al.id), plano = J(s.plano);
@@ -716,13 +721,13 @@ function criarNucleo(io) {
       return { conf: conf(), recados: io.ler('Recados').slice().reverse().slice(0, 40), fotos: io.ler('Fotos').reverse().slice(0, 80).map(f => Object.assign(fotoTela(f), { aluno: f.aluno, nome: nomeDe(f.aluno) })), alunos: AL.map(al => {
         const a = J(al.anamnese), tr = T.filter(x => x.aluno === al.id), s = S.filter(x => x.aluno === al.id && x.situacao === 'ativa').pop(), pend = S.some(x => x.aluno === al.id && x.situacao === 'proposta'), u = tr[tr.length - 1];
         const parado = al.situacao === 'ativo' && s ? dif(u && u.data > s.inicio ? u.data : s.inicio, hoje) : 0;
-        return { id: al.id, nome: al.nome, tel: al.tel, situacao: al.situacao, criado: al.criado, nivel: Number(al.nivel), pendente: pend, avisos: AV.some(x => x.aluno === al.id), vermelho: cuidadoAlto(a) || false, objetivo: rotulo('objetivo', a.objetivo), prog: s ? progresso(s, tr) : null, serie: s ? Number(s.num) : 0, mes: mesDe(tr), gratis: indicacoesDe(al.id).meses, plano: planoDe(al), ultimo: u ? u.data : '', parado, dor: u && u.dor ? u.dor : '', desafio: (x => x ? desafioTela(x) : null)(DS.find(x => x.aluno === al.id && (x.situacao === 'ativo' || x.situacao === 'espera'))) };
+        return { id: al.id, nome: al.nome, tel: al.tel, situacao: al.situacao, criado: al.criado, nivel: Number(al.nivel), pendente: pend, revisar: !!a.revisar, falta: !a.cardio, avisos: AV.some(x => x.aluno === al.id), vermelho: cuidadoAlto(a) || false, objetivo: rotulo('objetivo', a.objetivo), prog: s ? progresso(s, tr) : null, serie: s ? Number(s.num) : 0, mes: mesDe(tr), gratis: indicacoesDe(al.id).meses, plano: planoDe(al), ultimo: u ? u.data : '', parado, dor: u && u.dor ? u.dor : '', desafio: (x => x ? desafioTela(x) : null)(DS.find(x => x.aluno === al.id && (x.situacao === 'ativo' || x.situacao === 'espera'))) };
       }) };
     },
     dirAluno(t, id) {
       direcao(t); const al = alunoPor(id) || erro('Aluno não encontrado.'), a = J(al.anamnese), f = s => s && ({ id: s.id, num: Number(s.num), nivel: Number(s.nivel), motivo: s.motivo, inicio: s.inicio, plano: J(s.plano) }), s = ativa(id), tr = treinosDe(id);
       return { id, nome: al.nome, tel: al.tel, situacao: al.situacao, criado: al.criado, nivel: Number(al.nivel), obs: al.obs, anam: a, alertas: alertasAnamnese(a), plano: planoDe(al), pagamentos: io.ler('Pagamentos').filter(p => p.aluno === id).reverse().slice(0, 12), indica: indicacoesDe(id), mes: mesDe(tr), indicou: (x => x && ({ de: x.aluno, situacao: x.situacao }))(io.ler('Indicacoes').find(x => x.amigo === id)),
-        dicas: (a.objecoes || []).map(o => DICAS_OBJECAO[o]).filter(Boolean), ativa: f(s), proposta: f(proposta(id)), prog: s ? progresso(s, tr) : null,
+        dicas: (a.objecoes || []).map(o => DICAS_OBJECAO[o]).filter(Boolean), ativa: f(s), proposta: f(proposta(id)), ajuste: a.revisar && s ? ajusteSugerido(J(s.plano), a, id) : null, prog: s ? progresso(s, tr) : null,
         treinos: tr.slice(-30).reverse().map(x => ({ data: x.data, nome: x.nome, bloco: x.bloco, completo: x.completo, feitos: x.feitos, esforco: x.esforco, dor: x.dor, comentario: x.comentario, cargas: J(x.cargas) })), desafios: desafiosDe(id).map(desafioTela).reverse(), fechamentos: series(id).filter(x => x.fechamento).map(x => Object.assign({ num: Number(x.num) }, J(x.fechamento))).reverse() };
     },
     dirRefazer(t, id, nivel) {            // monta outra proposta, no nível escolhido
@@ -735,12 +740,21 @@ function criarNucleo(io) {
         return true;
       });
     },
-    /* O aluno diz que aparelhos a academia tem. Só muda o metabólico que pede algo que não existe lá; o resto do treino fica igual. A preferência de descanso vale a partir da próxima série. */
-    salvarAparelhos(t, L, outro, espera) {
+    /* O aluno diz que aparelhos a academia tem. O treino que ele já faz não muda aqui: a resposta espera a revisão da direção (regra do Pedro, 28/12/2026). */
+    salvarAparelhos(t, L, outro, espera, gosto) {
       const al = doAluno(t), cardio = lista(L, 'cardio'); if (!cardio.length) erro('Marque pelo menos uma opção.');
       return io.trava(() => {
-        const a = Object.assign(J(al.anamnese), { cardio, cardioTxt: txt(outro, 200) }, espera ? { espera: opc(espera, 'espera', 'tanto') } : {}); io.mudar('Alunos', al.id, { anamnese: JSON.stringify(a) });
-        [ativa(al.id), proposta(al.id)].filter(Boolean).forEach(s => { const p = J(s.plano); if (ajustarMetabolicos(p, a, al.id)) io.mudar('Series', s.id, { plano: JSON.stringify(p) }); }); return true;
+        const a = Object.assign(J(al.anamnese), { cardio, cardioTxt: txt(outro, 200) }, espera ? { espera: opc(espera, 'espera', 'tanto') } : {}, gosto ? { gosto: opc(gosto, 'gosto', 'medio') } : {}, ativa(al.id) ? { revisar: 1 } : {}); io.mudar('Alunos', al.id, { anamnese: JSON.stringify(a) });
+        const s = proposta(al.id), p = s && J(s.plano); if (s && ajustarMetabolicos(p, a, al.id)) io.mudar('Series', s.id, { plano: JSON.stringify(p) });      // a série sugerida só a direção vê
+        return true;
+      });
+    },
+    /* A direção revisa a resposta: aplica os metabólicos sugeridos ou deixa o treino como está */
+    dirAjuste(t, id, aplicar) {
+      direcao(t); return io.trava(() => {
+        const al = alunoPor(id) || erro('Aluno não encontrado.'), a = J(al.anamnese), s = ativa(id), p = s && J(s.plano); if (!a.revisar) erro('Esta resposta já foi revisada.');
+        if (aplicar && s && ajustarMetabolicos(p, a, id)) io.mudar('Series', s.id, { plano: JSON.stringify(p) });
+        delete a.revisar; io.mudar('Alunos', id, { anamnese: JSON.stringify(a) }); return true;
       });
     },
     /* Só pelo editor do Apps Script (fora de PUBLICAS): passa as regras de 28/12/2026 para as séries já montadas */
