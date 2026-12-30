@@ -345,6 +345,15 @@ Object.keys(EX).forEach(id => {
 const TROCA_ROMENO = { terrahalter: 'terraalto|terrahalter|terrahalter', terraromeno: 'terraalto|terra|terra', terraromenohalter: 'terraalto|terrasumo|terraunihalter' };
 /* Material que nem toda academia tem: só entra quando o aluno marcou na avaliação */
 const PESO = { terrakb: 'kettlebell', desenvkbuni: 'kettlebell', passoelastico: 'elastico', remadafita: 'fita' };
+/* 60 anos ou mais (pedido do Pedro, 30/12/2026: a idade precisa mudar o treino). Só no motor 2. Proposta a validar.
+   2 a 3 séries por exercício e parte do trabalho com velocidade: posição da NSCA, Fragala e col., J Strength Cond Res 2019. Potência com 40 a 70% da carga ajuda um pouco mais a função: Balachandran e col., JAMA Netw Open 2022 (certeza baixa).
+   Equilíbrio e força funcional na semana, para prevenir quedas: diretriz da OMS, Bull e col., Br J Sports Med 2020.
+   Ficar sem impacto nem exercício de muito equilíbrio com carga no automático é critério de segurança nosso, não dos artigos: a direção pode colocar à mão. */
+const IDADE_60 = { fora: /^burpee|^agachsalto|^saltocaixa|^corda$|^skipping|^corrida|^escalador|^slam/, foraBase: /^bulgaro|^passada|^afundolateral|^terrauni|^hipthrustuni|^agachfrontal|^pranchatoque|^desenvbarra/, metodos: [['BAS', 'DUP', 'VEL', 'PAU'], ['DUP', 'VEL', 'PAU', 'CAD'], ['DUP', 'VEL', 'PAU', 'CAD']], semMetab: /Tabata|Por tempo|Escada de|Chipper/ };
+/* Métodos simples, de controle, para quem volta de uma pausa, já se machucou treinando ou tem dor que ninguém avaliou */
+const MANSOS = [['BAS', 'DUP', 'PAU', 'CAD'], ['DUP', 'PAU', 'CAD'], ['PAU', 'CAD']];
+/* O que o aluno escreveu em "algum outro?": [como costuma ser escrito, o que sai] */
+const EVITA_TXT = [[/extensora/, /^extensora/], [/flexora/, /^(mesa)?flexora/], [/leg ?press/, /^legpress/], [/\bhack/, /^hack/], [/bulgaro/, /^bulgaro/], [/afundo|passada|avanco/, /^afundo|^passada/], [/step|subida no banco|caixote/, /^stepup/], [/remada curvada/, /^remada(halter)?$/], [/pulldown/, /^pulldown/], [/pullover/, /^pullover/], [/crucifixo/, /^crucifixo|^crossover/], [/voador|peck/, /^peckdeck|^crucifixoinvmaq/], [/elevacao lateral/, /^lateral/], [/elevacao frontal/, /^frontal/], [/frances/, /^tricepsfrances/], [/panturrilha/, /^panturrilha|^pantmaq/], [/prancha/, /^prancha/], [/flex(ao|oes) de braco|\bflexoes/, /^flexao/], [/barra fixa/, /^barrafixa|^graviton/], [/graviton/, /^graviton/], [/abdutora/, /^abdutora/], [/coice/, /^coice|^tricepscoice/], [/hip ?thrust|elevacao pelvica/, /^hipthrust/], [/\bterra\b/, /^terra/], [/supino (reto )?com barra|supino reto/, /^supinobarra/], [/agachamento (livre|com barra)/, /^agachbarra|^agachfrontal/], [/burpee/, /^burpee/], [/corrida|correr/, /^corrida/], [/pular|salto|corda de/, /^corda$|^agachsalto|^saltocaixa|^burpee|^skipping/]];
 /* Exercícios que o aluno pediu para evitar */
 const EVITAR = { agachbarra: /^agachbarra|^agachfrontal/, afundo: /^afundo|^passada|^bulgaro/, supinobarra: /^supino(inclinado)?barra/, hipthrust: /^hipthrust/, flexao: /^flexao/, prancha: /^prancha/, barrafixa: /^barrafixa|^graviton/, burpee: /^burpee|^agachsalto|^saltocaixa|^corda$|^skipping/, corrida: /^corrida/ };
 
@@ -433,6 +442,7 @@ const METODOS = {
   PAU: { nome: 'Pausa no ponto difícil', niv: [0, 1, 2], org: 'retas', base: ['3|4|4', '10|8|6 a 8', '75 s|90 s|90 s'], comp: ['2|3|3', '12', '60 s'], notaBase: 'Pare 2 s no ponto mais difícil, sem relaxar', como: 'Em cada repetição, pare 2 segundos no ponto mais difícil e só então volte. Use uma carga menor que a de costume.' },
   TOP: { nome: 'Uma forte e as outras mais leves', niv: [1, 2], org: 'retas', nBase: 2, base: ['4', '6, 10, 10, 10|5, 8, 8, 8', '120 s'], comp: ['3', '10 a 12', '60 s'], notaBase: 'Aqueça com 2 séries leves. Depois da 1ª, tire 15 a 20% da carga', como: 'Depois do aquecimento, uma série pesada com técnica perfeita. Nas seguintes, tire parte da carga e faça mais repetições.' },
   MEI: { nome: 'Uma e meia nos complementares', niv: [1, 2], org: 'retas', base: ['4', '8 a 10|6 a 8', '90 a 120 s'], comp: ['3', '8', '60 s'], notaComp: 'Cada repetição é uma inteira mais uma pela metade, na parte mais alongada', como: 'Exercícios base como sempre. Nos complementares, faça uma repetição inteira e emende meia, no trecho em que o músculo está mais alongado. As duas juntas contam como uma.' },
+  VEL: { nome: 'Subida rápida, descida lenta', niv: [0, 1, 2], org: 'retas', base: ['3', '8 a 10', '90 s'], comp: ['2', '10 a 12', '60 s'], notaBase: 'Carga moderada. Suba rápido, desça em 3 s', como: 'Nos exercícios base, use uma carga moderada: suba o mais rápido que conseguir com controle e desça em 3 segundos. Pare a série quando a velocidade cair. É o que ajuda a levantar da cadeira, subir escada e reagir a um tropeço.' },
   CI2: { nome: 'Circuito com carga', niv: [1, 2], org: 'circuito', base: ['4', '10|8 a 10', '90 s ao fim da volta'], comp: ['4', '10 a 12', '90 s ao fim da volta'], como: 'Passe por todos os exercícios em sequência, com carga de verdade e sem correr. Descanse ao fim da volta e repita.' }
 };
 /* Ordem do motor 2. Cada aluno começa de um ponto diferente; iniciante começa sempre entre os três primeiros. */
@@ -462,6 +472,7 @@ const PARTES = {
   calmaB: [['alongquadril', '30 s cada lado'], ['alongposterior', '30 s cada lado'], ['respiracao', '1 min']],
   calmaC: [['alongposterior', '30 s cada lado'], ['alongpeitoral', '30 s cada lado'], ['respiracao', '1 min']]
 };
+const TEMPO_FINAL_GASTO = '8 a 10 min|10 a 12 min|12 a 15 min';     // emagrecer ou fôlego, com 1 hora ou mais: mais minutos de cardio contam para os 150 a 300 da semana (OMS, 2020)
 const TEMPO_FINAL = '6 a 8 min|8 a 10 min|8 a 12 min';     // metabólico final por nível (Sistema Orla)
 
 /* Metabólico final dos blocos A e B. leve = serve para quem precisa de intensidade baixa. */
@@ -552,6 +563,7 @@ const SERIE_OMBRO = {
   B: ['scaption', 'rotpolia', 'facepull', 'afundo', 'vert', 'leg', 'remada', 'subida', 'biceps'], BP: ['scaption', 'rotpolia', 'facepull', 'remada', 'vert', 'biceps', 'core']
 };
 const VAGAS = {
+  senta: [/^boxsquat/, /^stepup$/], carrega: [/^fazendeiro/, /^malauni/],
   landmine: [/^landmine/], scaption: [/^scaption/], rotpolia: [/^rotpolia/, /^rotext/], facepull: [/^facepull/, /^crucifixoinv/],
   press: [/^supino(maq|barra|inclinado)?$/, '@supino', '@peito'], peito: ['@peito', '@supino'], desenv: [/^desenv|^arnold/], lateral: [/^lateral/], frontal: [/^frontal/],
   mesa: [/^mesaflexora|^flexora/, '@gluteo'], stiff: [/^terraromeno|^terraunihalter|^pullthrough/, '@terra'], triceps: ['@triceps'], core: ['@core'],
