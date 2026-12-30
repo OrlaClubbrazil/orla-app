@@ -158,8 +158,8 @@ const focoDe = (tipo, c) => c.motor === 1 ? (c.vezes >= 2 ? [] : [(FOCO[c.foco] 
 const estiloDe = id => ({ barra: 'livre', halter: 'livre', maq: 'maquina', polia: 'polia', livre: 'corpo' })[EX[id].eq2] || '';
 /* Base no material preferido, sempre no mesmo padrão de movimento, e sem repetir na semana quando o aluno gosta de variar */
 function adaptarBase(id, c, us, k) {
-  if (c.motor === 1 || !id) return id; const quer = c.estilo, fora = quer.length && quer.indexOf(estiloDe(id)) < 0, rep = c.varia && c.semana.indexOf(id) >= 0, outro = c.longe.indexOf(id) >= 0 || (c.desvio > 2 && (k + c.desvio) % 2 === 0); if (!fora && !rep && !outro) return id;
-  const L = Object.keys(EX).filter(x => x !== id && EX[x].g === EX[id].g && !/^lateral|^frontal|^extensora|^pulldown|^pullover/.test(x) && podeUsar(x, c) && us.indexOf(x) < 0 && (!quer.length || quer.indexOf(estiloDe(x)) >= 0) && EX[x].niv >= Math.min(c.nivel, 1) - 1), M = L.filter(x => c.semana.indexOf(x) < 0 && c.longe.indexOf(x) < 0), F = M.length ? M : fora ? L : [];
+  if (c.motor === 1 || !id) return id; const quer = c.estiloAuto && (!c.idoso || c.desvio % 2) ? ['maquina', 'polia', 'halter'] : c.estilo, serve = x => quer.indexOf(EX[x].eq2 === 'halter' ? 'halter' : estiloDe(x)) >= 0 || quer.indexOf(estiloDe(x)) >= 0, fora = quer.length && !serve(id), rep = c.varia && c.semana.indexOf(id) >= 0, outro = c.longe.indexOf(id) >= 0 || (c.desvio > 2 && (k + c.desvio) % 2 === 0); if (!fora && !rep && !outro) return id;
+  const L = Object.keys(EX).filter(x => x !== id && EX[x].g === EX[id].g && !/^lateral|^frontal|^extensora|^pulldown|^pullover/.test(x) && podeUsar(x, c) && us.indexOf(x) < 0 && (!quer.length || serve(x)) && EX[x].niv >= Math.min(c.nivel, 1) - 1), M = L.filter(x => c.semana.indexOf(x) < 0 && c.longe.indexOf(x) < 0), F = M.length ? M : fora ? L : [];
   return F.length ? F[(k + (c.desvio || 0)) % F.length] : id;
 }
 const UNICAS = ['desenv', 'lateral', 'frontal', 'afundo', 'subida'];      // se a base já tem, não repete
@@ -183,7 +183,7 @@ function complementares(tipo, sel, c, k, base, us) {
       let L = Object.keys(EX).filter(id => podeUsar(id, c) && us.indexOf(id) < 0 && bate(p, id)); if (!L.length) continue;
       const q = (k + (c.desvio || 0)) % L.length; L = L.slice(q).concat(L.slice(0, q));
       const nota = id => (pref.indexOf(id) >= 0 ? 0 : v1 ? 2 : c.desvio % 2 ? 0 : 1) + (us.some(u => EX[u].g === EX[id].g && EX[u].eq2 === EX[id].eq2) && ['supino', 'remada', 'vert', 'agach', 'terra'].indexOf(EX[id].g) >= 0 ? 3 : 0) + (c.nivel && EX[id].eq2 === 'livre' && EX[id].g !== 'core' ? 1 : 0)
-        + (v1 ? 0 : (c.semana.indexOf(id) >= 0 ? 2.5 : 0) + (c.longe.indexOf(id) >= 0 ? 2.2 : 0) - (c.estilo.indexOf(estiloDe(id)) >= 0 ? (c.seguro && c.desvio % 3 === 2 ? 1 : 2) : 0) - (PESO[id] ? .5 : 0));
+        + (v1 ? 0 : (c.semana.indexOf(id) >= 0 ? 2.5 : 0) + (c.longe.indexOf(id) >= 0 ? 2.2 : 0) - (c.estilo.indexOf(estiloDe(id)) >= 0 ? (c.estiloAuto && !c.idoso ? .5 : c.estiloAuto && c.desvio % 3 === 2 ? 1 : 2) : 0) - (PESO[id] ? .5 : 0));
       L.sort((x, y) => nota(x) - nota(y)); us.push(L[0]); out.push(L[0]); break;
     }
   }
@@ -490,13 +490,18 @@ function ajusteSugerido(plano, a, s, ultimo) {
 /* Quanto dois planos têm em comum, de 0 a 1, contando os exercícios da parte principal */
 const exerciciosDe = p => [...new Set([].concat(...(p.sessoes || []).filter(s => s.bloco !== 'C').map(s => s.princ.map(l => l.ex))))];
 function emComum(p, q) { const a = exerciciosDe(p), b = exerciciosDe(q); return a.length && b.length ? a.filter(e => b.indexOf(e) >= 0).length / Math.max(a.length, b.length) : 0; }
+/* Também compara treino com treino: a semana pode ser diferente e um dia sair igual ao de outra pessoa */
+function treinoIgual(p, q) {
+  const f = x => (x.sessoes || []).filter(s => s.bloco !== 'C').map(s => s.princ.map(l => l.ex)), B = f(q); let m = 0;
+  f(p).forEach(a => B.forEach(b => { m = Math.max(m, a.filter(e => b.indexOf(e) >= 0).length / Math.max(a.length, b.length, 1)); })); return m;
+}
 /* Entre até 24 montagens possíveis para a mesma pessoa, fica com a que menos repete o treino dos outros alunos e a série anterior dela (Pedro, 30/12/2026: dois alunos não podem ter treino igual).
    Se as 12 primeiras ainda forem parecidas demais, as outras deixam por último os exercícios de quem ficou mais parecido. */
 function gerarUnica(x, outros, antes) {
   const todos = outros.concat(antes || []); let m = null, longe;
   for (let d = 0; d < 24 && !(m && m.pior < .4); d++) {
     if (d >= 12 && m.igual) longe = exerciciosDe(m.igual);
-    const p = gerarSerie({ ...x, desvio: d, longe }), r = todos.reduce((t, o) => { const v = emComum(p, o); return v > t.v ? { v, o } : t; }, { v: 0, o: null }), pior = r.v + (antes && antes.metodo === p.metodo ? .3 : 0);
+    const p = gerarSerie({ ...x, desvio: d, longe }), r = todos.reduce((t, o) => { const v = (emComum(p, o) + treinoIgual(p, o)) / 2; return v > t.v ? { v, o } : t; }, { v: 0, o: null }), pior = r.v + (antes && antes.metodo === p.metodo ? .3 : 0);
     if (!m || pior < m.pior) m = { p, pior, igual: r.o };
   }
   return m.p;
@@ -507,6 +512,7 @@ const LIMITE_IGUAL = .8;
 function conferirPlano(p, a, outros) {
   const L = [], c = contexto(a, p.nivel, 0, 2), nm = id => EX[id].nome, junta = o => [...new Set(o)].map(nm).join(', '), S = p.sessoes || [], ids = [].concat(...S.map(s => s.princ.map(l => l.ex).concat(s.metab.itens.map(x => x[0])))).filter(id => EX[id]), acha = f => ids.filter(f);
   outros.map(o => ({ o, v: emComum(p, o.plano) })).filter(x => x.v >= LIMITE_IGUAL).sort((x, y) => y.v - x.v).slice(0, 2).forEach(x => L.push({ n: 'alto', t: (x.v > .99 ? 'Mesmos exercícios do treino de ' : 'Quase igual ao treino de ') + x.o.nome + ': ' + Math.round(x.v * 100) + '% dos exercícios em comum' }));
+  if (!L.length) { const o = outros.find(x => treinoIgual(p, x.plano) > .85); if (o) L.push({ n: 'alto', t: 'Um dos treinos é quase igual a um treino de ' + o.nome }); }
   if (c.idoso && p.motor !== 2) L.push({ n: 'alto', t: a.idade + ' anos: este treino foi montado antes de o app usar a idade' });
   const por = (f, n, t) => { const q = acha(f); if (q.length) L.push({ n, t: t + ': ' + junta(q) }); };
   if (c.idoso) por(id => IDADE_60.fora.test(id), 'alto', 'Impacto para ' + a.idade + ' anos');
@@ -522,7 +528,7 @@ function conferirPlano(p, a, outros) {
 /* Resposta por resposta: o que a pessoa disse e o que isso mudou nesta série (Pedro, 30/12/2026). Lista de [resposta, efeito]; a direção vê na ficha */
 function porQue(a, c, rod, sess, met) {
   const L = [], sem = v => (v || []).filter(x => x !== 'nenhuma'), nomes = (k, X) => X.map(v => rotulo(k, v).toLowerCase()).join(', '), p = (r, e) => L.push([r, e]), f = Number(a.freq) || 3, sep = rod[0] === 'AS' || rod[0] === 'AP', forca = a.objetivo === 'forca';
-  if (a.idade) p(a.idade + ' anos', c.idoso ? 'Equilíbrio em todo treino, sentar e levantar, carregar peso, no máximo ' + (c.muitoIdoso && !c.nivel ? 2 : 3) + ' séries nos exercícios base, sem impacto' + (c.nivel ? '' : ', com máquinas primeiro') : a.idade < 18 ? 'Séries simples e metabólico leve; precisa do responsável' : 'Sem restrição por idade; o nível e as outras respostas decidem');
+  if (a.idade) p(a.idade + ' anos', c.idoso ? 'Equilíbrio em todo treino, sentar e levantar, carregar peso, no máximo ' + (c.muitoIdoso && !c.nivel ? 2 : 3) + ' séries nos exercícios base, sem impacto' + (c.nivel ? '' : ', de preferência em máquinas') : a.idade < 18 ? 'Séries simples e metabólico leve; precisa do responsável' : 'Sem restrição por idade; o nível e as outras respostas decidem');
   if (a.objetivo) p(rotulo('objetivo', a.objetivo), forca ? 'Mais séries por músculo na semana, sem dia só de cardio' : c.gasto ? 'Métodos mais densos e mais minutos de cardio no final' : a.objetivo === 'emagrecer' || a.objetivo === 'condic' ? 'Métodos mais densos, dentro do tempo que a pessoa tem' : c.volta ? 'Primeira série com menos volume, métodos simples e sem impacto' : 'Força para o corpo todo, com volume moderado' + (rod.indexOf('C') >= 0 ? ' e um dia de cardio' : ''));
   if (a.nivel != null && a.tempo) p(rotulo('nivel', a.nivel) + ', ' + rotulo('tempo', a.tempo).toLowerCase(), 'Montado no nível ' + NIVEIS[c.nivel].toLowerCase() + ', com o método ' + METODOS[met].nome.toLowerCase());
   p(rotulo('local', a.local || 'completa'), a.local === 'pequena' ? 'Só halteres, peso do corpo e o que a pessoa disse que tem' : 'Pode usar barras, halteres, máquinas e polias');
@@ -540,7 +546,8 @@ function porQue(a, c, rod, sess, met) {
   if (c.evitar.length || a.evitarTxt) p('Pediu para evitar ' + [nomes('evitar', c.evitar), a.evitarTxt && '"' + a.evitarTxt + '"'].filter(Boolean).join(' e '), a.evitarTxt && !(c.evitaTxt || []).length ? 'O que foi escrito o app não reconheceu: confira você' : 'Fora do treino');
   if (c.limites.length) p('Dor ou limitação: ' + nomes('limites', c.limites), (c.dorTipo === 'forte' ? 'Dor forte: treino leve, sem preventivos, e aviso para você' : 'Saem os exercícios que sobrecarregam a região e entram preventivos') + (c.dorLeve ? '. Carga leve e métodos controlados' : ''));
   const sd = (a.saude || []).filter(x => x !== 'outra'); if (sd.length) p(nomes('saude', sd).replace(/^./, x => x.toUpperCase()), 'Séries simples, metabólico leve e só libera depois da sua conferência'); if ((a.saude || []).indexOf('outra') >= 0) p('Outra condição de saúde ou remédio', 'O app não decide sozinho: leia o que a pessoa escreveu');
-  const ob = { tempo: c.breve ? 'Pausas curtas' : 'A pessoa prefere descansar com calma, então as pausas ficaram normais', inseguranca: 'Primeira série com mais máquinas e polias', aparelhos: 'Primeira série com mais máquinas e polias', animo: 'Não muda exercícios: chame se passar 5 dias sem treinar', machuquei: 'Primeira série com métodos controlados e sem impacto', repetitivo: a.espera === 'calma' ? 'Exercícios trocam a cada série' : 'Mais combinações de exercícios em sequência' };
+  const ob1 = c.estiloAuto ? c.idoso ? 'Primeira série com mais máquinas e polias' : 'Primeira série com máquinas, polias e halteres, sem barra nos exercícios base' : 'O material que a pessoa disse preferir pesou mais';
+  const ob = { tempo: c.breve ? 'Pausas curtas' : 'A pessoa prefere descansar com calma, então as pausas ficaram normais', inseguranca: ob1, aparelhos: ob1, animo: 'Não muda exercícios: chame se passar 5 dias sem treinar', machuquei: 'Primeira série com métodos controlados e sem impacto', repetitivo: a.espera === 'calma' ? 'Exercícios trocam a cada série' : 'Mais combinações de exercícios em sequência' };
   sem(a.objecoes).forEach(o => p(rotulo('objecoes', o), ob[o])); return L;
 }
 function gerarSerie(x) {
@@ -558,7 +565,7 @@ function gerarSerie(x) {
   const met = c.suave ? 'BAS' : ordem[(ini + k) % ordem.length], met2 = c.varia && !c.suave ? ordem[(ini + k + 1 + Math.floor(ordem.length / 2)) % ordem.length] : met;
   // Primeira série de iniciante ou de quem tem insegurança: máquinas primeiro
   const maquinas = c.local === 'completa' && (c.nivel === 0 || (a.objecoes || []).some(o => o === 'inseguranca' || o === 'aparelhos'));
-  if (!v1 && !c.estilo.length && c.local === 'completa' && !k && c.seguro) c.estilo = ['maquina', 'polia'];      // insegurança: só a primeira série puxa para máquinas e polias
+  if (!v1 && !c.estilo.length && c.local === 'completa' && !k && c.seguro) { c.estilo = ['maquina', 'polia']; c.estiloAuto = true; }      // insegurança: só a primeira série puxa para máquinas e polias
   const sel = (b, d) => { if (!v1) return SELECOES[b][(seed + k * 5 + d) % SELECOES[b].length]; const L = SELECOES[b].slice(0, 8); return L[((maquinas ? 1 : seed) + k * 3 + d) % L.length]   /* passo 3 em 8: não repete seleção em meses seguidos */; };
   const modC = d => modeloC(c, seed + k * 5 + d);
   const f = Number(a.freq) || 3, rod = rodizio(a);
