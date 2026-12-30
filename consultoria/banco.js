@@ -345,7 +345,10 @@ Object.keys(EX).forEach(id => {
 const TROCA_ROMENO = { terrahalter: 'terraalto|terrahalter|terrahalter', terraromeno: 'terraalto|terra|terra', terraromenohalter: 'terraalto|terrasumo|terraunihalter' };
 /* Material que nem toda academia tem: só entra quando o aluno marcou na avaliação */
 const PESO = { terrakb: 'kettlebell', desenvkbuni: 'kettlebell', passoelastico: 'elastico', remadafita: 'fita' };
-/* 60 anos ou mais (pedido do Pedro, 30/12/2026: a idade precisa mudar o treino). Só no motor 2. Proposta a validar.
+/* Saltos: saem para quem aceita só um pouco de impacto */
+const IMPACTO_ALTO = /^burpee|^agachsalto|^saltocaixa|^corda$/;
+/* 60 anos ou mais AINDA SEM CONDICIONAMENTO (iniciante, voltando de pausa, com dor, lesão ou carga leve). Idade sozinha não limita (Pedro, 30/12/2026): 60+ condicionado treina pesado. Só no motor 2. Proposta a validar.
+   Cargas altas, de 70 a 85%, são progressão prevista também para idosos (Fragala e col., 2019).
    2 a 3 séries por exercício e parte do trabalho com velocidade: posição da NSCA, Fragala e col., J Strength Cond Res 2019. Potência com 40 a 70% da carga ajuda um pouco mais a função: Balachandran e col., JAMA Netw Open 2022 (certeza baixa).
    Equilíbrio e força funcional na semana, para prevenir quedas: diretriz da OMS, Bull e col., Br J Sports Med 2020.
    Ficar sem impacto nem exercício de muito equilíbrio com carga no automático é critério de segurança nosso, não dos artigos: a direção pode colocar à mão. */

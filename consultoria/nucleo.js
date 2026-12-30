@@ -34,6 +34,8 @@ const ANAM = {
   estilo: [['livre', 'Pesos livres', 'Barra, halteres e kettlebell'], ['maquina', 'Máquinas'], ['polia', 'Polias e cabos'], ['corpo', 'Peso do corpo'], ['nenhuma', 'Um pouco de tudo']],
   pesos: [['barra', 'Barra com anilhas'], ['kettlebell', 'Kettlebell'], ['elastico', 'Elástico ou miniband'], ['fita', 'Fita de suspensão (TRX)'], ['nenhuma', 'Só halteres']],
   variar: [['igual', 'Repetir e ver a carga subir'], ['tanto', 'Um pouco de cada'], ['varia', 'Variar bastante na semana']],
+  carga: [['leve', 'Carga leve', 'Termino sobrando bastante'], ['media', 'Carga moderada', 'Canso no fim, mas ainda faria algumas'], ['pesada', 'Carga pesada', 'Faço exercícios como agachamento, terra ou hip thrust com bastante peso'], ['naosei', 'Ainda não treino ou não sei dizer']],
+  impacto: [['sim', 'Faço bem, estou acostumado(a)'], ['pouco', 'Só um pouco', 'Corrida leve tudo bem, saltos não'], ['nao', 'Prefiro sem impacto', 'Não faço, incomoda ou tenho medo de cair']],
   evitar: [['agachbarra', 'Agachamento com barra nas costas'], ['afundo', 'Afundo, passada e búlgaro'], ['supinobarra', 'Supino com barra'], ['hipthrust', 'Hip thrust no banco'], ['flexao', 'Flexão de braço'], ['prancha', 'Prancha'], ['barrafixa', 'Barra fixa'], ['burpee', 'Burpee e saltos'], ['corrida', 'Corrida'], ['nenhuma', 'Nenhum, topo tudo']],
   perna: [['junto', 'Superior e inferior no mesmo treino'], ['dia', 'Em dias separados, um de cada vez']],
   cardio: [['esteira', 'Esteira'], ['bike', 'Bicicleta'], ['spin', 'Bike de spin'], ['eliptico', 'Elíptico'], ['remo', 'Remo'], ['escada', 'Simulador de escada', 'A escada com degraus que não param'], ['corda', 'Corda de pular'], ['cordanaval', 'Corda naval', 'As cordas grossas, presas em um ponto fixo'], ['bola', 'Bola de peso', 'Para arremessar no chão ou na parede'], ['caixa', 'Caixa de salto'], ['nenhuma', 'Nenhum destes']],
@@ -68,7 +70,8 @@ function alertasAnamnese(a) {
   if (dorForte(a)) L.push({ n: 'alto', t: 'Dor forte, recente ou piorando: oriente avaliação médica ou de fisioterapia antes de liberar' });
   if ((a.limites || []).length && a.dorTipo === 'semaval') L.push({ n: 'medio', t: 'Dor nunca avaliada: os preventivos entram leves; sugira uma avaliação' });
   if (a.idade && a.idade < 18) L.push({ n: 'alto', t: 'Menor de 18 anos: precisa do responsável' });
-  if (a.idade && a.idade >= 65) L.push({ n: 'medio', t: '65 anos ou mais: confira cargas e equilíbrio' });
+  if (a.idade >= 60 && !a.carga) L.push({ n: 'medio', t: a.idade + ' anos: ainda não contou que carga usa nem se faz impacto. Toque em "Pedir ao aluno"' });
+  if (a.carga === 'leve' && nivelSeguro(a) > 0) L.push({ n: 'medio', t: 'Marcou ' + NIVEIS[a.nivel].toLowerCase() + ', mas treina com carga leve' });
   if (a.evitarTxt) L.push({ n: 'medio', t: 'Pediu para evitar: ' + a.evitarTxt + (evitaTxt(a).length ? '. O app reconheceu e tirou das séries novas' : '. O app não reconheceu esse exercício; confira você') });
   if (nivelSeguro(a) < Number(a.nivel)) L.push({ n: 'medio', t: 'Marcou ' + NIVEIS[a.nivel].toLowerCase() + ', mas o histórico indica ' + NIVEIS[nivelSeguro(a)].toLowerCase() });
   return L;
@@ -99,7 +102,8 @@ function podeUsar(id, c) {
   if (!v1 && !c.manual && (c.evitar || []).some(x => EVITAR[x] && EVITAR[x].test(id))) return false;
   if (!v1 && !c.manual && (c.evitaTxt || []).some(x => x.test(id))) return false;
   if (c.manso && !c.manual && /^burpee|^agachsalto|^saltocaixa/.test(id)) return false;      // sem impacto para quem volta, já se machucou ou tem dor sem avaliação
-  if (c.idoso && !c.manual && (IDADE_60.fora.test(id) || (c.nivel < 2 && IDADE_60.foraBase.test(id)) || (!c.nivel && /^afundo/.test(id)))) return false;
+  if (!c.manual && (c.semImpacto && IDADE_60.fora.test(id) || c.poucoImpacto && IMPACTO_ALTO.test(id))) return false;
+  if (c.idoso && !c.manual && ((c.nivel < 2 && IDADE_60.foraBase.test(id)) || (!c.nivel && /^afundo/.test(id)))) return false;
   if (!v1 && e.eq2 === 'barra' && c.pesos && c.pesos.indexOf('barra') < 0 && id !== 'barrafixa') return false;
   if (!v1 && c.local === 'pequena' && e.eq2 === 'barra' && id !== 'barrafixa' && (c.pesos || []).indexOf('barra') >= 0) return e.niv <= c.nivel && !e.evita.some(r => c.limites.indexOf(r) >= 0);
   const eqs = EQ_LOCAL[c.local], pede = PEDE[id];
@@ -277,8 +281,8 @@ function volumeSemana(plano, a) {
 /* Mobilidade, ativação e, para quem marcou dor ou limitação, os preventivos (que tomam o lugar de parte da ativação) */
 function partesInicio(bloco, c, prev) {
   const curto = c.minutos === '30', tem = prev.map(x => x[0]), ativ = filtraPartes(PARTES['ativ' + bloco], c).filter(x => tem.indexOf(x[0]) < 0);
-  if (c.idoso && podeUsar('equilibrio', c) && tem.indexOf('equilibrio') < 0) ativ.unshift(['equilibrio', '2×20 a 30 s cada lado']);      // equilíbrio em todo treino, sempre perto de um apoio
-  return { mob: filtraPartes(PARTES['mob' + bloco], c).slice(0, curto || prev.length ? 2 : 3), ativ: ativ.slice(0, c.idoso ? 2 : curto || prev.length ? 1 : 2), prev, prevDe: prev.length ? c.limites.map(r => rotulo('limites', r).toLowerCase()).join(', ') : '' };
+  if (c.equil && podeUsar('equilibrio', c) && tem.indexOf('equilibrio') < 0) ativ.unshift(['equilibrio', '2×20 a 30 s cada lado']);      // equilíbrio em todo treino, sempre perto de um apoio
+  return { mob: filtraPartes(PARTES['mob' + bloco], c).slice(0, curto || prev.length ? 2 : 3), ativ: ativ.slice(0, c.equil ? 2 : curto || prev.length ? 1 : 2), prev, prevDe: prev.length ? c.limites.map(r => rotulo('limites', r).toLowerCase()).join(', ') : '' };
 }
 /* O nome precisa bater com o treino: quando os exercícios base foram adaptados às respostas, o nome sai deles */
 function nomeSessao(sel, base, n) {
@@ -384,7 +388,7 @@ function montarForca(tipo, sel, codMet, c, k) {
   }
   metab = metab || montarFinal(fins[0], c);
   return { cod: sel.id + '-' + NIV_COD[n] + '-' + codMet, bloco, base_: base.slice(), extra_: (c.minutos === '30' ? 12 : 20) + (prev.length > 2 ? 3 : 0) + (c.gasto ? 3 : 0), nome: c.motor === 1 || c.manual ? sel.nome : nomeSessao(sel, base, n), metodo: m.nome, como: m.como + (nota ? ' ' + nota : ''), min: 5 * Math.round((Math.round(duracao(P)) + (c.minutos === '30' ? 12 : 20) + (prev.length > 2 ? 3 : 0) + (c.gasto ? 3 : 0)) / 5), ...(ROTULOS[tipo] ? { rot: ROTULOS[tipo] } : {}),
-    ...partesInicio(parte, so ? { ...c, limites: c.limites.filter(x => x !== 'ombro') } : c, prev), ...(so ? { mob: filtraPartes(SERIE_OMBRO.mob, c), ativ: (c.idoso ? [['equilibrio', '2×20 a 30 s cada lado']] : []).concat(filtraPartes(SERIE_OMBRO.ativ, c)), ombro: true } : {}), princ: P, metab, calma: filtraPartes(PARTES['calma' + parte], c) };
+    ...partesInicio(parte, so ? { ...c, limites: c.limites.filter(x => x !== 'ombro') } : c, prev), ...(so ? { mob: filtraPartes(SERIE_OMBRO.mob, c), ativ: (c.equil ? [['equilibrio', '2×20 a 30 s cada lado']] : []).concat(filtraPartes(SERIE_OMBRO.ativ, c)), ombro: true } : {}), princ: P, metab, calma: filtraPartes(PARTES['calma' + parte], c) };
 }
 /* Sessão metabólica (bloco C): modelo principal + metabólico final em outro formato */
 function montarC(mod, c, k) {
@@ -399,26 +403,30 @@ function montarC(mod, c, k) {
 /* x: { id, anam, nivel, num (número que o aluno vê), giro (posição no rodízio do banco), volume (-1, 0, +1) } */
 /* Quem não gosta de esperar, ou acha o treino repetitivo, recebe mais biset e triset. Quem escolheu descansar com calma, não. */
 const dinamico = a => a.espera === 'direto' || (a.espera !== 'calma' && (a.objecoes || []).indexOf('repetitivo') >= 0);
-function contexto(a, nivel, volume, motor, giro, desvio, longe) {
+function contexto(a, nivel, volume, motor, num, desvio, longe) {
   const lim = a.objecoes || [], sem = L => (L || []).filter(x => x !== 'nenhuma');
   const c = { nivel, local: a.local || 'completa', cardio: a.cardio, limites: a.limites || [], minutos: String(a.minutos || '60'), suave: cuidadoAlto(a), volume: volume || 0, foco: a.foco || 'geral', dorTipo: dorForte(a) ? 'forte' : a.dorTipo,
-    motor: motor || 2, idoso: motor !== 1 && Number(a.idade) >= 60, focos: focosDe(a), menos: menosDe(a), estilo: sem(a.estilo), pesos: a.pesos && a.pesos.length ? a.pesos : undefined, evitar: sem(a.evitar), varia: a.variar === 'varia', semana: [], seguro: lim.some(o => o === 'inseguranca' || o === 'aparelhos') };
+    motor: motor || 2, focos: focosDe(a), menos: menosDe(a), estilo: sem(a.estilo), pesos: a.pesos && a.pesos.length ? a.pesos : undefined, evitar: sem(a.evitar), varia: a.variar === 'varia', semana: [], seguro: lim.some(o => o === 'inseguranca' || o === 'aparelhos') };
   c.ombro = c.limites.indexOf('ombro') >= 0 && !dorForte(a); c.ombroMov = a.ombroMov || [];
   if (a.gosto === 'curto') c.minutos = { 75: '60', 60: '45' }[c.minutos] || '30';      // não gosta de treinar: sessão um degrau mais curta e mais densa
   // Descansos (regra do Pedro, 28/12/2026): pouco tempo pesa mais que o objetivo, então a pausa é curta. Pausa longa só para quem busca hipertrofia, tem tempo e disse que prefere assim.
-  const v2 = motor !== 1, primeira = !giro, tem = o => lim.indexOf(o) >= 0;
+  const v2 = motor !== 1, primeira = !(num > 1), tem = o => lim.indexOf(o) >= 0;
   c.breve = Number(c.minutos) <= 45 || (v2 && tem('tempo') && a.espera !== 'calma');      // falta de tempo é a dificuldade: pausas curtas (Iversen e col., Sports Med 2021)
   c.longo = !c.breve && a.objetivo === 'forca' && !dinamico(a) && (a.espera === 'calma' || a.gosto === 'longo') && !c.suave;
   // Respostas que antes só apareciam para a direção e agora mudam a montagem (Pedro, 30/12/2026: "montar a partir das respostas da anamnese")
   if (v2) {
     c.desvio = desvio || 0; c.longe = longe || []; c.evitaTxt = evitaTxt(a);
     c.calmo = a.espera === 'calma' && !c.breve;                                        // descansar com calma, em qualquer objetivo: sem duplas nem circuitos
-    c.gostaMuito = a.gosto === 'longo' && !c.breve && !c.suave && !c.idoso;             // gosta de treinar bastante: um exercício a mais, se couber no tempo
     c.gasto = (a.objetivo === 'emagrecer' || a.objetivo === 'condic') && !c.breve;      // mais minutos no metabólico final
     c.dorLeve = !!c.limites.length && !dorForte(a) && (a.dorTipo === 'semaval' || (c.ombro && a.ombroDor === '2'));
-    c.volta = primeira && a.objetivo === 'retomar'; c.manso = c.volta || (primeira && tem('machuquei')) || c.dorLeve;
+    c.volta = primeira && a.objetivo === 'retomar'; c.manso = c.volta || (primeira && (tem('machuquei') || (nivel > 0 && a.carga === 'leve'))) || c.dorLeve; c.primeira = primeira;
     if (c.volta) c.volume = -1;                                                        // primeira série depois da pausa com menos volume: consenso CSCCa e NSCA, Caterisano e col., 2019
-    c.muitoIdoso = c.idoso && Number(a.idade) >= 75; if (c.idoso && !nivel) c.seguro = true;      // 60+ iniciante: máquinas primeiro (Fragala e col., 2019)
+    // 60 anos sozinho não define nada (Pedro, 30/12/2026): decide o condicionamento. Quem treina de verdade recebe treino igual ao de qualquer adulto do mesmo nível, pesado inclusive.
+    const i60 = Number(a.idade) >= 60; c.idoso = i60 && (!nivel || c.suave || c.manso || a.carga === 'leve'); c.forte60 = i60 && !c.idoso;
+    c.equil = c.idoso || Number(a.idade) >= 65;                                        // equilíbrio na ativação para todos com 65 ou mais (OMS, 2020)
+    c.semImpacto = c.idoso || a.impacto === 'nao'; c.poucoImpacto = a.impacto === 'pouco';      // impacto: o que a pessoa conta, em qualquer idade
+    c.muitoIdoso = c.idoso && Number(a.idade) >= 75; if (c.idoso && !nivel) c.seguro = true;      // iniciante com 60+: máquinas primeiro (Fragala e col., 2019)
+    c.gostaMuito = a.gosto === 'longo' && !c.breve && !c.suave && !c.idoso;             // gosta de treinar bastante: um exercício a mais, se couber no tempo
   }
   return c;
 }
@@ -510,12 +518,12 @@ function gerarUnica(x, outros, antes) {
    outros: [{ nome, plano }] */
 const LIMITE_IGUAL = .8;
 function conferirPlano(p, a, outros) {
-  const L = [], c = contexto(a, p.nivel, 0, 2), nm = id => EX[id].nome, junta = o => [...new Set(o)].map(nm).join(', '), S = p.sessoes || [], ids = [].concat(...S.map(s => s.princ.map(l => l.ex).concat(s.metab.itens.map(x => x[0])))).filter(id => EX[id]), acha = f => ids.filter(f);
+  const L = [], c = contexto(a, p.nivel, 0, 2, p.num), nm = id => EX[id].nome, junta = o => [...new Set(o)].map(nm).join(', '), S = p.sessoes || [], ids = [].concat(...S.map(s => s.princ.map(l => l.ex).concat(s.metab.itens.map(x => x[0])))).filter(id => EX[id]), acha = f => ids.filter(f);
   outros.map(o => ({ o, v: emComum(p, o.plano) })).filter(x => x.v >= LIMITE_IGUAL).sort((x, y) => y.v - x.v).slice(0, 2).forEach(x => L.push({ n: 'alto', t: (x.v > .99 ? 'Mesmos exercícios do treino de ' : 'Quase igual ao treino de ') + x.o.nome + ': ' + Math.round(x.v * 100) + '% dos exercícios em comum' }));
   if (!L.length) { const o = outros.find(x => treinoIgual(p, x.plano) > .85); if (o) L.push({ n: 'alto', t: 'Um dos treinos é quase igual a um treino de ' + o.nome }); }
-  if (c.idoso && p.motor !== 2) L.push({ n: 'alto', t: a.idade + ' anos: este treino foi montado antes de o app usar a idade' });
+  if (c.idoso && p.motor !== 2) L.push({ n: 'alto', t: a.idade + ' anos e ainda sem condicionamento: este treino foi montado antes de o app considerar isso' });
   const por = (f, n, t) => { const q = acha(f); if (q.length) L.push({ n, t: t + ': ' + junta(q) }); };
-  if (c.idoso) por(id => IDADE_60.fora.test(id), 'alto', 'Impacto para ' + a.idade + ' anos');
+  if (c.semImpacto || c.poucoImpacto) por(id => (c.semImpacto ? IDADE_60.fora : IMPACTO_ALTO).test(id), 'alto', a.impacto && a.impacto !== 'sim' ? 'Impacto, e a pessoa prefere evitar' : 'Impacto para ' + a.idade + ' anos, ainda sem condicionamento');
   c.limites.forEach(r => por(id => EX[id].evita.indexOf(r) >= 0, 'alto', 'Não combina com a queixa em ' + rotulo('limites', r).toLowerCase()));
   por(id => c.evitar.some(x => EVITAR[x] && EVITAR[x].test(id)) || c.evitaTxt.some(x => x.test(id)), 'medio', 'A pessoa pediu para evitar');
   if (a.cardio) por(id => PEDE[id] && !PEDE[id].some(x => a.cardio.indexOf(x) >= 0), 'medio', 'A academia não tem o aparelho');
@@ -528,9 +536,11 @@ function conferirPlano(p, a, outros) {
 /* Resposta por resposta: o que a pessoa disse e o que isso mudou nesta série (Pedro, 30/12/2026). Lista de [resposta, efeito]; a direção vê na ficha */
 function porQue(a, c, rod, sess, met) {
   const L = [], sem = v => (v || []).filter(x => x !== 'nenhuma'), nomes = (k, X) => X.map(v => rotulo(k, v).toLowerCase()).join(', '), p = (r, e) => L.push([r, e]), f = Number(a.freq) || 3, sep = rod[0] === 'AS' || rod[0] === 'AP', forca = a.objetivo === 'forca';
-  if (a.idade) p(a.idade + ' anos', c.idoso ? 'Equilíbrio em todo treino, sentar e levantar, carregar peso, no máximo ' + (c.muitoIdoso && !c.nivel ? 2 : 3) + ' séries nos exercícios base, sem impacto' + (c.nivel ? '' : ', de preferência em máquinas') : a.idade < 18 ? 'Séries simples e metabólico leve; precisa do responsável' : 'Sem restrição por idade; o nível e as outras respostas decidem');
+  if (a.idade) p(a.idade + ' anos', c.idoso ? 'Equilíbrio em todo treino, sentar e levantar, carregar peso, no máximo ' + (c.muitoIdoso && !c.nivel ? 2 : 3) + ' séries nos exercícios base, sem impacto' + (c.nivel ? '' : ', de preferência em máquinas') + '. Motivo: ' + (!c.nivel ? 'ainda sem condicionamento' : a.carga === 'leve' ? 'treina com carga leve' : 'volta de pausa, lesão ou dor') + ', não só a idade' : c.forte60 ? 'Condicionamento em dia: treino do nível ' + NIVEIS[c.nivel].toLowerCase() + ', sem limite por idade' + (c.equil ? '. Só entra um exercício de equilíbrio na ativação' : '') : a.idade < 18 ? 'Séries simples e metabólico leve; precisa do responsável' : 'Sem restrição por idade; o nível e as outras respostas decidem');
   if (a.objetivo) p(rotulo('objetivo', a.objetivo), forca ? 'Mais séries por músculo na semana, sem dia só de cardio' : c.gasto ? 'Métodos mais densos e mais minutos de cardio no final' : a.objetivo === 'emagrecer' || a.objetivo === 'condic' ? 'Métodos mais densos, dentro do tempo que a pessoa tem' : c.volta ? 'Primeira série com menos volume, métodos simples e sem impacto' : 'Força para o corpo todo, com volume moderado' + (rod.indexOf('C') >= 0 ? ' e um dia de cardio' : ''));
   if (a.nivel != null && a.tempo) p(rotulo('nivel', a.nivel) + ', ' + rotulo('tempo', a.tempo).toLowerCase(), 'Montado no nível ' + NIVEIS[c.nivel].toLowerCase() + ', com o método ' + METODOS[met].nome.toLowerCase());
+  if (a.carga) p('Hoje treina com: ' + rotulo('carga', a.carga).toLowerCase(), a.carga === 'leve' ? c.nivel ? c.primeira ? 'Primeira série com métodos controlados, para subir a carga aos poucos' : 'Carga sobe aos poucos' : 'Começa com carga leve e técnica' : a.carga === 'pesada' ? c.nivel ? 'Exercícios base pesados liberados' : 'Mesmo assim começa como iniciante, pela pausa, pelo tempo de treino ou pela saúde' : a.carga === 'media' ? 'Carga conforme o nível' : 'Primeira semana para achar as cargas');
+  if (a.impacto) p('Saltos e corrida: ' + rotulo('impacto', a.impacto).toLowerCase(), c.semImpacto ? 'Sem corrida, corda, saltos e burpee' : c.poucoImpacto ? 'Sem saltos e burpee; corrida pode entrar' : c.manso ? 'Sem saltos nesta série, por segurança' : 'Podem entrar, conforme o nível');
   p(rotulo('local', a.local || 'completa'), a.local === 'pequena' ? 'Só halteres, peso do corpo e o que a pessoa disse que tem' : 'Pode usar barras, halteres, máquinas e polias');
   if (a.cardio) p('Tem ' + (sem(a.cardio).length ? nomes('cardio', sem(a.cardio)) : 'nenhum aparelho de cardio'), 'Metabólico só com o que a academia tem');
   if (a.pesos) p(sem(a.pesos).length ? 'Tem ' + nomes('pesos', sem(a.pesos)) : 'Só halteres', a.pesos.indexOf('barra') >= 0 ? 'Pode usar exercícios com barra' : 'Nenhum exercício com barra');
@@ -551,7 +561,7 @@ function porQue(a, c, rod, sess, met) {
   sem(a.objecoes).forEach(o => p(rotulo('objecoes', o), ob[o])); return L;
 }
 function gerarSerie(x) {
-  const a = x.anam, motor = x.motor || 2, v1 = motor === 1, c = contexto(a, x.nivel, x.volume, motor, x.giro, x.desvio, x.longe);
+  const a = x.anam, motor = x.motor || 2, v1 = motor === 1, c = contexto(a, x.nivel, x.volume, motor, x.num, x.desvio, x.longe);
   const curto = c.breve || a.gosto === 'curto' || dinamico(a);
   const gasto = a.objetivo === 'emagrecer' || a.objetivo === 'condic', seed = semente_(x.id) + (v1 ? 0 : (x.desvio || 0) * 7), k = x.giro || 0;
   const todos = curto ? (v1 ? ORDEM_CURTO : ORDEM_CURTO2)[c.nivel] : (v1 ? ORDEM_METODOS : ORDEM_METODOS2)[c.nivel][gasto ? 'gasto' : 'padrao'];   // ondas e cluster pedem descanso longo: só com 1 hora ou mais
@@ -565,7 +575,7 @@ function gerarSerie(x) {
   const met = c.suave ? 'BAS' : ordem[(ini + k) % ordem.length], met2 = c.varia && !c.suave ? ordem[(ini + k + 1 + Math.floor(ordem.length / 2)) % ordem.length] : met;
   // Primeira série de iniciante ou de quem tem insegurança: máquinas primeiro
   const maquinas = c.local === 'completa' && (c.nivel === 0 || (a.objecoes || []).some(o => o === 'inseguranca' || o === 'aparelhos'));
-  if (!v1 && !c.estilo.length && c.local === 'completa' && !k && c.seguro) { c.estilo = ['maquina', 'polia']; c.estiloAuto = true; }      // insegurança: só a primeira série puxa para máquinas e polias
+  if (!v1 && !c.estilo.length && c.local === 'completa' && c.primeira && c.seguro) { c.estilo = ['maquina', 'polia']; c.estiloAuto = true; }      // insegurança: só a primeira série puxa para máquinas e polias
   const sel = (b, d) => { if (!v1) return SELECOES[b][(seed + k * 5 + d) % SELECOES[b].length]; const L = SELECOES[b].slice(0, 8); return L[((maquinas ? 1 : seed) + k * 3 + d) % L.length]   /* passo 3 em 8: não repete seleção em meses seguidos */; };
   const modC = d => modeloC(c, seed + k * 5 + d);
   const f = Number(a.freq) || 3, rod = rodizio(a);
@@ -650,7 +660,7 @@ function criarNucleo(io) {
   const pinOk = p => /^\d{4,6}$/.test(String(p)) || erro('O PIN precisa ter de 4 a 6 números.');
 
   /* Perguntas de 29/12/2026. Só entra o que veio respondido, para o app antigo continuar funcionando */
-  const prefs = d => { const o = {}; ['divisao', 'variar'].forEach(k => { if (opc(d[k], k, '')) o[k] = d[k]; }); ['menos', 'estilo', 'pesos', 'evitar'].forEach(k => { const L = lista(d[k], k); if (L.length) o[k] = L; }); if (Array.isArray(d.focos)) { o.focos = lista(d.focos, 'foco').filter(x => x !== 'geral').slice(0, 2); o.foco = o.focos[0] || 'geral'; } return o; };
+  const prefs = d => { const o = {}; ['divisao', 'variar', 'carga', 'impacto'].forEach(k => { if (opc(d[k], k, '')) o[k] = d[k]; }); ['menos', 'estilo', 'pesos', 'evitar'].forEach(k => { const L = lista(d[k], k); if (L.length) o[k] = L; }); if (Array.isArray(d.focos)) { o.focos = lista(d.focos, 'foco').filter(x => x !== 'geral').slice(0, 2); o.foco = o.focos[0] || 'geral'; } return o; };
 
   function progresso(s, treinos) {
     const L = treinos.filter(t => t.serie === s.id), ok = L.filter(t => t.completo === 'Sim').length, dias = dif(s.inicio, io.hoje());
