@@ -242,6 +242,42 @@ EX.serratil = { nome: 'Flexão de escápulas na parede', como: ['Mãos na parede
 EX.scaption = varia('lateral', 'Elevação no plano da escápula', { como: ['Em pé, halteres leves, polegares para cima.', 'Suba os braços na diagonal, entre a frente e o lado, até no máximo a altura dos ombros.', 'Desça em 3 segundos.'], cuidado: 'Pare na altura em que não dói. Se o ombro subir para a orelha, reduza a carga.', poses: [{ ...FRENTE, a1: [10, 8], a2: [-10, -8] }, { ...FRENTE, a1: [76, 80], a2: [-76, -80] }], seg: 3.2 });
 EX.rotpolia = { ...EX.rotext, nome: 'Rotação externa na polia', como: ['De lado para a polia na altura do cotovelo, cotovelo a 90 graus e colado no corpo.', 'Gire o antebraço para fora sem tirar o cotovelo do lugar.', 'Volte em 3 segundos. Faça todas e troque.'], cena: [{ t: 'polia', x: 12 }], cabo: [16, 52] };
 EX.landmine = { nome: 'Desenvolvimento diagonal com barra apoiada', como: ['Uma ponta da barra presa no chão, a outra na mão, na altura do ombro. Um pé à frente.', 'Empurre para a frente e para cima, na diagonal.', 'No final, deixe a escápula acompanhar. Volte em 3 segundos.'], cuidado: 'Só até onde não dói. Comece com a barra vazia ou menos.', cabo: [108, 92], eq: [{ t: 'bastao' }], poses: [{ anc: ['F2', 44, 92], t: 172, l1: [22, -4], l2: [-14, -20], a1: [30, 140] }, { anc: ['F2', 44, 92], t: 168, l1: [22, -4], l2: [-14, -20], a1: [118, 126] }], seg: 3 };
+/* ---------- Repertório ampliado (pedido do Pedro, 29/12/2026): mais peso livre, kettlebell, polia e peso do corpo ---------- */
+Object.assign(EX, {
+  agachsumo: varia('agachamento', 'Agachamento sumô com kettlebell ou halter', { como: ['Pés bem afastados, pontas viradas para fora, peso seguro entre as pernas com os braços soltos.', 'Desça com o tronco alto e os joelhos na direção dos pés.', 'Suba empurrando o chão e contraindo o glúteo.'], cuidado: 'Os joelhos não caem para dentro. Desça até onde o tronco continua alto.', eq: [{ t: 'kb', d: [0, 4] }], poses: [{ anc: ['F1', 64, 92], t: 180, l1: [0, 0], a1: [3, 3] }, { anc: ['F1', 64, 92], t: 152, l1: [74, -24], a1: [4, 4] }] }),
+  agachhalteres: varia('agachlivre', 'Agachamento com halteres ao lado do corpo', { como: ['Um halter em cada mão, braços soltos ao lado do corpo, pés na largura dos ombros.', 'Desça levando o quadril para trás e para baixo.', 'Suba empurrando o chão, tronco firme.'], eq: [{ t: 'halter', d: [0, 2] }], poses: [{ anc: ['F1', 64, 92], t: 180, l1: [0, 0], a1: [0, 0] }, { anc: ['F1', 64, 92], t: 142, l1: [78, -25], a1: [0, 0] }] }),
+  agachfrontal: varia('agachbarra', 'Agachamento frontal com barra', { como: ['Barra apoiada na frente dos ombros, cotovelos altos.', 'Desça com o tronco o mais alto possível.', 'Suba empurrando o chão sem deixar os cotovelos caírem.'], cuidado: 'Use as travas do suporte. Se o punho incomodar, cruze os braços sobre a barra.', eq: [{ t: 'anilha', j: 'N', d: [4, 3] }], poses: [{ anc: ['F1', 64, 92], t: 180, l1: [0, 0], a1: [70, 190] }, { anc: ['F1', 64, 92], t: 155, l1: [84, -28], a1: [75, 195] }] }),
+  afundoreverso: varia('afundohalter', 'Recuo com halteres', { como: ['Em pé, halteres ao lado do corpo. Dê um passo para trás.', 'Desça até o joelho de trás chegar perto do chão.', 'Empurre com a perna da frente e volte à posição em pé. Faça todas e troque.'], cuidado: 'O peso fica na perna da frente. Tronco alto.' }),
+  afundolateral: { nome: 'Afundo lateral', base: 'Agachamento', como: ['Em pé, dê um passo largo para o lado.', 'Dobre o joelho desse lado levando o quadril para trás. A outra perna fica estendida.', 'Empurre o chão e volte. Faça todas e troque.'], cuidado: 'Joelho na direção do pé. Com facilidade, segure um halter junto ao peito.', frente: true,
+    poses: [{ anc: ['F2', 44, 92], t: 180, l1: [8, 4], l2: [-8, -4], pe1: 60, pe2: -60, a1: [20, -40], a2: [-20, 40] }, { anc: ['F2', 36, 92], t: 176, l1: [66, -20], l2: [-48, -48], pe1: 60, pe2: -60, a1: [30, -60], a2: [-30, 60] }], seg: 3 },
+  terrasumo: varia('terra', 'Levantamento terra sumô com barra', { como: ['Pés bem afastados, pontas para fora, mãos na barra por dentro dos joelhos.', 'Peito alto, coluna neutra, barra junto às canelas.', 'Suba empurrando o chão e estendendo o quadril. Desça com controle.'], cuidado: 'Joelhos na direção dos pés. Coluna neutra o tempo todo.', poses: [{ anc: ['F1', 62, 92], t: 180, l1: [0, 0], a1: [0, 0] }, { anc: ['F1', 62, 92], t: 138, l1: [72, -20], a1: [-4, -4] }] }),
+  terrakb: varia('terra', 'Levantamento terra com kettlebell', { como: ['Kettlebell no chão, entre os pés, na linha dos tornozelos.', 'Quadril para trás, coluna neutra, segure a alça com os braços esticados.', 'Suba empurrando o chão e devolva o peso ao mesmo lugar.'], cuidado: 'Se a coluna arredondar para alcançar o peso, volte para o kettlebell elevado.', eq: [{ t: 'kb', d: [0, 4] }] }),
+  pontehalter: varia('ponte', 'Ponte de glúteo com halter', { como: ['Deitado de barriga para cima, joelhos dobrados, halter apoiado no quadril.', 'Empurre o chão e suba até alinhar joelho, quadril e ombro.', 'Segure 1 a 2 segundos em cima e desça controlando.'], eq: [{ t: 'halter', j: 'P', d: [0, -7] }] }),
+  pontebarra: varia('ponte', 'Ponte de glúteo com barra no chão', { como: ['Deitado, joelhos dobrados, barra com proteção apoiada no quadril.', 'Empurre o chão e suba até alinhar joelho, quadril e ombro.', 'Segure 1 segundo em cima e desça controlando.'], cuidado: 'Use proteção na barra. Suba com o glúteo, sem arquear a lombar.', eq: [{ t: 'anilha', j: 'P', d: [0, -8] }] }),
+  ponteuni: varia('ponte', 'Ponte de glúteo com uma perna', { como: ['Deitado, um pé apoiado no chão e a outra perna estendida.', 'Suba o quadril com a perna de apoio.', 'Segure 1 segundo e desça. Faça todas e troque.'], cuidado: 'Quadril nivelado, sem cair para o lado da perna livre.', poses: EX.ponte.poses.map((q, i) => ({ ...q, l2: i ? [118, 118] : [110, 110] })) }),
+  coicesolo: varia('birddog', 'Coice em quatro apoios', { como: ['Quatro apoios, joelhos abaixo do quadril.', 'Leve um pé em direção ao teto com o joelho dobrado.', 'Desça devagar. Faça todas e troque.'], cuidado: 'A lombar não arqueia: quem sobe é a coxa.', poses: [{ p: [42, 71], t: 100, l1: [0, -90], l2: [0, -90], pe1: -90, a1: [2, 2], a2: [2, 2] }, { p: [42, 71], t: 100, l1: [0, -90], l2: [-85, -178], pe1: -90, a1: [2, 2], a2: [2, 2] }], seg: 2.6 }),
+  abdutora: { nome: 'Cadeira abdutora', como: ['Sentado, costas apoiadas, joelhos contra as almofadas.', 'Abra as pernas até onde o quadril permitir e segure 1 segundo.', 'Volte em 2 a 3 segundos, sem bater as placas.'], cuidado: 'Quadril encostado no banco o tempo todo.', frente: true,
+    cena: [{ t: 'banco', x: 48, y: 72, w: 24 }], poses: [{ p: [60, 68], t: 180, l1: [14, 0], l2: [-14, 0], pe1: 60, pe2: -60, a1: [16, 4], a2: [-16, -4] }, { p: [60, 68], t: 180, l1: [58, 8], l2: [-58, -8], pe1: 60, pe2: -60, a1: [16, 4], a2: [-16, -4] }], seg: 2.8 },
+  passoelastico: { nome: 'Passo lateral com elástico', como: ['Elástico acima dos joelhos, joelhos levemente dobrados.', 'Dê passos curtos para o lado mantendo o elástico esticado.', 'Faça todos para um lado e volte para o outro.'], cuidado: 'Os joelhos não caem para dentro e os pés não se encostam.', frente: true,
+    poses: [{ anc: ['F2', 52, 92], t: 180, l1: [8, 4], l2: [-8, -4], pe1: 60, pe2: -60, a1: [30, -60], a2: [-30, 60] }, { anc: ['F2', 52, 92], t: 180, l1: [26, 18], l2: [-14, -10], pe1: 60, pe2: -60, a1: [30, -60], a2: [-30, 60] }], seg: 1.8 },
+  supinoinclinadobarra: varia('supinoinclinado', 'Supino inclinado com barra', { como: ['Banco inclinado entre 30 e 45 graus, escápulas juntas.', 'Desça a barra até a parte alta do peito.', 'Empurre para cima até estender os braços.'], cuidado: 'Peça ajuda para tirar e devolver a barra quando a carga for alta.', eq: [{ t: 'anilha' }] }),
+  supinoneutro: varia('supino', 'Supino com halteres e pegada neutra', { como: ['Deitado no banco, palmas viradas uma para a outra.', 'Desça os halteres perto do corpo, cotovelos apontando para os pés.', 'Empurre até estender os braços.'] }),
+  crucifixoinclinado: varia('crucifixo', 'Crucifixo inclinado com halteres', { como: ['Banco entre 30 e 45 graus, halteres acima do peito, cotovelos levemente dobrados.', 'Abra os braços em arco até sentir o peito alongar.', 'Feche no mesmo arco.'] }),
+  desenvbarra: varia('desenvolvimento', 'Desenvolvimento em pé com barra', { como: ['Em pé, barra na frente dos ombros, pés na largura do quadril.', 'Empurre para cima passando a barra rente ao rosto.', 'Desça controlando até os ombros.'], cuidado: 'Abdômen e glúteos firmes. A lombar não arqueia para ajudar.', eq: [{ t: 'anilha' }] }),
+  desenvkbuni: varia('desenvolvimento', 'Desenvolvimento com kettlebell, um braço', { como: ['Em pé, kettlebell apoiado no antebraço, na altura do ombro.', 'Empurre para cima até estender o braço.', 'Desça controlando. Faça todas e troque.'], cuidado: 'O tronco não inclina para o lado. Punho reto.', eq: [{ t: 'kb' }], poses: EX.desenvolvimento.poses.map(q => ({ ...q, a2: [14, 30] })) }),
+  tricepscorda: varia('tricepspolia', 'Tríceps na polia com corda', { como: ['De frente para a polia alta, cotovelos junto ao corpo.', 'Empurre a corda para baixo e abra as mãos no final.', 'Volte até os cotovelos chegarem perto de 90 graus.'] }),
+  tricepscoice: { nome: 'Tríceps coice com halteres', como: ['Tronco inclinado, coluna neutra, braços colados ao corpo.', 'Estenda os cotovelos levando os halteres para trás.', 'Volte devagar.'], cuidado: 'Carga leve. O braço fica parado; quem se move é o antebraço.', eq: [{ t: 'halter' }], poses: [{ anc: ['F1', 60, 92], t: 122, l1: [28, -10], a1: [-58, 10] }, { anc: ['F1', 60, 92], t: 122, l1: [28, -10], a1: [-58, -62] }], seg: 2.4 },
+  remadapoliauni: varia('remadabaixa', 'Remada na polia com um braço', { como: ['Sentado, pés apoiados, pegador em uma das mãos.', 'Puxe até a lateral do abdômen levando o cotovelo para trás.', 'Volte devagar. Faça todas e troque.'], cuidado: 'O tronco não gira para ajudar.' }),
+  remadafita: { nome: 'Remada na fita suspensa', base: 'Remada curvada', como: ['Segure as alças, corpo inclinado para trás, em linha reta.', 'Puxe o peito em direção às mãos juntando as escápulas.', 'Volte devagar até estender os braços.'], cuidado: 'Quanto mais em pé, mais fácil. O quadril não cai.', cabo: [88, 4], eq: [{ t: 'bastao' }], poses: [{ p: [58, 68], t: 130, l1: [-48, -48], pe1: 150, a1: { alvo: [86, 48] } }, { p: [55, 62], t: 142, l1: [-36, -36], pe1: 150, a1: { alvo: [82, 46] } }], seg: 2.6 },
+  puxadasupinada: varia('puxada', 'Puxada na polia com pegada invertida', { como: ['Sentado, coxas presas, palmas viradas para você, mãos na largura dos ombros.', 'Puxe a barra até a altura do queixo, cotovelos perto do corpo.', 'Volte controlando até estender os braços.'] }),
+  puxadauni: varia('puxada', 'Puxada na polia com um braço', { como: ['Sentado ou ajoelhado, pegador em uma das mãos.', 'Puxe levando o cotovelo em direção ao quadril.', 'Volte controlando. Faça todas e troque.'], cuidado: 'O tronco fica parado, sem inclinar para o lado.' }),
+  crucifixoinvmaq: varia('peckdeck', 'Crucifixo invertido na máquina', { como: ['De frente para o encosto, peito apoiado, braços à frente na altura dos ombros.', 'Abra os braços para trás juntando as escápulas.', 'Volte em 2 a 3 segundos.'], cuidado: 'Carga leve, ombros longe das orelhas.', poses: EX.peckdeck.poses.slice().reverse() }),
+  roscaalternada: varia('rosca', 'Rosca alternada com halteres', { como: ['Em pé, halteres ao lado do corpo.', 'Suba um halter girando a palma para cima e desça.', 'Repita com o outro braço. As repetições contam para cada lado.'], poses: [{ anc: ['F1', 60, 92], t: 180, l1: [0, 0], a1: [2, 8], a2: [6, 60] }, { anc: ['F1', 60, 92], t: 180, l1: [0, 0], a1: [6, 145], a2: [2, 8] }] }),
+  roscabarra: varia('rosca', 'Rosca direta com barra', { como: ['Em pé, barra à frente das coxas, palmas para a frente.', 'Dobre os cotovelos levando a barra até perto dos ombros.', 'Desça em 2 a 3 segundos.'], eq: [{ t: 'bastao' }] }),
+  pranchatoque: varia('flexao', 'Prancha alta com toque no ombro', { base: '', como: ['Posição de flexão, mãos abaixo dos ombros, pés um pouco afastados.', 'Tire uma mão do chão e toque o ombro do outro lado.', 'Alterne sem deixar o quadril balançar.'], cuidado: 'Mais fácil com as mãos num banco.', poses: [{ p: [55, 74], t: 113, l1: [-67, -67], pe1: 30, a1: { alvo: [79, 91] }, a2: { alvo: [79, 91] } }, { p: [55, 74], t: 113, l1: [-67, -67], pe1: 30, a1: [30, 160], a2: { alvo: [79, 91] } }], seg: 2.4 }),
+  malauni: varia('fazendeiro', 'Caminhada com peso de um lado só', { como: ['Um peso em uma das mãos, tronco alto.', 'Caminhe com passos curtos sem inclinar para o lado.', 'Troque de mão e volte.'], cuidado: 'O trabalho é não deixar o corpo tombar. Pegue o peso dobrando quadril e joelhos.' }),
+  rotacaopolia: { nome: 'Rotação de tronco na polia', como: ['De lado para a polia na altura do peito, braços estendidos à frente.', 'Gire o tronco levando as mãos para o outro lado.', 'Volte devagar. Faça todas e troque.'], cuidado: 'O quadril acompanha de leve; a lombar não torce sozinha.', frente: true, cena: [{ t: 'polia', x: 12 }], cabo: [16, 42], eq: [{ t: 'bastao' }], poses: [{ anc: ['F1', 65, 92], t: 180, l1: [8, 4], l2: [-8, -4], pe1: 60, pe2: -60, a1: [-70, -80], a2: [-80, -84] }, { anc: ['F1', 65, 92], t: 180, l1: [8, 4], l2: [-8, -4], pe1: 60, pe2: -60, a1: [80, 84], a2: [70, 80] }], seg: 2.8 }
+});
 EX.agachamento.nome = 'Agachamento goblet';
 EX.corrida.nome = 'Corrida na esteira ou na rua';
 EX.terra.nome = 'Levantamento terra com barra';
@@ -283,10 +319,46 @@ const FICHA = {
   ponte: ['ativ', 'livre', 0, '', 'glúteos'],
   alongposterior: ['calma', 'livre', 0, '', 'posterior da coxa'], alongquadril: ['calma', 'livre', 0, 'joelho', 'frente do quadril'], alongpeitoral: ['calma', 'livre', 0, '', 'peito'], respiracao: ['calma', 'livre', 0, '', 'respiração']
 };
+/* Repertório ampliado: só entra nas séries montadas a partir de 29/12/2026 (motor 2) */
+const FICHA_NOVOS = {
+  agachsumo: ['agach', 'halter', 0, 'quadril', 'glúteos, coxas e parte de dentro da coxa'], agachhalteres: ['agach', 'halter', 0, '', 'coxas e glúteos'], agachfrontal: ['agach', 'barra', 2, 'joelho lombar ombro cervical quadril punho', 'frente da coxa e tronco'],
+  afundoreverso: ['uni', 'halter', 0, 'joelho quadril', 'coxa e glúteo da perna da frente'], afundolateral: ['uni', 'livre', 1, 'joelho quadril tornozelo', 'glúteos e parte de dentro da coxa'],
+  terrasumo: ['terra', 'barra', 1, 'lombar quadril', 'glúteos, parte de dentro da coxa e costas'], terrakb: ['terra', 'halter', 0, 'lombar', 'glúteos e posterior da coxa'],
+  pontehalter: ['hip', 'halter', 0, '', 'glúteos'], pontebarra: ['hip', 'barra', 1, '', 'glúteos'], ponteuni: ['hip', 'livre', 0, 'lombar', 'glúteo da perna de apoio'],
+  coicesolo: ['gluteo', 'livre', 0, 'punho joelho', 'glúteo'], abdutora: ['gluteo', 'maq', 0, 'quadril', 'lateral do quadril e glúteos'], passoelastico: ['gluteo', 'livre', 0, 'tornozelo', 'lateral do quadril'],
+  supinoinclinadobarra: ['supino', 'barra', 1, 'ombro punho', 'parte alta do peito e ombros'], supinoneutro: ['supino', 'halter', 0, 'ombro', 'peito e tríceps'], crucifixoinclinado: ['peito', 'halter', 0, 'ombro', 'parte alta do peito'],
+  desenvbarra: ['ombro', 'barra', 2, 'ombro cervical lombar punho', 'ombros, tríceps e tronco'], desenvkbuni: ['ombro', 'halter', 1, 'ombro cervical lombar punho', 'ombro, tríceps e tronco'],
+  tricepscorda: ['triceps', 'polia', 0, '', 'tríceps'], tricepscoice: ['triceps', 'halter', 0, 'lombar', 'tríceps'],
+  remadapoliauni: ['remada', 'polia', 0, '', 'costas e bíceps'], remadafita: ['remada', 'livre', 0, '', 'costas, bíceps e tronco'], puxadasupinada: ['vert', 'polia', 0, 'ombro punho', 'costas e bíceps'], puxadauni: ['vert', 'polia', 0, 'ombro', 'costas e bíceps'],
+  crucifixoinvmaq: ['post', 'maq', 0, 'ombro', 'parte de trás dos ombros'], roscaalternada: ['biceps', 'halter', 0, '', 'bíceps'], roscabarra: ['biceps', 'barra', 0, 'punho', 'bíceps'],
+  pranchatoque: ['core', 'livre', 1, 'ombro punho', 'abdômen e ombros'], malauni: ['core', 'halter', 0, '', 'lateral do tronco e pegada'], rotacaopolia: ['core', 'polia', 1, 'lombar', 'lateral do abdômen']
+};
+Object.assign(FICHA, FICHA_NOVOS);
 Object.keys(EX).forEach(id => {
   const f = FICHA[id]; if (!f) { delete EX[id]; return; }
-  Object.assign(EX[id], { g: f[0], eq2: f[1], niv: f[2], evita: f[3] ? f[3].split(' ') : [], sente: f[4], video: EX[id].video || '' });
+  Object.assign(EX[id], { g: f[0], eq2: f[1], niv: f[2], evita: f[3] ? f[3].split(' ') : [], sente: f[4], novo: !!FICHA_NOVOS[id], video: EX[id].video || '' });
 });
+
+/* Terra romeno fora (decisão do Pedro, 29/12/2026): o terra é o tradicional com barra, e o kettlebell elevado é o educativo para chegar nele.
+   A ficha continua aqui só para mostrar as séries antigas que ainda o têm; nenhuma série nova recebe. */
+['terraromeno', 'terraromenohalter'].forEach(id => { EX[id].fora = true; });
+const TROCA_ROMENO = { terrahalter: 'terraalto|terrahalter|terrahalter', terraromeno: 'terraalto|terra|terra', terraromenohalter: 'terraalto|terrasumo|terraunihalter' };
+/* Material que nem toda academia tem: só entra quando o aluno marcou na avaliação */
+const PESO = { terrakb: 'kettlebell', desenvkbuni: 'kettlebell', passoelastico: 'elastico', remadafita: 'fita' };
+/* Saltos: saem para quem aceita só um pouco de impacto */
+const IMPACTO_ALTO = /^burpee|^agachsalto|^saltocaixa|^corda$/;
+/* 60 anos ou mais AINDA SEM CONDICIONAMENTO (iniciante, voltando de pausa, com dor, lesão ou carga leve). Idade sozinha não limita (Pedro, 30/12/2026): 60+ condicionado treina pesado. Só no motor 2. Proposta a validar.
+   Cargas altas, de 70 a 85%, são progressão prevista também para idosos (Fragala e col., 2019).
+   2 a 3 séries por exercício e parte do trabalho com velocidade: posição da NSCA, Fragala e col., J Strength Cond Res 2019. Potência com 40 a 70% da carga ajuda um pouco mais a função: Balachandran e col., JAMA Netw Open 2022 (certeza baixa).
+   Equilíbrio e força funcional na semana, para prevenir quedas: diretriz da OMS, Bull e col., Br J Sports Med 2020.
+   Ficar sem impacto nem exercício de muito equilíbrio com carga no automático é critério de segurança nosso, não dos artigos: a direção pode colocar à mão. */
+const IDADE_60 = { fora: /^burpee|^agachsalto|^saltocaixa|^corda$|^skipping|^corrida|^escalador|^slam/, foraBase: /^bulgaro|^passada|^afundolateral|^terrauni|^hipthrustuni|^agachfrontal|^pranchatoque|^desenvbarra/, metodos: [['BAS', 'DUP', 'VEL', 'PAU'], ['DUP', 'VEL', 'PAU', 'CAD'], ['DUP', 'VEL', 'PAU', 'CAD']], semMetab: /Tabata|Por tempo|Escada de|Chipper/ };
+/* Métodos simples, de controle, para quem volta de uma pausa, já se machucou treinando ou tem dor que ninguém avaliou */
+const MANSOS = [['BAS', 'DUP', 'PAU', 'CAD'], ['DUP', 'PAU', 'CAD'], ['PAU', 'CAD']];
+/* O que o aluno escreveu em "algum outro?": [como costuma ser escrito, o que sai] */
+const EVITA_TXT = [[/extensora/, /^extensora/], [/flexora/, /^(mesa)?flexora/], [/leg ?press/, /^legpress/], [/\bhack/, /^hack/], [/bulgaro/, /^bulgaro/], [/afundo|passada|avanco/, /^afundo|^passada/], [/step|subida no banco|caixote/, /^stepup/], [/remada curvada/, /^remada(halter)?$/], [/pulldown/, /^pulldown/], [/pullover/, /^pullover/], [/crucifixo/, /^crucifixo|^crossover/], [/voador|peck/, /^peckdeck|^crucifixoinvmaq/], [/elevacao lateral/, /^lateral/], [/elevacao frontal/, /^frontal/], [/frances/, /^tricepsfrances/], [/panturrilha/, /^panturrilha|^pantmaq/], [/prancha/, /^prancha/], [/flex(ao|oes) de braco|\bflexoes/, /^flexao/], [/barra fixa/, /^barrafixa|^graviton/], [/graviton/, /^graviton/], [/abdutora/, /^abdutora/], [/coice/, /^coice|^tricepscoice/], [/hip ?thrust|elevacao pelvica/, /^hipthrust/], [/\bterra\b/, /^terra/], [/supino (reto )?com barra|supino reto/, /^supinobarra/], [/agachamento (livre|com barra)/, /^agachbarra|^agachfrontal/], [/burpee/, /^burpee/], [/corrida|correr/, /^corrida/], [/pular|salto|corda de/, /^corda$|^agachsalto|^saltocaixa|^burpee|^skipping/]];
+/* Exercícios que o aluno pediu para evitar */
+const EVITAR = { agachbarra: /^agachbarra|^agachfrontal/, afundo: /^afundo|^passada|^bulgaro/, supinobarra: /^supino(inclinado)?barra/, hipthrust: /^hipthrust/, flexao: /^flexao/, prancha: /^prancha/, barrafixa: /^barrafixa|^graviton/, burpee: /^burpee|^agachsalto|^saltocaixa|^corda$|^skipping/, corrida: /^corrida/ };
 
 /* =====================================================================
    BANCO DE TREINOS · Sistema Orla de Treinamento Integrado, versão academia
@@ -302,7 +374,7 @@ Object.keys(EX).forEach(id => { const e = EX[id]; if (e.evita.indexOf('punho') >
 const BLOCOS = { A: 'Empurrada + quadril', B: 'Puxada + joelho', C: 'Metabólico', P: 'Dia de perna' };
 /* Superior e inferior em dias alternados (regra do Pedro, 28/12/2026): cada bloco do Sistema Orla vira dois treinos.
    A = empurrada (AP) e quadril (AQ); B = puxada (BP) e joelho (BJ). Nesta ordem nunca há dois dias seguidos de superior, nem quando o rodízio recomeça. */
-const ROTULOS = { AP: 'Superior · empurrada', AQ: 'Inferior · quadril', BP: 'Superior · puxada', BJ: 'Inferior · joelho' };
+const ROTULOS = { AP: 'Superior · empurrada', AQ: 'Inferior · quadril', BP: 'Superior · puxada', BJ: 'Inferior · joelho', AS: 'Superior · completo', BI: 'Inferior · completo' };
 const nivelDe = (s, n) => { const p = String(s).split('|'); return p.length > 1 ? p[Math.min(n, p.length - 1)] : p[0]; };
 
 /* Seleções. princ = os exercícios base do bloco, na ordem; comp = complementares, por prioridade de tempo */
@@ -315,7 +387,11 @@ const SELECOES = {
     { id: 'A5', nome: 'Uma perna de cada vez', princ: ['hipthrusthalter|hipthrustuni|hipthrustuni', 'supino|supino|supinobarra', 'terraromenohalter|terraunihalter|terraunihalter'], comp: ['lateral|desenvolvimento|desenvolvimento', 'birddog|pallof|pallof', 'coice'] },
     { id: 'A6', nome: 'Glúteo e ombro', princ: ['hipthrustmaq|hipthrust|hipthrust', 'desenvsentado|desenvolvimento|desenvolvimento', 'pullthrough|terraromeno|terraromeno'], comp: ['supinomaq|supinoinclinado|supinoinclinado', 'abducao', 'pranchalateral'] },
     { id: 'A7', nome: 'Ênfase no supino', princ: ['supinomaq|supinobarra|supinobarra', 'hipthrusthalter|hipthrusthalter|hipthrust', 'terraromenohalter|terraromenohalter|terraromeno'], comp: ['flexaoinclinada|flexao|flexao', 'tricepshalter|tricepspolia|tricepspolia', 'deadbug'] },
-    { id: 'A8', nome: 'Posterior e empurrada', princ: ['terraromenohalter|terraromeno|terraromeno', 'supinochao|supinoinclinado|supinobarra', 'hipthrustmaq|hipthrustmaq|hipthrust'], comp: ['mesaflexora', 'lateral', 'fazendeiro'] }
+    { id: 'A8', nome: 'Posterior e empurrada', princ: ['terraromenohalter|terraromeno|terraromeno', 'supinochao|supinoinclinado|supinobarra', 'hipthrustmaq|hipthrustmaq|hipthrust'], comp: ['mesaflexora', 'lateral', 'fazendeiro'] },
+    { id: 'A9', nome: 'Terra sumô e ponte', princ: ['terraalto|terrasumo|terrasumo', 'supino|supinoinclinado|supinoinclinadobarra', 'pontehalter|pontebarra|pontebarra'], comp: ['desenvsentado|arnold|desenvbarra', 'abdutora', 'malauni'] },
+    { id: 'A10', nome: 'Kettlebell e halteres', princ: ['terrakb|terrakb|terra', 'supinoneutro', 'hipthrusthalter|hipthrustuni|hipthrustuni'], comp: ['desenvsentado|desenvkbuni|desenvkbuni', 'lateral', 'deadbug|pranchatoque|pranchatoque'] },
+    { id: 'A11', nome: 'Inclinado e glúteo', princ: ['hipthrustmaq|hipthrust|hipthrust', 'supinomaq|supinoinclinadobarra|supinoinclinadobarra', 'terrahalter|terraunihalter|terraunihalter'], comp: ['desenvmaq|desenvsentado|arnold', 'lateralpolia', 'tricepscorda'] },
+    { id: 'A12', nome: 'Barra livre', princ: ['terrahalter|terra|terra', 'supino|supinobarra|supinobarra', 'pontehalter|pontebarra|hipthrust'], comp: ['desenvmaq|desenvolvimento|desenvbarra', 'flexora', 'deadbug|rotacaopolia|rotacaopolia'] }
   ],
   B: [
     { id: 'B1', nome: 'Base com barra', princ: ['agachamento|agachbarra|agachbarra', 'remadahalter|remada|remada'], comp: ['puxada|puxada|barrafixa', 'stepup|afundohalter|bulgarohalter', 'prancha', 'rosca'] },
@@ -325,18 +401,25 @@ const SELECOES = {
     { id: 'B5', nome: 'Uma perna de cada vez', princ: ['boxsquat|bulgarohalter|bulgarohalter', 'remadauni'], comp: ['afundo|stepuphalter|passada', 'puxada', 'pranchalateral', 'rosca'] },
     { id: 'B6', nome: 'Costas em destaque', princ: ['legpress|agachamento|agachbarra', 'remadaapoiada'], comp: ['puxada|graviton|barrafixa', 'facepull|crucifixoinv|crucifixoinv', 'pulldown', 'prancha'] },
     { id: 'B7', nome: 'Pernas em destaque', princ: ['agachamento|agachbarra|agachbarra', 'remadabaixa'], comp: ['legpress', 'puxadaneutra', 'extensora', 'pallof'] },
-    { id: 'B8', nome: 'Controle e postura', princ: ['boxsquat|agachamento|agachamento', 'remadaapoiada|remadaapoiada|remada'], comp: ['pulldown', 'stepup|passada|passada', 'facepull', 'fazendeiro'] }
+    { id: 'B8', nome: 'Controle e postura', princ: ['boxsquat|agachamento|agachamento', 'remadaapoiada|remadaapoiada|remada'], comp: ['pulldown', 'stepup|passada|passada', 'facepull', 'fazendeiro'] },
+    { id: 'B9', nome: 'Agachamento sumô', princ: ['agachsumo', 'remadapoliauni'], comp: ['puxadasupinada', 'afundoreverso', 'crucifixoinvmaq', 'roscaalternada'] },
+    { id: 'B10', nome: 'Agachamento frontal', princ: ['agachamento|agachamento|agachfrontal', 'remadaapoiada|cavalinho|cavalinho'], comp: ['puxadauni', 'stepup|stepuphalter|bulgarohalter', 'malauni', 'roscabarra'] },
+    { id: 'B11', nome: 'Halteres e fita', princ: ['agachhalteres|agachhalteres|agachbarra', 'remadafita'], comp: ['puxada|graviton|barrafixa', 'afundoreverso|afundolateral|afundolateral', 'birddog|pranchatoque|pranchatoque', 'martelo'] },
+    { id: 'B12', nome: 'Pernas e polia', princ: ['legpress|hack|hack', 'remadaaberta|remadaaberta|remada'], comp: ['puxadasupinada', 'afundo|passada|passada', 'facepull', 'roscapolia'] }
   ]
 };
 
 (() => {
-  const acha = (L, re) => L.find(x => re.test(x)), nomes = ['Glúteo e posterior com barra', 'Quadril nas máquinas', 'Quadril com halteres', 'Terra em destaque', 'Quadril, um lado por vez', 'Glúteo em destaque', 'Hip thrust em destaque', 'Posterior em destaque'],
-    nomesJ = ['Agachamento e afundo', 'Pernas nas máquinas', 'Pernas com halteres', 'Agachamento em destaque', 'Pernas, uma de cada vez', 'Quadríceps e glúteo', 'Agachamento e leg press', 'Controle no agachamento'];
-  SELECOES.AQ = SELECOES.A.map((a, i) => ({ id: 'AQ' + (i + 1), nome: nomes[i], princ: [acha(a.princ, /^hipthrust/), acha(a.princ, /^terra|^pullthrough/)].sort((x, y) => a.princ.indexOf(x) - a.princ.indexOf(y)), comp: a.comp }));
+  const acha = (L, re) => L.find(x => re.test(x)), nomes = ['Glúteo e posterior com barra', 'Quadril nas máquinas', 'Quadril com halteres', 'Terra em destaque', 'Quadril, um lado por vez', 'Glúteo em destaque', 'Hip thrust em destaque', 'Posterior em destaque', 'Terra sumô e ponte', 'Terra com kettlebell', 'Glúteo e um lado por vez', 'Terra e ponte'],
+    nomesJ = ['Agachamento e afundo', 'Pernas nas máquinas', 'Pernas com halteres', 'Agachamento em destaque', 'Pernas, uma de cada vez', 'Quadríceps e glúteo', 'Agachamento e leg press', 'Controle no agachamento', 'Agachamento sumô', 'Agachamento frontal', 'Agachamento com halteres', 'Leg press e afundo'];
+  SELECOES.AQ = SELECOES.A.map((a, i) => ({ id: 'AQ' + (i + 1), nome: nomes[i], princ: [acha(a.princ, /^hipthrust|^ponte/), acha(a.princ, /^terra|^pullthrough/)].sort((x, y) => a.princ.indexOf(x) - a.princ.indexOf(y)), comp: a.comp }));
   SELECOES.BJ = SELECOES.B.map((b, i) => ({ id: 'BJ' + (i + 1), nome: nomesJ[i], princ: [acha(b.princ, /agach|legpress|boxsquat/), acha(b.comp, /^stepup|^afundo|^passada|^bulgaro/) || 'afundo|afundohalter|passada'], comp: b.comp }));
-  const noms = { A: ['Base com barra', 'Máquinas e polias', 'Halteres', 'Peito inclinado', 'Base com halteres', 'Ombro em destaque', 'Peito em destaque', 'Empurrada mista'], B: SELECOES.B.map(b => b.nome.replace('Pernas em destaque', 'Polias').replace('Uma perna de cada vez', 'Um braço de cada vez')) };
+  const noms = { A: ['Base com barra', 'Máquinas e polias', 'Halteres', 'Peito inclinado', 'Base com halteres', 'Ombro em destaque', 'Peito em destaque', 'Empurrada mista', 'Inclinado e Arnold', 'Halteres e pegada neutra', 'Inclinado com barra', 'Barra livre'], B: SELECOES.B.map(b => b.nome.replace('Pernas em destaque', 'Polias').replace('Uma perna de cada vez', 'Um braço de cada vez').replace('Agachamento sumô', 'Um braço na polia').replace('Agachamento frontal', 'Remada com apoio').replace('Halteres e fita', 'Remada na fita').replace('Pernas e polia', 'Pegada aberta')) };
   SELECOES.AP = SELECOES.A.map((a, i) => ({ id: 'AP' + (i + 1), nome: noms.A[i], princ: [acha(a.princ, /^supino/) || acha(a.comp, /^supino/), acha(a.princ.concat(a.comp), /^desenv/) || 'desenvsentado|desenvolvimento|arnold'], comp: a.comp }));
   SELECOES.BP = SELECOES.B.map((b, i) => ({ id: 'BP' + (i + 1), nome: noms.B[i], princ: [acha(b.princ, /^remada/), acha(b.comp, /^puxada|^pulldown/) || 'puxadaneutra'], comp: b.comp }));
+  // Para quem treina 2 vezes e prefere separar: um dia de superior completo e um de inferior completo
+  SELECOES.AS = SELECOES.AP.map((a, i) => ({ id: 'AS' + (i + 1), nome: 'Peito e costas ' + (i + 1), princ: [a.princ[0], SELECOES.BP[i].princ[0]], comp: SELECOES.BP[i].comp.concat(a.comp) }));
+  SELECOES.BI = SELECOES.BJ.map((b, i) => ({ id: 'BI' + (i + 1), nome: 'Pernas e glúteos ' + (i + 1), princ: [b.princ[0]].concat(SELECOES.AQ[i].princ), comp: b.comp.concat(SELECOES.A[i].comp) }));
 })();
 
 /* Métodos. org: retas | pares | triset | circuito | contraste.
@@ -356,8 +439,22 @@ const METODOS = {
   RPC: { nome: 'Rest-pause nos complementares', niv: [1, 2], org: 'retas', base: ['4', '6 a 8|5 a 6', '120 s'], comp: ['2', '10 + 3 a 4 + 3 a 4', '90 s'], notaComp: 'Pausa de 15 s entre os trechos, sem trocar a carga', como: 'Nos complementares, faça a série, respire 15 segundos, faça mais algumas, respire de novo e termine. Tudo isso conta como uma série.' },
   OND: { nome: 'Ondas', niv: [2], org: 'retas', nBase: 1, base: ['6', '7, 5, 3, 7, 5, 3', '120 s'], comp: ['3', '8 a 10', '60 s'], notaBase: 'Suba a carga dentro da onda; a 2ª onda começa um pouco acima da 1ª', como: 'No primeiro exercício, duas ondas de três séries. A segunda onda usa um pouco mais de carga que a primeira.' },
   CLU: { nome: 'Cluster', niv: [2], org: 'retas', nBase: 2, base: ['4', '2 + 2 + 2', '150 s'], comp: ['3', '8 a 10', '60 s'], notaBase: 'Descanse 20 s entre cada dupla de repetições', como: 'A série é quebrada em pequenos trechos com 20 segundos de pausa. Assim você mantém a técnica com carga mais alta.' },
-  DRP: { nome: 'Drop-set nos complementares', niv: [2], org: 'retas', base: ['4', '6', '120 s'], comp: ['3', '10 a 12', '75 s'], notaComp: 'Só na última série: ao terminar, reduza 20 a 30% da carga e siga até sobrar 1 repetição', como: 'Exercícios base como sempre. Nos complementares, a última série tem uma redução de carga sem descanso.' }
+  DRP: { nome: 'Drop-set nos complementares', niv: [2], org: 'retas', base: ['4', '6', '120 s'], comp: ['3', '10 a 12', '75 s'], notaComp: 'Só na última série: ao terminar, reduza 20 a 30% da carga e siga até sobrar 1 repetição', como: 'Exercícios base como sempre. Nos complementares, a última série tem uma redução de carga sem descanso.' },
+  /* Ampliação de 29/12/2026: só nas séries novas (motor 2) */
+  SOB: { nome: 'Subindo a carga', niv: [0], org: 'retas', base: ['3', '15, 12, 10', '60 a 75 s'], comp: ['2', '12 a 15', '45 s'], notaBase: 'Suba um pouco a carga a cada série', como: 'A primeira série é leve e serve para acertar o movimento. Nas duas seguintes, aumente um pouco a carga e faça menos repetições.' },
+  PAU: { nome: 'Pausa no ponto difícil', niv: [0, 1, 2], org: 'retas', base: ['3|4|4', '10|8|6 a 8', '75 s|90 s|90 s'], comp: ['2|3|3', '12', '60 s'], notaBase: 'Pare 2 s no ponto mais difícil, sem relaxar', como: 'Em cada repetição, pare 2 segundos no ponto mais difícil e só então volte. Use uma carga menor que a de costume.' },
+  TOP: { nome: 'Uma forte e as outras mais leves', niv: [1, 2], org: 'retas', nBase: 2, base: ['4', '6, 10, 10, 10|5, 8, 8, 8', '120 s'], comp: ['3', '10 a 12', '60 s'], notaBase: 'Aqueça com 2 séries leves. Depois da 1ª, tire 15 a 20% da carga', como: 'Depois do aquecimento, uma série pesada com técnica perfeita. Nas seguintes, tire parte da carga e faça mais repetições.' },
+  MEI: { nome: 'Uma e meia nos complementares', niv: [1, 2], org: 'retas', base: ['4', '8 a 10|6 a 8', '90 a 120 s'], comp: ['3', '8', '60 s'], notaComp: 'Cada repetição é uma inteira mais uma pela metade, na parte mais alongada', como: 'Exercícios base como sempre. Nos complementares, faça uma repetição inteira e emende meia, no trecho em que o músculo está mais alongado. As duas juntas contam como uma.' },
+  VEL: { nome: 'Subida rápida, descida lenta', niv: [0, 1, 2], org: 'retas', base: ['3', '8 a 10', '90 s'], comp: ['2', '10 a 12', '60 s'], notaBase: 'Carga moderada. Suba rápido, desça em 3 s', como: 'Nos exercícios base, use uma carga moderada: suba o mais rápido que conseguir com controle e desça em 3 segundos. Pare a série quando a velocidade cair. É o que ajuda a levantar da cadeira, subir escada e reagir a um tropeço.' },
+  CI2: { nome: 'Circuito com carga', niv: [1, 2], org: 'circuito', base: ['4', '10|8 a 10', '90 s ao fim da volta'], comp: ['4', '10 a 12', '90 s ao fim da volta'], como: 'Passe por todos os exercícios em sequência, com carga de verdade e sem correr. Descanse ao fim da volta e repita.' }
 };
+/* Ordem do motor 2. Cada aluno começa de um ponto diferente; iniciante começa sempre entre os três primeiros. */
+const ORDEM_CURTO2 = [['BAS', 'PAR', 'PAU', 'CIR'], ['BIS', 'TRI', 'CI2', 'RPC'], ['BIS', 'DRP', 'CI2', 'TRI', 'MEI', 'RPC']];
+const ORDEM_METODOS2 = [
+  { padrao: ['BAS', 'SOB', 'PAU', 'PAR', 'DUP', 'CAD', 'CIR'], gasto: ['PAR', 'BAS', 'SOB', 'CIR', 'PAU', 'DUP', 'CAD'] },
+  { padrao: ['DUP', 'PIR', 'TOP', 'BIS', 'CTR', 'PAU', 'TRI', 'CAD', 'PID', 'MEI', 'RPC'], gasto: ['BIS', 'DUP', 'CI2', 'PIR', 'TRI', 'PAU', 'CTR', 'MEI', 'CAD', 'RPC', 'PID'] },
+  { padrao: ['PIR', 'TOP', 'CTR', 'OND', 'BIS', 'PAU', 'CLU', 'MEI', 'PID', 'RPC', 'TRI', 'CAD', 'DRP'], gasto: ['BIS', 'PIR', 'CI2', 'CTR', 'TRI', 'TOP', 'OND', 'DRP', 'CAD', 'MEI', 'PID', 'RPC', 'CLU'] }
+];
 /* Pouco tempo ou pouca vontade de treinar: sessão curta com métodos mais densos, sempre dentro do nível */
 const ORDEM_CURTO = [['BAS', 'PAR', 'CIR'], ['BIS', 'TRI', 'RPC'], ['BIS', 'DRP', 'TRI', 'RPC']];
 const ORDEM_METODOS = [
@@ -378,6 +475,7 @@ const PARTES = {
   calmaB: [['alongquadril', '30 s cada lado'], ['alongposterior', '30 s cada lado'], ['respiracao', '1 min']],
   calmaC: [['alongposterior', '30 s cada lado'], ['alongpeitoral', '30 s cada lado'], ['respiracao', '1 min']]
 };
+const TEMPO_FINAL_GASTO = '8 a 10 min|10 a 12 min|12 a 15 min';     // emagrecer ou fôlego, com 1 hora ou mais: mais minutos de cardio contam para os 150 a 300 da semana (OMS, 2020)
 const TEMPO_FINAL = '6 a 8 min|8 a 10 min|8 a 12 min';     // metabólico final por nível (Sistema Orla)
 
 /* Metabólico final dos blocos A e B. leve = serve para quem precisa de intensidade baixa. */
@@ -453,6 +551,12 @@ const COTA = {
   AQ: ['mesa', 'stiff', 'leg', 'abdutor', 'subida', 'pant', 'core'],
   BJ: ['leg', 'mesa', 'extensora', 'subida', 'abdutor', 'pant', 'core']
 };
+/* Motor 2: no dia só de superior, um exercício de braço em vez de dois. Quem quer mais braço escolhe o foco na avaliação (pedido do Pedro, 29/12/2026). */
+const COTA2 = { ...COTA, AP: ['press', 'lateral', 'peito', 'triceps', 'facepull', 'core', 'frontal', 'core'], BP: ['remada', 'vert', 'post', 'biceps', 'core', 'remada', 'core'],
+  AS: ['vert', 'desenv', 'lateral', 'post', 'press', 'biceps', 'triceps', 'remada', 'core'], BI: ['mesa', 'afundo', 'abdutor', 'leg', 'subida', 'pant', 'core'] };
+/* O que sai da fila quando o aluno prefere treinar menos uma região. Os exercícios base continuam. */
+const MENOS = { bracos: ['biceps', 'triceps'], ombros: ['lateral', 'frontal', 'post'], peito: ['peito'], pernas: ['extensora', 'leg', 'subida'] };
+const MENOS_M = { bracos: ['biceps', 'triceps'], ombros: ['ombros'], peito: ['peito'], pernas: ['quadriceps', 'posterior'] };
 /* Série do ombro, para quem marcou dor ou rigidez no ombro sem sinal de alerta. Repete nos dois treinos de força da semana.
    Exercício ativo como primeira conduta: diretriz JOSPT 2025 (manguito rotador). Alongamento conforme a irritabilidade: diretriz JOSPT 2013 (capsulite). Exercícios e doses são proposta a validar. */
 const SERIE_OMBRO = {
@@ -462,16 +566,17 @@ const SERIE_OMBRO = {
   B: ['scaption', 'rotpolia', 'facepull', 'afundo', 'vert', 'leg', 'remada', 'subida', 'biceps'], BP: ['scaption', 'rotpolia', 'facepull', 'remada', 'vert', 'biceps', 'core']
 };
 const VAGAS = {
+  senta: [/^boxsquat/, /^stepup$/], carrega: [/^fazendeiro/, /^malauni/],
   landmine: [/^landmine/], scaption: [/^scaption/], rotpolia: [/^rotpolia/, /^rotext/], facepull: [/^facepull/, /^crucifixoinv/],
   press: [/^supino(maq|barra|inclinado)?$/, '@supino', '@peito'], peito: ['@peito', '@supino'], desenv: [/^desenv|^arnold/], lateral: [/^lateral/], frontal: [/^frontal/],
   mesa: [/^mesaflexora|^flexora/, '@gluteo'], stiff: [/^terraromeno|^terraunihalter|^pullthrough/, '@terra'], triceps: ['@triceps'], core: ['@core'],
-  remada: ['@remada'], vert: ['@vert'], agach: ['@agach'], leg: [/^legpress|^hack/, '@agach'], afundo: [/^afundo|^passada|^bulgaro/], subida: [/^stepup/], extensora: [/^extensora/, '@uni'], post: ['@post'], biceps: ['@biceps'], pant: ['@pant'], abdutor: [/^abducao|^coice/]
+  remada: ['@remada'], vert: ['@vert'], agach: ['@agach'], leg: [/^legpress|^hack/, '@agach'], afundo: [/^afundo|^passada|^bulgaro/], subida: [/^stepup/], extensora: [/^extensora/, '@uni'], post: ['@post'], biceps: ['@biceps'], pant: ['@pant'], abdutor: [/^abducao|^coice|^abdutora|^passoelastico/]
 };
 /* Exercícios na parte principal por tempo disponível e nível [iniciante, intermediário, avançado]: máximo e mínimo */
 const MAX_EX = { 30: [5, 5, 5], 45: [7, 7, 7], 60: [8, 9, 9], 75: [9, 10, 11] };
 const MIN_EX = { 30: [4, 4, 4], 45: [6, 6, 6], 60: [7, 8, 8], 75: [8, 9, 9] };
 /* Foco escolhido na avaliação: um exercício a mais na frente da fila de cada bloco e meta maior para o músculo */
-const FOCO = { gluteos: { A: 'abdutor', B: 'abdutor', AQ: 'abdutor', BJ: 'abdutor', m: ['gluteos'] }, pernas: { A: 'mesa', B: 'extensora', AQ: 'mesa', BJ: 'extensora', m: ['quadriceps', 'posterior'] }, peito: { A: 'peito', AP: 'peito', m: ['peito'] }, costas: { B: 'vert', BP: 'vert', m: ['costas'] }, ombros: { A: 'lateral', B: 'post', AP: 'lateral', BP: 'post', m: ['ombros'] }, bracos: { A: 'triceps', B: 'biceps', AP: 'triceps', BP: 'biceps', m: ['triceps', 'biceps'] } };
+const FOCO = { gluteos: { BI: 'abdutor', A: 'abdutor', B: 'abdutor', AQ: 'abdutor', BJ: 'abdutor', m: ['gluteos'] }, pernas: { BI: 'extensora', A: 'mesa', B: 'extensora', AQ: 'mesa', BJ: 'extensora', m: ['quadriceps', 'posterior'] }, peito: { AS: 'peito', A: 'peito', AP: 'peito', m: ['peito'] }, costas: { AS: 'remada', B: 'vert', BP: 'vert', m: ['costas'] }, ombros: { AS: 'lateral', A: 'lateral', B: 'post', AP: 'lateral', BP: 'post', m: ['ombros'] }, bracos: { AS: 'triceps', A: 'triceps', B: 'biceps', AP: 'triceps', BP: 'biceps', m: ['triceps', 'biceps'] } };
 
 /* ---------- Preventivos por queixa ----------
    Complemento leve antes da parte principal. Não é tratamento: dor forte, recente ou piorando não recebe estes exercícios e para na direção.
