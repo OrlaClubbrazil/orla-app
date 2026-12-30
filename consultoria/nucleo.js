@@ -562,6 +562,55 @@ function porQue(a, c, rod, sess, met) {
   const ob = { tempo: c.breve ? 'Pausas curtas' : 'A pessoa prefere descansar com calma, então as pausas ficaram normais', inseguranca: ob1, aparelhos: ob1, animo: 'Não muda exercícios: chame se passar 5 dias sem treinar', machuquei: 'Primeira série com métodos controlados e sem impacto', repetitivo: a.espera === 'calma' ? 'Exercícios trocam a cada série' : 'Mais combinações de exercícios em sequência' };
   sem(a.objecoes).forEach(o => p(rotulo('objecoes', o), ob[o])); return L;
 }
+/* Ajuste de tempo do treino atual, pedido pela direção (Pedro, 30/12/2026): nenhum exercício sai nem entra.
+   1) duplas de aparelhos longe um do outro viram exercícios separados; 2) a pausa encurta aos poucos; 3) só se ainda faltar, saem séries, primeiro dos complementares.
+   Pausas mínimas: 60 s nos exercícios grandes (90 s quando a carga é bem pesada) e 45 s nos demais. Base: Singer e col., Front Sports Act Living 2024 (vantagem pequena das pausas acima de 60 s para massa muscular). Iversen e col., Sports Med 2021, sugerem 1 a 2 min para iniciantes e 2 min ou mais para treinados: por isso a pausa só encurta até caber no tempo, não além. */
+const ehDupla = g => /[ABC]$/.test(g), numG = g => parseInt(g, 10), GRANDES = ['agach', 'terra', 'hip', 'supino', 'remada', 'vert', 'uni'];
+const parteFixa = s => s.fixa != null ? s.fixa : s.min - duracao(s.princ);      // aquecimento, metabólico e volta à calma; fica guardada no primeiro ajuste
+/* Como duracao, mas no circuito a pausa conta só no fim da volta */
+function duracaoReal(P) {
+  const volta = l => /fim da volta/.test(l.d); return P.reduce((t, l, i) => { const nx = P[i + 1], junto = nx && (volta(l) ? volta(nx) : ehDupla(l.g) && ehDupla(nx.g) && numG(nx.g) === numG(l.g)); return t + l.s * ((/cada/.test(l.r) ? 60 : 40) + (junto ? 10 : parseInt(l.d, 10) || 60)); }, 0) / 60;
+}
+/* Duplas e trisets que dá para separar. O par força e potência (contraste) fica junto, porque é o próprio método */
+function duplasDe(s) {
+  const o = {}; if (s.bloco === 'C') return []; s.princ.forEach(l => { if (ehDupla(l.g)) (o[numG(l.g)] = o[numG(l.g)] || []).push(l); });
+  return Object.keys(o).map(n => ({ n: Number(n), ex: o[n].map(l => l.ex), contraste: o[n].some(l => /antes/.test(l.d)) })).filter(x => x.ex.length > 1 && !x.contraste);
+}
+function separarDuplas(s, quais) {
+  let soma = 0, fez = false; const P = s.princ, n0 = P.map(l => numG(l.g)), sai = n => quais.indexOf(n) >= 0;
+  P.forEach((l, i) => { const n = n0[i], g = l.g; if (sai(n) && ehDupla(g)) { if (i && n0[i - 1] === n) soma++; l.g = String(n + soma); l.d = l.d.replace(/ ao fim.*/, ''); fez = true; } else l.g = (n + soma) + (ehDupla(g) ? g.slice(-1) : ''); });
+  if (!fez) return;
+  if (/^(Biset|Duplas alternadas|Triset)/.test(s.metodo)) { if (!duplasDe(s).length) { s.metodo = 'Um exercício por vez'; s.como = 'Termine todas as séries de um exercício, com a pausa indicada, e só então vá para o próximo.'; } else s.como = s.como.replace(/ Exercício só com número.*/, '') + ' Exercício só com número, sem letra, é feito sozinho.'; }
+  else if (!duplasDe(s).length) s.como = s.como.replace(/ ?Nos complementares com o mesmo número \(A e B\).*?final\./, '');
+}
+/* d = { meta, real, sessao, separar: { '0': [3] }, so }. so = mexe apenas no treino `sessao`. real = minutos que a pessoa levou no treino `sessao`, já com as duplas separadas. O tempo que passou da conta (andar, esperar aparelho) é repartido por série e vale para os outros treinos. */
+function planoNoTempo(plano, d) {
+  const p = JSON.parse(JSON.stringify(plano)), sep = d.separar || {}, meta = Number(d.meta), nS = s => s.princ.reduce((t, l) => t + l.s, 0), fixas = p.sessoes.map(parteFixa);
+  p.sessoes.forEach((s, i) => { if (s.bloco !== 'C' && (!d.so || i === Number(d.sessao)) && (sep[i] || []).length) separarDuplas(s, sep[i].map(Number)); });
+  const m = p.sessoes[Number(d.sessao)]; let folga = Number(p.folga) || 0;      // minutos a mais por série
+  if (Number(d.real) && m && m.bloco !== 'C') folga = Math.max(0, (Number(d.real) - fixas[Number(d.sessao)] - duracaoReal(m.princ)) / nS(m));
+  p.sessoes.forEach((s, i) => {
+    if (s.bloco === 'C' || (d.so && i !== Number(d.sessao))) return; const fixa = fixas[i], total = () => fixa + duracaoReal(s.princ) + folga * nS(s), P = s.princ, num = l => (String(l.d).match(/\d+/g) || []).map(Number), grande = l => GRANDES.indexOf(EX[l.ex].g) >= 0;
+    const piso = l => { const r = String(l.r).match(/\d+/g) || []; return grande(l) ? (r.length && Math.min(...r.map(Number)) <= 5 && !/\+/.test(l.r) || /\+ 2/.test(l.r) ? 90 : 60) : 45; };
+    const passa = () => total() > meta + .5;
+    if (passa()) P.forEach(l => { if (/ a \d+ s/.test(l.d)) l.d = l.d.replace(/(\d+) a \d+ s/, '$1 s'); });                      // "60 a 90 s" vira "60 s"
+    for (let volta = 0; volta < 8 && passa(); volta++) { let fez = false; for (let k = P.length - 1; k >= 0 && passa(); k--) {   // 15 s por vez, começando pelo fim do treino
+      const l = P[k], v = num(l)[0]; if (!v || /antes/.test(l.d) || P.some(x => x !== l && ehDupla(l.g) && ehDupla(x.g) && numG(x.g) === numG(l.g) && /antes/.test(x.d))) continue;
+      const jun = /fim da volta/.test(l.d) ? P : ehDupla(l.g) ? P.filter(x => ehDupla(x.g) && numG(x.g) === numG(l.g)) : [l], min = Math.max(...jun.map(piso)); if (v <= min) continue;
+      const q = Math.max(min, v - 15); jun.forEach(x => { x.d = x.d.replace(/^\d+/, q); }); fez = true; } if (!fez) break; }
+    const tira = (serve, min) => { for (let volta = 0; volta < 4 && passa(); volta++) { let fez = false; for (let k = P.length - 1; k >= 0 && passa(); k--) {
+      const l = P[k], jun = /fim da volta/.test(l.d) ? P : ehDupla(l.g) ? P.filter(x => ehDupla(x.g) && numG(x.g) === numG(l.g)) : [l]; if (jun[jun.length - 1] !== l || !jun.every(serve) || jun.some(x => x.s <= min || /,/.test(x.r) || /antes/.test(x.d))) continue;
+      jun.forEach(x => { x.s--; }); fez = true; } if (!fez) break; } };
+    tira(l => !grande(l), 2); tira(() => true, 3); tira(() => true, 2);
+    s.fixa = fixa; s.min = Math.round(total());
+  });
+  p.folga = folga; return p;
+}
+/* O que muda, linha por linha, para a direção conferir antes. antes = tempo do treino hoje, já contando a folga */
+function mudancasTempo(plano, d) {
+  const p = planoNoTempo(plano, d), t = l => `${l.s}×${l.r}, descanso ${l.d}`;
+  return p.sessoes.map((s, i) => { const v = plano.sessoes[i]; return s.bloco === 'C' || (d.so && i !== Number(d.sessao)) ? null : { i, nome: s.nome, antes: v.min, min: s.min, passa: s.min > Number(d.meta) + 2, linhas: s.princ.map((l, k) => { const o = v.princ[k]; return t(o) === t(l) && ehDupla(o.g) === ehDupla(l.g) ? null : { ex: l.ex, sep: ehDupla(o.g) && !ehDupla(l.g), s: [o.s, l.s], d: [o.d, l.d] }; }).filter(Boolean) }; }).filter(Boolean);
+}
 function gerarSerie(x) {
   const a = x.anam, motor = x.motor || 3, v1 = motor === 1, c = contexto(a, x.nivel, x.volume, motor, x.num, x.desvio, x.longe);
   const curto = c.breve || a.gosto === 'curto' || dinamico(a);
@@ -959,6 +1008,20 @@ function criarNucleo(io) {
         R.push([al.nome.split(' ')[0], a.freq + 'x', s.situacao, fez || 'sem mudança', ordem(p)].join(' | '));
       }); }); return R; });
     },
+    /* Encaixa a série atual no tempo da pessoa sem trocar exercício. Só a direção aplica, depois de ver a prévia; guarda o que havia para poder desfazer */
+    dirTempo(t, id, serieId, d, era) {
+      direcao(t); return io.trava(() => {
+        const s = ativa(id); if (!s || s.id !== serieId) erro('O treino mudou. Abra a ficha de novo.'); const p = J(s.plano), so = q => q.sessoes.map(x => ({ princ: x.princ, min: x.min, metodo: x.metodo, como: x.como, fixa: x.fixa }));
+        if (JSON.stringify(p.sessoes.map(x => x.princ)) !== era) erro('O treino mudou. Abra a ficha de novo.'); let q;
+        if (d === 'desfazer') { if (!p.antesTempo) erro('Não há ajuste para desfazer.'); q = p; q.antesTempo.s.forEach((x, i) => { delete q.sessoes[i].fixa; Object.assign(q.sessoes[i], x); }); q.folga = q.antesTempo.folga; delete q.antesTempo; }
+        else {
+          const meta = Number(d && d.meta), real = Number(d && d.real) || 0; if (!(meta >= 20 && meta <= 120)) erro('Diga quantos minutos o treino deve ter.'); if (real && !(real >= 15 && real <= 240)) erro('Confira quanto tempo levou.');
+          if (real && !(p.sessoes[Number(d.sessao)] && p.sessoes[Number(d.sessao)].bloco !== 'C')) erro('Diga em qual treino a pessoa levou esse tempo.');
+          q = planoNoTempo(p, { ...d, meta, real }); q.antesTempo = { s: so(p), folga: p.folga || 0 };
+        }
+        io.mudar('Series', s.id, { plano: JSON.stringify(q) }); return true;
+      });
+    },
     dirTrocar(t, serieId, i, k, novo, era) {   // troca um exercício da parte principal ou, com k = 'metab', o metabólico final
       direcao(t); return io.trava(() => {
         const s = io.ler('Series').find(x => x.id === serieId) || erro('Série não encontrada.'), p = J(s.plano);
@@ -967,7 +1030,7 @@ function criarNucleo(io) {
           p.sessoes[i].metab = Object.assign(montarFinal(f, { ...c, manual: true }), { manual: true }); io.mudar('Series', s.id, { plano: JSON.stringify(p) }); return true;
         }
         const l = p.sessoes[i] && p.sessoes[i].princ[k];
-        if (!l || !EX[novo]) erro('Exercício não encontrado.'); if (era && l.ex !== era) erro('O treino mudou. Abra a ficha de novo e repita a troca.'); l.ex = novo; io.mudar('Series', s.id, { plano: JSON.stringify(p) }); return true;
+        if (!l || !EX[novo]) erro('Exercício não encontrado.'); if (era && l.ex !== era) erro('O treino mudou. Abra a ficha de novo e repita a troca.'); l.ex = novo; delete p.antesTempo; io.mudar('Series', s.id, { plano: JSON.stringify(p) }); return true;
       });
     },
     dirLiberar(t, id, conferi) {
