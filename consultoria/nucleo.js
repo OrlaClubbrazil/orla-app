@@ -32,7 +32,7 @@ const ANAM = {
   divisao: [['junto', 'Superior e inferior sempre juntos', 'Todo treino tem um pouco dos dois'], ['separado', 'Um dia só superior, outro só inferior'], ['tanto', 'Tanto faz', 'O Pedro escolhe o melhor para você']],
   menos: [['bracos', 'Braços'], ['ombros', 'Ombros'], ['peito', 'Peito'], ['pernas', 'Pernas'], ['nenhuma', 'Nenhuma, pode treinar tudo']],
   estilo: [['livre', 'Pesos livres', 'Barra, halteres e kettlebell'], ['maquina', 'Máquinas'], ['polia', 'Polias e cabos'], ['corpo', 'Peso do corpo'], ['nenhuma', 'Um pouco de tudo']],
-  pesos: [['barra', 'Barra com anilhas'], ['kettlebell', 'Kettlebell'], ['elastico', 'Elástico ou miniband'], ['fita', 'Fita de suspensão (TRX)'], ['nenhuma', 'Só halteres']],
+  pesos: [['barra', 'Barra com anilhas'], ['kettlebell', 'Kettlebell'], ['elastico', 'Elástico ou miniband'], ['fita', 'Fita de suspensão (TRX)'], ['smith', 'Smith (barra guiada)'], ['bola', 'Bola de pilates'], ['bancolombar', 'Banco de extensão lombar'], ['nenhuma', 'Só halteres']],
   variar: [['igual', 'Repetir e ver a carga subir'], ['tanto', 'Um pouco de cada'], ['varia', 'Variar bastante na semana']],
   carga: [['leve', 'Carga leve', 'Termino sobrando bastante'], ['media', 'Carga moderada', 'Canso no fim, mas ainda faria algumas'], ['pesada', 'Carga pesada', 'Faço exercícios como agachamento, terra ou hip thrust com bastante peso'], ['naosei', 'Ainda não treino ou não sei dizer']],
   impacto: [['sim', 'Faço bem, estou acostumado(a)'], ['pouco', 'Só um pouco', 'Corrida leve tudo bem, saltos não'], ['nao', 'Prefiro sem impacto', 'Não faço, incomoda ou tenho medo de cair']],
@@ -91,21 +91,22 @@ const evitaTxt = a => { const t = String(a.evitarTxt || '').normalize('NFD').rep
 function semente_(s) { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
 
 const EQ_LOCAL = { completa: null, pequena: ['livre', 'halter', 'cardio'] };   // null = tudo
-const TROCA_GRUPO = { supino: ['peito'], peito: ['supino'], pant: [], ombro: ['triceps'], vert: ['remada', 'post'], uni: ['gluteo'], post: ['remada'], gluteo: ['hip'], triceps: ['supino'], biceps: ['remada'], omb: ['post'], terra: ['gluteo'], agach: ['gluteo'], pot: [], core: [], mob: [], ativ: ['core'], calma: [], cardio: [] };
+const TROCA_GRUPO = { supino: ['peito'], peito: ['supino'], pant: [], ombro: ['triceps'], vert: ['remada', 'post'], uni: ['gluteo'], post: ['remada'], gluteo: ['hip'], triceps: ['supino'], biceps: ['remada'], omb: ['post'], terra: ['gluteo'], adut: ['gluteo'], agach: ['gluteo'], pot: [], core: [], mob: [], ativ: ['core'], calma: [], cardio: [] };
 const CARDIO_SUAVE = ['bike', 'eliptico', 'esteira', 'remoergo', 'escada'];
 
+const SEM_BARRA = /^barrafixa|^elevpernas/;      // usam a barra de pendurar, não a barra com anilhas
 function podeUsar(id, c) {
   const e = EX[id]; if (!e) return false;
   if (id === 'kbswing' && !c.manual) return false;
-  const v1 = c.motor === 1; if (v1 ? e.novo : e.fora) return false;                  // motor 1 = séries montadas antes de 29/12/2026
+  const v1 = c.motor === 1; if (e.novo > (c.motor || 3) || (v1 ? e.novo : e.fora)) return false;      // motor 1 = séries montadas antes de 29/12/2026; motor 2 = versão 27; motor 3 = banco grande
   if (!v1 && PESO[id] && (c.pesos || []).indexOf(PESO[id]) < 0) return false;
   if (!v1 && !c.manual && (c.evitar || []).some(x => EVITAR[x] && EVITAR[x].test(id))) return false;
   if (!v1 && !c.manual && (c.evitaTxt || []).some(x => x.test(id))) return false;
   if (c.manso && !c.manual && /^burpee|^agachsalto|^saltocaixa/.test(id)) return false;      // sem impacto para quem volta, já se machucou ou tem dor sem avaliação
   if (!c.manual && (c.semImpacto && IDADE_60.fora.test(id) || c.poucoImpacto && IMPACTO_ALTO.test(id))) return false;
   if (c.idoso && !c.manual && ((c.nivel < 2 && IDADE_60.foraBase.test(id)) || (!c.nivel && /^afundo/.test(id)))) return false;
-  if (!v1 && e.eq2 === 'barra' && c.pesos && c.pesos.indexOf('barra') < 0 && id !== 'barrafixa') return false;
-  if (!v1 && c.local === 'pequena' && e.eq2 === 'barra' && id !== 'barrafixa' && (c.pesos || []).indexOf('barra') >= 0) return e.niv <= c.nivel && !e.evita.some(r => c.limites.indexOf(r) >= 0);
+  if (!v1 && e.eq2 === 'barra' && c.pesos && c.pesos.indexOf('barra') < 0 && !SEM_BARRA.test(id)) return false;
+  if (!v1 && c.local === 'pequena' && e.eq2 === 'barra' && !SEM_BARRA.test(id) && (c.pesos || []).indexOf('barra') >= 0) return e.niv <= c.nivel && !e.evita.some(r => c.limites.indexOf(r) >= 0);
   const eqs = EQ_LOCAL[c.local], pede = PEDE[id];
   if (pede ? !pede.some(x => (c.cardio || CARDIO_PADRAO).indexOf(x) >= 0) : eqs && eqs.indexOf(e.eq2) < 0) return false;
   return e.niv <= c.nivel && !e.evita.some(r => c.limites.indexOf(r) >= 0);
@@ -163,26 +164,26 @@ const estiloDe = id => ({ barra: 'livre', halter: 'livre', maq: 'maquina', polia
 /* Base no material preferido, sempre no mesmo padrão de movimento, e sem repetir na semana quando o aluno gosta de variar */
 function adaptarBase(id, c, us, k) {
   if (c.motor === 1 || !id) return id; const quer = c.estiloAuto && (!c.idoso || c.desvio % 2) ? ['maquina', 'polia', 'halter'] : c.estilo, serve = x => quer.indexOf(EX[x].eq2 === 'halter' ? 'halter' : estiloDe(x)) >= 0 || quer.indexOf(estiloDe(x)) >= 0, fora = quer.length && !serve(id), rep = c.varia && c.semana.indexOf(id) >= 0, outro = c.longe.indexOf(id) >= 0 || (c.desvio > 2 && (k + c.desvio) % 2 === 0); if (!fora && !rep && !outro) return id;
-  const L = Object.keys(EX).filter(x => x !== id && EX[x].g === EX[id].g && !/^lateral|^frontal|^extensora|^pulldown|^pullover/.test(x) && podeUsar(x, c) && us.indexOf(x) < 0 && (!quer.length || serve(x)) && EX[x].niv >= Math.min(c.nivel, 1) - 1), M = L.filter(x => c.semana.indexOf(x) < 0 && c.longe.indexOf(x) < 0), F = M.length ? M : fora ? L : [];
+  const L = Object.keys(EX).filter(x => x !== id && EX[x].g === EX[id].g && !/^lateral|^frontal|^extensora|^pulldown|^pullover/.test(x) && !EX[x].acess && podeUsar(x, c) && us.indexOf(x) < 0 && (!quer.length || serve(x)) && EX[x].niv >= Math.min(c.nivel, 1) - 1), M = L.filter(x => c.semana.indexOf(x) < 0 && c.longe.indexOf(x) < 0), F = M.length ? M : fora ? L : [];
   return F.length ? F[(k + (c.desvio || 0)) % F.length] : id;
 }
 const UNICAS = ['desenv', 'lateral', 'frontal', 'afundo', 'subida'];      // se a base já tem, não repete
 function complementares(tipo, sel, c, k, base, us) {
-  const so = serieOmbro(tipo, c); let fila = (so ? SERIE_OMBRO[tipo] || SERIE_OMBRO.AP : (c.motor === 1 ? COTA : COTA2)[tipo]).slice(); const v1 = c.motor === 1, f = focoDe(tipo, c), out = [], max = (MAX_EX[c.minutos] || MAX_EX[60])[c.nivel] + (c.gostaMuito ? 1 : 0);
-  const bate = (p, id) => p instanceof RegExp ? p.test(id) : EX[id].g === p.slice(1), tem = g => base.some(b => EX[b].g === g);
+  const so = serieOmbro(tipo, c); let fila = (so ? SERIE_OMBRO[tipo] || SERIE_OMBRO.AP : (c.motor === 1 ? COTA : c.motor === 2 ? COTA2 : COTA3)[tipo]).slice(); const v1 = c.motor === 1, f = focoDe(tipo, c), out = [], max = (MAX_EX[c.minutos] || MAX_EX[60])[c.nivel] + (c.gostaMuito ? 1 : 0);
+  const bate = (p, id) => p instanceof RegExp ? p.test(id) : EX[id].g === p.slice(1), tem = g => base.some(b => EX[b].g === g), V = c.motor > 2 ? VAGAS3 : VAGAS;
   if (so && c.ombroMov.indexOf('empurrar') >= 0) fila = fila.filter(v => v !== 'landmine');
   if (k % 2 && !so) fila = fila.map(v => tipo === 'B' ? ({ biceps: 'post', post: 'biceps' }[v] || v) : v);   // braço e ombro posterior se alternam entre as séries
   if (!so && c.minutos === '30' && tipo === 'A') fila = ['desenv', 'mesa', 'press', 'lateral'];
   if (so && c.minutos === '30') fila = ['scaption', 'rotpolia', 'facepull', 'mesa']; else if (f.length) fila.splice(c.minutos === '30' ? 1 : v1 || tipo[0] === 'B' ? 4 : 3, 0, ...f);
   if (c.idoso && c.minutos !== '30') fila.splice(3, 0, tipo[0] === 'B' && tipo !== 'BP' || tipo === 'AQ' ? 'senta' : 'carrega');      // sentar e levantar, e carregar peso: o que mais se parece com o dia a dia
   if (!v1 && c.menos.length) { const tira = [].concat(...c.menos.map(m => MENOS[m])); fila = fila.filter(v => tira.indexOf(v) < 0).concat(tipo[1] === 'Q' || tipo[1] === 'J' || tipo === 'BI' ? ['core', 'mesa', 'pant', 'core'] : tipo[0] === 'A' ? ['core', 'press', 'facepull', 'core'] : ['core', 'vert', 'facepull', 'core']); }
-  fila = fila.filter(v => UNICAS.indexOf(v) < 0 || !base.some(b => bate(VAGAS[v][0], b)));
+  fila = fila.filter(v => UNICAS.indexOf(v) < 0 || !base.some(b => bate(V[v][0], b)));
   if ((tipo === 'A' || tipo === 'AP' || tipo === 'AS') && !so && !tem('supino')) fila.unshift('press');
   if ((tipo === 'B' || tipo === 'BJ' || tipo === 'BI') && !tem('agach')) fila.unshift('agach');
   const pref = sel.comp.map(x => nivelDe(x, c.nivel));
   for (const v of fila) {
     if (base.length + out.length >= max) break;
-    const tenta = v === 'leg' && us.some(i => /^legpress|^hack/.test(i)) ? ['@agach'] : VAGAS[v];
+    const tenta = v === 'leg' && us.some(i => /^legpress|^hack/.test(i)) ? ['@agach'] : V[v];
     for (const p of tenta) {
       let L = Object.keys(EX).filter(id => podeUsar(id, c) && us.indexOf(id) < 0 && bate(p, id)); if (!L.length) continue;
       const q = (k + (c.desvio || 0)) % L.length; L = L.slice(q).concat(L.slice(0, q));
@@ -286,7 +287,7 @@ function partesInicio(bloco, c, prev) {
 }
 /* O nome precisa bater com o treino: quando os exercícios base foram adaptados às respostas, o nome sai deles */
 function nomeSessao(sel, base, n) {
-  if (base.length && base.slice(0, 2).every(id => sel.princ.some(b => nivelDe(b, n) === id))) return sel.nome;
+  if (!base.length || base.slice(0, 2).every(id => sel.princ.some(b => nivelDe(b, n) === id))) return sel.nome;
   const curto = id => EX[id].nome.replace(/ \(.*\)/, '').replace(/ (com|na|no|ao|até|sentada|sentado) .*/, ''), a = curto(base[0]), b = base.slice(1).map(curto).find(x => x !== a); return a + (b ? ' e ' + b.replace(/^./, x => x.toLowerCase()) : '');
 }
 /* Sessão de força (blocos A e B, inteiros ou divididos em superior e inferior) */
@@ -296,7 +297,7 @@ function montarForca(tipo, sel, codMet, c, k) {
   const base = sel.princ.map(b => (c.motor === 1 ? b : TROCA_ROMENO[nivelDe(b, n)] || b)).map((b, i) => { const id = pega(b), x = adaptarBase(id, c, us, k + i); if (x !== id) us[us.indexOf(id)] = x; return x; }).filter(Boolean);
   if (so && tipo === 'AP' || so && tipo === 'AS') for (let i = base.length - 1; i >= 0; i--) if (EX[base[i]].g !== 'supino' && EX[base[i]].g !== 'remada') base.splice(i, 1);      // o desenvolvimento comum sai; a série do ombro cobre
   if (so && c.minutos === '30' && base.length > 2) { const i = base.findIndex(b => EX[b].g === 'terra'); if (i >= 0) base.splice(i, 1); }   // em 30 min a série do ombro toma o lugar do terra
-  const comp = complementares(tipo, sel, c, k, base, us);
+  const comp = complementares(tipo, sel, c, k, base, us); if (c.motor !== 1 && !base.length && comp.length) base.push(comp.shift());      // nenhum exercício base serve para a pessoa: o primeiro complementar assume o lugar
   let org = m.org, pot = null, nota = '';
   if (org === 'contraste') {
     pot = (POTENCIA[EX[base[0]].g] || []).find(p => podeUsar(p, c)) || null;
@@ -319,9 +320,10 @@ function montarForca(tipo, sel, codMet, c, k) {
     let r = L[1], nt = L[3] || '';
     if (org === 'circuito') L[0] = sb;
     if (tipo === 'comp' && org !== 'circuito') L[0] += extra[id] || 0;
-    if (core) { r = { prancha: '20 a 30 s|30 a 40 s|40 a 60 s', pranchalateral: '15 a 20 s cada|20 a 30 s cada|30 a 40 s cada', fazendeiro: '20 a 30 m', deadbug: '6 a 8 cada lado', birddog: '6 a 8 cada lado', pallof: '8 a 10 cada lado', pranchatoque: '6 a 8 cada lado', malauni: '20 a 30 m cada lado', rotacaopolia: '8 a 10 cada lado' }[id]; r = nivelDe(r, n); nt = ''; }
+    if (core) { r = DOSE_CORE[id]; r = nivelDe(r, n); nt = ''; }
     else if (so && tipo === 'comp' && SERIE_OMBRO.dose[id]) { r = SERIE_OMBRO.dose[id]; nt = 'Série do ombro: devagar e sem dor'; }
-    else if (/uni$|^terraunihalter|^afundo|^passada|^bulgaro|^stepup|^coice|^abducao|^lateralpolia|^roscaalternada|^passoelastico/.test(id)) r += ' cada lado';
+    else if (DOSE_FIXA[id]) { r = DOSE_FIXA[id]; nt = ''; }
+    else if (/uni$|^terraunihalter|^afundo|^passada|^bulgaro|^stepup|^coice|^abducao|^lateralpolia|^roscaalternada|^passoelastico/.test(id) || EX[id].lado) r += ' cada lado';
     const dor = c.limites.find(x => ({ joelho: ['agach', 'uni'], lombar: ['terra', 'hip', 'remada'], ombro: ['supino', 'vert', 'triceps', 'remada'], cotovelo: ['remada', 'vert', 'biceps', 'triceps', 'supino'], quadril: ['agach', 'hip', 'terra'], cervical: ['supino', 'vert'] }[x] || []).indexOf(EX[id].g) >= 0);
     if (dor && !/Série do ombro/.test(nt)) nt += (nt ? '. ' : '') + (c.dorLeve ? 'Carga leve, só' : 'Só') + ' na amplitude sem dor (' + rotulo('limites', dor).toLowerCase() + ')';
     return { g, ex: id, s: L[0], r, d: L[2], n: nt };
@@ -348,7 +350,7 @@ function montarForca(tipo, sel, codMet, c, k) {
   } else if (org === 'contraste') {
     base.forEach((id, i) => {
       if (i === 0) { P.push(linha('1A', id, 'base')); P.push({ g: '1B', ex: pot, s: Number(m.pot[0]), r: m.pot[1], d: '120 s', n: 'Rápido e com qualidade' }); P[0].d = '20 s antes do 1B'; }
-      else { const l = linha(String(i + 1), id, 'base'); l.s = enxuto ? 2 : 3; l.r = n === 2 ? '6 a 8' : '8'; if (/uni$|halter$|^bulgaro|^stepup/.test(id) && /cada lado$/.test(linha('', id, 'base').r)) l.r += ' cada lado'; l.d = '90 s'; P.push(l); }
+      else { const l = linha(String(i + 1), id, 'base'); l.s = enxuto ? 2 : 3; l.r = n === 2 ? '6 a 8' : '8'; if ((EX[id].lado || /uni$|halter$|^bulgaro|^stepup/.test(id)) && /cada lado$/.test(linha('', id, 'base').r)) l.r += ' cada lado'; l.d = '90 s'; P.push(l); }
     });
     if (duplas) emDuplas(base.length + 1); else comp.forEach((id, i) => P.push(linha(String(base.length + 1 + i), id, 'comp')));
   } else if (duplas) { base.forEach((id, i) => P.push(linha(String(i + 1), id, 'base'))); emDuplas(base.length + 1); }
@@ -406,7 +408,7 @@ const dinamico = a => a.espera === 'direto' || (a.espera !== 'calma' && (a.objec
 function contexto(a, nivel, volume, motor, num, desvio, longe) {
   const lim = a.objecoes || [], sem = L => (L || []).filter(x => x !== 'nenhuma');
   const c = { nivel, local: a.local || 'completa', cardio: a.cardio, limites: a.limites || [], minutos: String(a.minutos || '60'), suave: cuidadoAlto(a), volume: volume || 0, foco: a.foco || 'geral', dorTipo: dorForte(a) ? 'forte' : a.dorTipo,
-    motor: motor || 2, focos: focosDe(a), menos: menosDe(a), estilo: sem(a.estilo), pesos: a.pesos && a.pesos.length ? a.pesos : undefined, evitar: sem(a.evitar), varia: a.variar === 'varia', semana: [], seguro: lim.some(o => o === 'inseguranca' || o === 'aparelhos') };
+    motor: motor || 3, focos: focosDe(a), menos: menosDe(a), estilo: sem(a.estilo), pesos: a.pesos && a.pesos.length ? a.pesos : undefined, evitar: sem(a.evitar), varia: a.variar === 'varia', semana: [], seguro: lim.some(o => o === 'inseguranca' || o === 'aparelhos') };
   c.ombro = c.limites.indexOf('ombro') >= 0 && !dorForte(a); c.ombroMov = a.ombroMov || [];
   if (a.gosto === 'curto') c.minutos = { 75: '60', 60: '45' }[c.minutos] || '30';      // não gosta de treinar: sessão um degrau mais curta e mais densa
   // Descansos (regra do Pedro, 28/12/2026): pouco tempo pesa mais que o objetivo, então a pausa é curta. Pausa longa só para quem busca hipertrofia, tem tempo e disse que prefere assim.
@@ -518,10 +520,10 @@ function gerarUnica(x, outros, antes) {
    outros: [{ nome, plano }] */
 const LIMITE_IGUAL = .8;
 function conferirPlano(p, a, outros) {
-  const L = [], c = contexto(a, p.nivel, 0, 2, p.num), nm = id => EX[id].nome, junta = o => [...new Set(o)].map(nm).join(', '), S = p.sessoes || [], ids = [].concat(...S.map(s => s.princ.map(l => l.ex).concat(s.metab.itens.map(x => x[0])))).filter(id => EX[id]), acha = f => ids.filter(f);
+  const L = [], c = contexto(a, p.nivel, 0, 3, p.num), nm = id => EX[id].nome, junta = o => [...new Set(o)].map(nm).join(', '), S = p.sessoes || [], ids = [].concat(...S.map(s => s.princ.map(l => l.ex).concat(s.metab.itens.map(x => x[0])))).filter(id => EX[id]), acha = f => ids.filter(f);
   outros.map(o => ({ o, v: emComum(p, o.plano) })).filter(x => x.v >= LIMITE_IGUAL).sort((x, y) => y.v - x.v).slice(0, 2).forEach(x => L.push({ n: 'alto', t: (x.v > .99 ? 'Mesmos exercícios do treino de ' : 'Quase igual ao treino de ') + x.o.nome + ': ' + Math.round(x.v * 100) + '% dos exercícios em comum' }));
   if (!L.length) { const o = outros.find(x => treinoIgual(p, x.plano) > .85); if (o) L.push({ n: 'alto', t: 'Um dos treinos é quase igual a um treino de ' + o.nome }); }
-  if (c.idoso && p.motor !== 2) L.push({ n: 'alto', t: a.idade + ' anos e ainda sem condicionamento: este treino foi montado antes de o app considerar isso' });
+  if (c.idoso && !(p.motor > 1)) L.push({ n: 'alto', t: a.idade + ' anos e ainda sem condicionamento: este treino foi montado antes de o app considerar isso' });
   const por = (f, n, t) => { const q = acha(f); if (q.length) L.push({ n, t: t + ': ' + junta(q) }); };
   if (c.semImpacto || c.poucoImpacto) por(id => (c.semImpacto ? IDADE_60.fora : IMPACTO_ALTO).test(id), 'alto', a.impacto && a.impacto !== 'sim' ? 'Impacto, e a pessoa prefere evitar' : 'Impacto para ' + a.idade + ' anos, ainda sem condicionamento');
   c.limites.forEach(r => por(id => EX[id].evita.indexOf(r) >= 0, 'alto', 'Não combina com a queixa em ' + rotulo('limites', r).toLowerCase()));
@@ -561,7 +563,7 @@ function porQue(a, c, rod, sess, met) {
   sem(a.objecoes).forEach(o => p(rotulo('objecoes', o), ob[o])); return L;
 }
 function gerarSerie(x) {
-  const a = x.anam, motor = x.motor || 2, v1 = motor === 1, c = contexto(a, x.nivel, x.volume, motor, x.num, x.desvio, x.longe);
+  const a = x.anam, motor = x.motor || 3, v1 = motor === 1, c = contexto(a, x.nivel, x.volume, motor, x.num, x.desvio, x.longe);
   const curto = c.breve || a.gosto === 'curto' || dinamico(a);
   const gasto = a.objetivo === 'emagrecer' || a.objetivo === 'condic', seed = semente_(x.id) + (v1 ? 0 : (x.desvio || 0) * 7), k = x.giro || 0;
   const todos = curto ? (v1 ? ORDEM_CURTO : ORDEM_CURTO2)[c.nivel] : (v1 ? ORDEM_METODOS : ORDEM_METODOS2)[c.nivel][gasto ? 'gasto' : 'padrao'];   // ondas e cluster pedem descanso longo: só com 1 hora ou mais
@@ -576,7 +578,7 @@ function gerarSerie(x) {
   // Primeira série de iniciante ou de quem tem insegurança: máquinas primeiro
   const maquinas = c.local === 'completa' && (c.nivel === 0 || (a.objecoes || []).some(o => o === 'inseguranca' || o === 'aparelhos'));
   if (!v1 && !c.estilo.length && c.local === 'completa' && c.primeira && c.seguro) { c.estilo = ['maquina', 'polia']; c.estiloAuto = true; }      // insegurança: só a primeira série puxa para máquinas e polias
-  const sel = (b, d) => { if (!v1) return SELECOES[b][(seed + k * 5 + d) % SELECOES[b].length]; const L = SELECOES[b].slice(0, 8); return L[((maquinas ? 1 : seed) + k * 3 + d) % L.length]   /* passo 3 em 8: não repete seleção em meses seguidos */; };
+  const sel = (b, d) => { if (motor > 2) return SELECOES[b][(seed + k * 7 + d) % SELECOES[b].length]; if (!v1) return SELECOES[b][(seed + k * 5 + d) % 12]; const L = SELECOES[b].slice(0, 8); return L[((maquinas ? 1 : seed) + k * 3 + d) % L.length]   /* passo 3 em 8: não repete seleção em meses seguidos */; };
   const modC = d => modeloC(c, seed + k * 5 + d);
   const f = Number(a.freq) || 3, rod = rodizio(a);
   // meta por sessão = meta da semana dividida pelas vezes que o bloco aparece nela
@@ -589,7 +591,7 @@ function gerarSerie(x) {
     const t = montarForca(b, sel(b, d), i % 4 > 1 ? met2 : met, c, seed + k * 3 + d + pos); if (!v1) c.semana = c.semana.concat(t.princ.map(l => l.ex)); return t;
   });
   aplicarTeto(sess, f, a, c.nivel); sess.forEach(s => { delete s.base_; delete s.extra_; });
-  return { num: x.num, nivel: c.nivel, metodo: met, metodoNome: METODOS[met].nome + (met2 !== met && rod.filter(b => b !== 'C').length > 2 ? ' e ' + METODOS[met2].nome.toLowerCase() : ''), como: METODOS[met].como, freq: f, sessoes: sess, ...(v1 ? {} : { motor: 2, desvio: x.desvio || 0, ...(x.longe ? { longe: x.longe } : {}), porque: porQue(a, c, rod, sess, met) }) };
+  return { num: x.num, nivel: c.nivel, metodo: met, metodoNome: METODOS[met].nome + (met2 !== met && rod.filter(b => b !== 'C').length > 2 ? ' e ' + METODOS[met2].nome.toLowerCase() : ''), como: METODOS[met].como, freq: f, sessoes: sess, ...(v1 ? {} : { motor, desvio: x.desvio || 0, ...(x.longe ? { longe: x.longe } : {}), porque: porQue(a, c, rod, sess, met) }) };
 }
 /* Lista completa do banco (para a direção consultar) */
 function listarBanco(filtro) {
@@ -602,7 +604,7 @@ function listarBanco(filtro) {
   return L;
 }
 function abrirDoBanco(cod) {
-  const [s, nv, m] = cod.split('-'), c = { nivel: NIV_COD.indexOf(nv), local: 'completa', limites: [], minutos: '60', suave: false, foco: 'geral', cardio: ANAM.cardio.map(x => x[0]), manual: true, motor: 2, longe: [], desvio: 0, focos: [], menos: [], estilo: [], evitar: [], semana: [], pesos: ['barra', 'kettlebell', 'elastico', 'fita'] };
+  const [s, nv, m] = cod.split('-'), c = { nivel: NIV_COD.indexOf(nv), local: 'completa', limites: [], minutos: '60', suave: false, foco: 'geral', cardio: ANAM.cardio.map(x => x[0]), manual: true, motor: 3, longe: [], desvio: 0, focos: [], menos: [], estilo: [], evitar: [], semana: [], pesos: ANAM.pesos.map(x => x[0]) };
   if (s[0] === 'C') return montarC(MODELOS_C.find(x => x.id === s), c, Number(s.slice(1)));
   const t = s.replace(/\d+/, '');
   const r = montarForca(t, SELECOES[t].find(x => x.id === s), m, c, Number(s.slice(t.length)) + (METODOS[m] ? Object.keys(METODOS).indexOf(m) : 0));
