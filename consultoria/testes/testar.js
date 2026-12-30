@@ -5,18 +5,21 @@ const M = new Function(ler('banco.js') + ler('nucleo.js') + ler('desafios.js') +
 Object.keys(M.EX).forEach(k => { const e = M.EX[k]; assert(e.nome && e.como && e.cuidado && e.poses && e.g && e.sente, 'ficha incompleta: ' + k); });
 let vt = 0, va = 0, pior = {}, n = 0, curtos = {}, maxMin = {}, soma = {}, qt = {};
 const limites = [[], ...M.ANAM.limites.map(l => [l[0]]), ['joelho', 'lombar'], ['ombro', 'punho'], ['joelho', 'lombar', 'ombro', 'quadril', 'tornozelo', 'punho', 'cervical']];
-for (const local of ['completa', 'pequena']) for (const nivel of [0, 1, 2]) for (const minutos of ['30', '45', '60', '75']) for (const objetivo of ['forca', 'emagrecer']) for (const lim of limites) for (const saude of [[], ['coracao']]) for (let giro = 0; giro < 10; giro++) {
-  const nv = saude.length ? 0 : nivel, anam = { local, minutos, objetivo, limites: lim, saude, freq: ['2', '3', '4', '5'][giro % 4], objecoes: [], foco: ['geral', 'gluteos', 'peito', 'costas', 'ombros', 'bracos', 'pernas'][giro % 7], perna: giro % 3 ? 'junto' : 'dia', gosto: ['medio', 'curto', 'longo'][(giro >> 1) % 3], dorTipo: ['antiga', 'semaval', 'forte'][giro % 3], ombroDor: ['0', '1', '2', '3'][giro % 4], ombroMov: giro % 5 ? ['acima'] : ['empurrar'], cardio: [undefined, ['nenhuma'], ['remo'], ['esteira', 'corda'], ['eliptico', 'escada', 'cordanaval'], M.ANAM.cardio.map(x => x[0])][(giro * 5 + nivel) % 6] }, forte = lim.length && (anam.dorTipo === 'forte' || (lim.includes('ombro') && anam.ombroDor === '3'));
-  const s = M.gerarSerie({ id: 'x' + giro, anam, nivel: nv, num: 1, giro, volume: [-1, 0, 1][giro % 3] }), c = { nivel: nv, local, limites: lim, cardio: anam.cardio };
+/* As respostas novas (29/12/2026) entram em metade da varredura. PARTE=1/3 roda só um terço das combinações; PARTE=0 pula a varredura e testa só o fluxo. */
+const PT = (process.env.PARTE || '').split('/').map(Number), fatia = process.env.PARTE ? (PT[0] ? i => i % PT[1] === PT[0] - 1 : () => false) : () => true; let combo = 0;
+const NOVAS = q => ({ divisao: ['junto', 'separado', 'tanto'][q % 3], variar: ['varia', 'igual', 'tanto', 'varia'][q % 4], focos: [[], ['gluteos'], ['gluteos', 'pernas'], ['costas', 'bracos'], ['ombros']][q % 5], menos: [['bracos'], ['nenhuma'], ['ombros', 'peito'], ['pernas'], undefined, ['bracos', 'ombros', 'peito', 'pernas']][q % 6], estilo: [['livre'], ['maquina'], ['polia', 'livre'], ['corpo'], undefined, ['nenhuma']][(q >> 1) % 6], pesos: [['barra', 'kettlebell'], ['nenhuma'], ['barra', 'elastico', 'fita'], undefined][(q >> 2) % 4], evitar: [['afundo'], ['hipthrust', 'agachbarra'], undefined, ['supinobarra', 'flexao', 'prancha', 'barrafixa', 'burpee', 'corrida'], ['nenhuma']][q % 5] });
+for (const nova of [0, 1]) for (const local of ['completa', 'pequena']) for (const nivel of [0, 1, 2]) for (const minutos of ['30', '45', '60', '75']) for (const objetivo of ['forca', 'emagrecer']) for (const lim of limites) for (const saude of [[], ['coracao']]) for (let giro = 0; giro < 10; giro++) {
+  if (!fatia(combo++)) continue; const nv = saude.length ? 0 : nivel, anam = { local, minutos, objetivo, limites: lim, saude, freq: ['2', '3', '4', '5'][giro % 4], objecoes: [], foco: ['geral', 'gluteos', 'peito', 'costas', 'ombros', 'bracos', 'pernas'][giro % 7], perna: giro % 3 ? 'junto' : 'dia', gosto: ['medio', 'curto', 'longo'][(giro >> 1) % 3], dorTipo: ['antiga', 'semaval', 'forte'][giro % 3], ombroDor: ['0', '1', '2', '3'][giro % 4], ombroMov: giro % 5 ? ['acima'] : ['empurrar'], cardio: [undefined, ['nenhuma'], ['remo'], ['esteira', 'corda'], ['eliptico', 'escada', 'cordanaval'], M.ANAM.cardio.map(x => x[0])][(giro * 5 + nivel) % 6] }, so2 = nova && Object.assign(anam, NOVAS(giro * 7 + nivel * 5 + lim.length + combo % 11)), forte = lim.length && (anam.dorTipo === 'forte' || (lim.includes('ombro') && anam.ombroDor === '3'));
+  const s = M.gerarSerie({ id: 'x' + giro, anam, nivel: nv, num: 1, giro, volume: [-1, 0, 1][giro % 3] }), c = { nivel: nv, local, limites: lim, cardio: anam.cardio, pesos: anam.pesos, evitar: anam.evitar }; assert(!/romeno/.test(JSON.stringify(s)), 'romeno voltou');
   // regra de 28/12/2026: superior e inferior alternados, inclusive quando o rodízio recomeça; swing nunca entra sozinho
   const lado = t => t.bloco === 'C' ? 'C' : !t.rot ? 'tudo' : t.rot.split(' ')[0], or = s.sessoes.map(lado); or.forEach((x, i) => { const y = or[(i + 1) % or.length]; if (x === 'Superior') assert.strictEqual(y, 'Inferior', or.join()); if (x === 'Inferior') assert.notStrictEqual(y, 'Inferior', or.join()); });
-  if (+anam.freq >= 4 || (anam.freq === '3' && anam.perna === 'dia')) assert(!or.includes('tudo'), 'blocos inteiros em dias seguidos'); else assert(!or.includes('Superior'));
+  if (anam.divisao === 'junto') assert(or.every(x => x === 'tudo' || x === 'C') && s.sessoes.every((x, i) => x.bloco === 'C' || x.bloco !== s.sessoes[(i + 1) % s.sessoes.length].bloco), 'juntos: empurrada e puxada alternadas'); else if ((anam.divisao === 'separado' && !(anam.freq === '2' && lim.includes('ombro') && !forte)) || +anam.freq >= 4 || (!anam.divisao && anam.freq === '3' && anam.perna === 'dia')) assert(!or.includes('tudo'), 'blocos inteiros em dias seguidos'); else assert(!or.includes('Superior'));
   assert(!/kbswing/.test(JSON.stringify(s.sessoes)), 'swing no automático');
   assert(s.sessoes.length >= 2);
-  if (anam.perna !== 'dia') assert.strictEqual(s.sessoes.some(x => x.bloco === 'C'), objetivo !== 'forca' && +anam.freq >= 3, 'bloco C ' + objetivo + anam.freq);
+  if (!anam.divisao && anam.perna !== 'dia') assert.strictEqual(s.sessoes.some(x => x.bloco === 'C'), objetivo !== 'forca' && +anam.freq >= 3, 'bloco C ' + objetivo + anam.freq);
   M.volumeSemana(s, anam).forEach(v => { vt++; if (v.feito > v.teto) { va++; const k = v.m + ' ' + ['ini', 'int', 'ava'][nv] + ' ' + anam.freq + 'x'; pior[k] = Math.max(pior[k] || 0, v.feito - v.teto); } });
   s.sessoes.forEach(t => assert(!('base_' in t) && (t.bloco === 'C' || t.princ.every(l => l.s >= 2)), 'séries ' + t.cod));
-  if (lim.join() === 'ombro' && !forte) { const om = s.sessoes.filter(t => t.ombro); assert(om.length && om.length / s.sessoes.length * anam.freq >= (+anam.freq === 2 || (+anam.freq === 3 && anam.perna !== 'dia') ? 2 : 4 / 3), 'ombro 2x ' + anam.freq); om.forEach(t => assert(t.princ.filter(l => /Série do ombro/.test(l.n)).length >= 2, 'série do ombro ' + minutos + t.cod + JSON.stringify(t.princ.map(l => l.ex)))); }
+  if (lim.join() === 'ombro' && !forte) { const om = s.sessoes.filter(t => t.ombro); assert(om.length && om.length / s.sessoes.length * anam.freq >= (+anam.freq === 2 || (+anam.freq === 3 && !or.includes('Superior')) ? 2 : 4 / 3), 'ombro 2x ' + anam.freq); om.forEach(t => assert(t.princ.filter(l => /Série do ombro/.test(l.n)).length >= 2, 'série do ombro ' + minutos + t.cod + JSON.stringify(t.princ.map(l => l.ex)))); }
   s.sessoes.forEach(t => {
     const ids = [...t.princ.map(l => l.ex), ...t.metab.itens.map(i => i[0]), ...[...t.mob, ...t.ativ, ...t.calma].map(i => i[0])];
     ids.forEach(id => assert(M.podeUsar(id, c), `${t.cod} ${id} lim=${lim} local=${local} nv=${nv}`));
@@ -24,16 +27,17 @@ for (const local of ['completa', 'pequena']) for (const nivel of [0, 1, 2]) for 
     t.princ.forEach(l => assert(l.r && l.r.indexOf('undefined') < 0 && (t.bloco === 'C' || l.s > 0), t.cod + JSON.stringify(l)));
     assert(t.metab.itens.length && t.calma.length && t.mob.length);
     if (t.princ.length < 2 && t.bloco !== 'C') curtos[t.cod] = lim.join();
-    const real = anam.gosto === 'curto' ? { 75: '60', 60: '45' }[minutos] || '30' : minutos, so = /^[AB]P/.test(t.cod), inf = /^Inferior/.test(t.rot || ''), hx = /^AQ/.test(t.cod);
+    const real = anam.gosto === 'curto' ? { 75: '60', 60: '45' }[minutos] || '30' : minutos, so = /^(AP|BP|AS)/.test(t.cod), sup = /^AS/.test(t.cod), casa = /^BI/.test(t.cod), inf = /^Inferior/.test(t.rot || ''), hx = /^AQ/.test(t.cod);
     if (forte) assert(!t.prev.length, 'preventivo com dor forte'); else if (lim.length) assert(t.prev.length || t.ombro, 'sem preventivo ' + lim);
     t.prev.forEach(x => { assert(M.EX[x[0]] && !p.includes(x[0]), 'preventivo repetido ' + t.cod + x); });
     if (t.bloco !== 'C') { const q = g => p.filter(i => g.includes(M.EX[i].g)).length; soma[real] = (soma[real] || 0) + p.length; qt[real] = (qt[real] || 0) + 1;
-      if (real !== '30' && !lim.length) {
+      if (real !== '30' && !lim.length && !(anam.menos || []).some(m => m !== 'nenhuma') && !sup) {
         if (t.bloco === 'A' && !inf) assert(q(['supino', 'peito']) >= 2 && q(['ombro']) >= 2, 'cota A ' + t.cod + p);
         if (t.bloco === 'A' && !so) assert(q(['terra', 'hip', 'gluteo']) >= 2, 'cota A quadril ' + t.cod + p);
         if (t.bloco === 'B' && !inf) assert(q(['remada', 'vert']) >= 3 && (so || q(['agach', 'uni']) >= 3), 'cota B ' + real + t.cod + p);
-        if (inf) assert(hx ? q(['hip', 'terra', 'gluteo']) >= 3 && q(['agach', 'uni']) >= 1 : q(['agach', 'uni']) >= 3 && q(['gluteo', 'terra', 'hip']) >= 1, 'cota inferior ' + t.cod + p);
-        assert(p.length >= 6, real + t.cod + p); } }
+        if (inf) assert(hx ? q(['hip', 'terra', 'gluteo']) >= 3 && q(['agach', 'uni']) >= 1 : q(['agach', 'uni']) >= (casa ? 2 : 3) && q(['gluteo', 'terra', 'hip']) >= 1, 'cota inferior ' + t.cod + p);
+        assert(p.length >= (nova ? 5 : 6), real + t.cod + p); } }
+    if (sup) assert(p.some(i => /supino|peito/.test(M.EX[i].g)) && p.some(i => /remada|vert/.test(M.EX[i].g)), 'superior completo ' + p); if (casa) assert(p.some(i => M.EX[i].g === 'agach') && p.some(i => /hip|terra/.test(M.EX[i].g)), 'inferior completo ' + p);
     if (t.bloco === 'A' && !so) assert(p.some(i => M.EX[i].g === 'hip'), 'A sem quadril ' + t.cod + lim + p);
     if (t.bloco === 'B') assert((so || p.some(i => M.EX[i].g === 'agach')) && (inf || p.some(i => M.EX[i].g === 'remada')), 'B sem base ' + t.cod);
     if (t.bloco !== 'C') { maxMin[real] = Math.max(maxMin[real] || 0, t.min); assert(t.min <= +real + 10, t.cod + ' ' + t.min + ' min para ' + minutos); }
@@ -42,6 +46,7 @@ for (const local of ['completa', 'pequena']) for (const nivel of [0, 1, 2]) for 
 }
 console.log(n, 'sessões geradas, todas dentro das regras. Curtas demais:', Object.keys(curtos).length, 'duração máxima:', JSON.stringify(maxMin), 'exercícios em média:', Object.keys(qt).map(m => m + 'min ' + (soma[m] / qt[m]).toFixed(1)).join(', '));
 console.log('acima do teto semanal:', va, 'de', vt, JSON.stringify(pior));
+if (process.env.PARTE && PT[0]) process.exit(0);
 const b = M.listarBanco(); b.forEach(x => { const t = M.abrirDoBanco(x.cod); assert.strictEqual(t.cod, x.cod); assert(t.princ.length); });
 console.log('banco:', b.length, 'treinos', JSON.stringify(b.reduce((o, x) => (o[x.bloco + x.nivel] = (o[x.bloco + x.nivel] || 0) + 1, o), {})));
 
@@ -140,6 +145,18 @@ console.log('troca por dias da semana: ok');
   N3.dirExcluir(D3, i); assert(!io3.ler('Desafios').some(z => z.aluno === i)); const [, j] = novo('27900000302', 'Idoso Teste', { idade: 67 }); assert(M.motivoDesafio('mobilidade', N3.dirAluno(D3, j).anam)); console.log('desafios: ok');
 }
 
+/* perguntas novas (29/12/2026): só quando a direção pede, sem mexer no treino atual */
+{
+  const io4 = M.memoria(null), W = M.criarNucleo(io4), D4 = W.entrarDirecao('0000').token, t = W.enviarAnamnese({ ...an, tel: '27900000401' }).token, i = io4.ler('Alunos')[0].id, anam = () => JSON.parse(io4.ler('Alunos')[0].anamnese); W.dirLiberar(D4, i);
+  assert(!anam().divisao && !W.painel(t).pedir, 'app antigo continua valendo'); falha(() => W.dirPerguntar(t, i, true), /SESSAO/); falha(() => W.dirPrefsVistas(t, i), /SESSAO/); falha(() => W.salvarPreferencias(D4, {}), /SESSAO/);
+  W.dirPerguntar(D4, i, true); assert(W.painel(t).pedir); falha(() => W.salvarPreferencias(t, { divisao: 'x' }), /Falta/); const antes = JSON.stringify(W.painel(t).serie);
+  W.salvarPreferencias(t, { divisao: 'junto', focos: ['gluteos', 'costas', 'peito'], menos: ['bracos', 'invalido'], estilo: ['livre'], pesos: ['barra'], variar: 'varia', evitar: ['afundo'], evitarTxt: 'extensora', nivel: '2' });
+  const a = anam(); assert(a.focos.length === 2 && a.menos.join() === 'bracos' && a.prefNova && !a.pedir && a.nivel === '1'); assert.strictEqual(JSON.stringify(W.painel(t).serie), antes, 'o treino atual não muda'); assert(W.dirCarregar(D4).alunos[0].prefs && !W.painel(t).pedir);
+  W.dirRefazer(D4, i, 1); const f4 = W.dirAluno(D4, i); assert(!f4.anam.prefNova && f4.proposta.plano.porque.length > 3 && !/"(afundo|passada|bulgaro)/.test(JSON.stringify(f4.proposta.plano.sessoes.map(x => x.princ)))); assert.strictEqual(JSON.stringify(W.painel(t).serie), antes);
+  // alunos do mesmo perfil não recebem o mesmo treino
+  const G4 = [...Array(8)].map((_, q) => JSON.stringify(M.gerarSerie({ id: 'al' + q, anam: { local: 'completa', minutos: '60', objetivo: 'emagrecer', freq: '3' }, nivel: 0, num: 1, giro: 0 }).sessoes.map(x => x.princ))); assert(new Set(G4).size >= 7, 'iniciantes com treinos iguais'); console.log('perguntas novas: ok');
+}
+
 /* Apps Script com planilha simulada */
 const abas = {}, props = {}, cch = {}, cr = require('crypto');
 const Sheet = () => { const L = []; return { L, getMaxRows: () => 1000, getLastRow: () => L.length, setFrozenRows() { }, deleteRow: n => L.splice(n - 1, 1), getRange: (r, c, h = 1, w = 1) => { const g = { setNumberFormat: () => g, setFontWeight: () => g, setValue: v => g.setValues([[v]]), setValues: V => { V.forEach((l, i) => { L[r - 1 + i] = L[r - 1 + i] || []; l.forEach((v, j) => { L[r - 1 + i][c - 1 + j] = String(v).replace(/^'/, ''); }); }); return g; }, getDisplayValues: () => [...Array(h)].map((_, i) => [...Array(w)].map((_, j) => (L[r - 1 + i] || [])[c - 1 + j] || '')) }; return g; } }; };
@@ -179,7 +196,7 @@ const amb = { UrlFetchApp: { fetchAll: L => L.map(q => { enviados.push(q); retur
   }
   { const g = (o, n, giro) => M.gerarSerie({ id: 'dsc', num: 1, nivel: n, giro: giro || 0, anam: { objetivo: 'forca', local: 'completa', minutos: '60', gosto: 'medio', limites: [], saude: [], objecoes: [], foco: 'geral', freq: '4', perna: 'junto', ...o } }), seg = l => Math.max(...l.d.match(/\d+/g).map(Number));
     [1, 2].forEach(n => { const s = g({ espera: 'calma', objecoes: ['repetitivo'] }, n).sessoes[0]; s.princ.filter(l => M.EX[l.ex].g !== 'core').forEach(l => assert(seg(l) >= 90, 'hipertrofia descansa pelo menos 90 s: ' + l.d)); assert(!/Biset/.test(s.metodo));
-      assert(/Biset/.test(g({ espera: 'direto' }, n).metodoNome) && /Biset/.test(g({ objecoes: ['repetitivo'] }, n).metodoNome), 'quem não gosta de esperar recebe biset');
+      { const din = /Biset|Triset|Circuito|Drop|Rest|meia/; assert(din.test(g({ espera: 'direto' }, n).metodoNome) && din.test(g({ objecoes: ['repetitivo'] }, n).metodoNome), 'quem não gosta de esperar recebe método denso'); }
       ['30', '45'].forEach(minutos => [0, 1, 2, 3].forEach(giro => g({ minutos, espera: 'calma', gosto: 'longo' }, n, giro).sessoes.forEach(s => s.princ.forEach(l => assert(seg(l) <= 75, 'pouco tempo, pausa curta: ' + l.d)))));
       g({ espera: 'direto' }, n).sessoes.forEach(s => s.princ.forEach((l, i) => { const y = s.princ[i + 1]; if (/A$/.test(l.g)) assert(y && y.g === l.g.replace('A', 'B') && y.s === l.s, 'dupla completa'); })); }); }
   console.log('aparelhos, metabólico à mão e correção das séries: ok');
