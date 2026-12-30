@@ -70,7 +70,7 @@ function alertasAnamnese(a) {
   if (dorForte(a)) L.push({ n: 'alto', t: 'Dor forte, recente ou piorando: oriente avaliação médica ou de fisioterapia antes de liberar' });
   if ((a.limites || []).length && a.dorTipo === 'semaval') L.push({ n: 'medio', t: 'Dor nunca avaliada: os preventivos entram leves; sugira uma avaliação' });
   if (a.idade && a.idade < 18) L.push({ n: 'alto', t: 'Menor de 18 anos: precisa do responsável' });
-  if (a.idade >= 60 && !a.carga) L.push({ n: 'medio', t: a.idade + ' anos: ainda não contou que carga usa nem se faz impacto. Toque em "Pedir ao aluno"' });
+  if (a.idade >= 60 && !a.carga) L.push({ n: 'medio', t: a.idade + ' anos: ainda não contou que carga usa nem se faz impacto. Marque em "Preferências e condicionamento"' });
   if (a.carga === 'leve' && nivelSeguro(a) > 0) L.push({ n: 'medio', t: 'Marcou ' + NIVEIS[a.nivel].toLowerCase() + ', mas treina com carga leve' });
   if (a.evitarTxt) L.push({ n: 'medio', t: 'Pediu para evitar: ' + a.evitarTxt + (evitaTxt(a).length ? '. O app reconheceu e tirou das séries novas' : '. O app não reconheceu esse exercício; confira você') });
   if (nivelSeguro(a) < Number(a.nivel)) L.push({ n: 'medio', t: 'Marcou ' + NIVEIS[a.nivel].toLowerCase() + ', mas o histórico indica ' + NIVEIS[nivelSeguro(a)].toLowerCase() });
@@ -926,6 +926,13 @@ function criarNucleo(io) {
     /* Perguntas novas para quem já é aluno: só aparecem quando a direção pede. A resposta fica guardada e não muda o treino atual; vale para a próxima série que a direção montar. */
     dirPerguntar(t, id, sim) { direcao(t); return io.trava(() => { const al = alunoPor(id) || erro('Aluno não encontrado.'), a = J(al.anamnese); if (sim) a.pedir = true; else delete a.pedir; io.mudar('Alunos', id, { anamnese: JSON.stringify(a) }); return true; }); },
     dirPrefsVistas(t, id) { direcao(t); return io.trava(() => { const al = alunoPor(id) || erro('Aluno não encontrado.'), a = J(al.anamnese); delete a.prefNova; io.mudar('Alunos', id, { anamnese: JSON.stringify(a) }); return true; }); },
+    /* A direção preenche pelo aluno (Pedro, 30/12/2026). Lista vazia apaga a resposta; o treino atual não muda */
+    dirPreferencias(t, id, d) {
+      direcao(t); d = d || {}; return io.trava(() => {
+        const al = alunoPor(id) || erro('Aluno não encontrado.'), a = J(al.anamnese); ['menos', 'estilo', 'pesos', 'evitar'].forEach(k => { if (Array.isArray(d[k]) && !d[k].length) delete a[k]; });
+        Object.assign(a, prefs(d), { evitarTxt: txt(d.evitarTxt, 300) }); delete a.pedir; delete a.prefNova; io.mudar('Alunos', id, { anamnese: JSON.stringify(a) }); return true;
+      });
+    },
     salvarPreferencias(t, d) {
       const al = doAluno(t), p = prefs(d || {}); if (!p.divisao) erro('Falta responder como você prefere dividir o treino.');
       return io.trava(() => { const a = Object.assign(J(alunoPor(al.id).anamnese), p, { evitarTxt: txt((d || {}).evitarTxt, 300), prefNova: true }); delete a.pedir; io.mudar('Alunos', al.id, { anamnese: JSON.stringify(a) }); return true; });
@@ -950,7 +957,7 @@ function criarNucleo(io) {
         R.push([al.nome.split(' ')[0], a.freq + 'x', s.situacao, fez || 'sem mudança', ordem(p)].join(' | '));
       }); }); return R; });
     },
-    dirTrocar(t, serieId, i, k, novo) {   // troca um exercício da parte principal ou, com k = 'metab', o metabólico final
+    dirTrocar(t, serieId, i, k, novo, era) {   // troca um exercício da parte principal ou, com k = 'metab', o metabólico final
       direcao(t); return io.trava(() => {
         const s = io.ler('Series').find(x => x.id === serieId) || erro('Série não encontrada.'), p = J(s.plano);
         if (k === 'metab') {
@@ -958,7 +965,7 @@ function criarNucleo(io) {
           p.sessoes[i].metab = Object.assign(montarFinal(f, { ...c, manual: true }), { manual: true }); io.mudar('Series', s.id, { plano: JSON.stringify(p) }); return true;
         }
         const l = p.sessoes[i] && p.sessoes[i].princ[k];
-        if (!l || !EX[novo]) erro('Exercício não encontrado.'); l.ex = novo; io.mudar('Series', s.id, { plano: JSON.stringify(p) }); return true;
+        if (!l || !EX[novo]) erro('Exercício não encontrado.'); if (era && l.ex !== era) erro('O treino mudou. Abra a ficha de novo e repita a troca.'); l.ex = novo; io.mudar('Series', s.id, { plano: JSON.stringify(p) }); return true;
       });
     },
     dirLiberar(t, id, conferi) {
