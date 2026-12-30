@@ -258,15 +258,24 @@ function folhaConcluir(i, A, total, limpar) {
   folha(`<h3>Como foi o treino?</h3>${parcial ? `<p class="comoe">Você marcou ${A.f.length} de ${total} exercícios. Fica no histórico como parcial e não conta para a próxima série. Se fez tudo, volte e marque.</p>` : ''}
     <p style="margin:0 0 6px;font-weight:600">Esforço</p>${chips('ce', [['leve', 'Leve'], ['certo', 'Na medida'], ['pesado', 'Pesado demais']])}
     <p style="margin:14px 0 6px;font-weight:600">Sentiu alguma dor?</p>${chips('cd', [['nao', 'Não'], ...ANAM.limites, ['outra', 'Outra']])}<div id="cdm"></div>
+    <p style="margin:14px 0 6px;font-weight:600">Foto do treino (opcional)</p><div id="cft"></div>
     <label class="field" style="margin-top:14px"><span>Comentário (opcional)</span><textarea id="cc" maxlength="300"></textarea></label><div class="msg" id="cm"></div><div class="row"><button class="btn out" id="cv">Voltar</button><button class="btn" id="cs">Registrar treino</button></div>`, (d, f) => {
     const e = escolha(d, '#ce'), o = escolha(d, '#cd', false, st => { $('#cdm', d).innerHTML = st.v !== 'nao' ? `<p class="vcui">Não insista no exercício que causou dor. O ${PROF} vai ver este registro, e você pode falar com ele agora: ${waBt(WHATS, `Oi, ${PROF}! Senti uma dor no treino de hoje. `, 'Chamar', 'wa')}</p>` : ''; });
+    let img = ''; const bt = (t, a = '') => `<label class="btn out">${t}<input type="file" accept="image/*" ${a} data-ft hidden></label>`;
+    const foto = () => { const c = $('#cft', d);
+      c.innerHTML = `${img ? `<img class="fprev" style="max-height:30vh" src="${img}" alt="Foto escolhida"><p class="sub" style="font-size:14px;margin:8px 0 0">Vai junto quando você registrar o treino. <button type="button" class="link" id="cfx">Não enviar esta foto</button></p>` : `<div class="row">${bt('Tirar foto', 'capture="environment"')}${bt('Galeria')}</div>`}<p class="sub" style="font-size:14px;margin:8px 0 0">Só você e o ${PROF} veem. Se aparecer outra pessoa na foto, peça a autorização dela.</p>`;
+      if (img) $('#cfx', d).onclick = () => { img = ''; foto(); };
+      $$('[data-ft]', c).forEach(x => x.onchange = () => { const arq = x.files[0]; x.value = ''; if (arq) com($('#cs', d), async () => { $('#cm', d).textContent = ''; img = await fotoLeve(arq); foto(); }, $('#cm', d)); }); };
+    foto();
     $('#cv', d).onclick = f;
-    $('#cs', d).onclick = () => { if (!e.v || !o.v) { $('#cm', d).textContent = 'Responda as duas perguntas.'; return; } com($('#cs', d), async () => { const r = await api('concluirTreino', S.tk, { serie: S.p.serie.id, sessao: i, feitos: A.f, cargas: A.c, esforco: e.v, dor: o.v === 'nao' ? '' : o.v, comentario: $('#cc', d).value }); limpar(); f(); S.aba = 'treino'; window.scrollTo(0, 0); if (r.completo) folhaFeito(r.mes); else toast('Treino parcial registrado'); inicio(); }, $('#cm', d)); };
+    $('#cs', d).onclick = () => { if (!e.v || !o.v) { $('#cm', d).textContent = 'Responda as duas perguntas.'; return; } com($('#cs', d), async () => { $('#cm', d).textContent = ''; const r = await api('concluirTreino', S.tk, { serie: S.p.serie.id, sessao: i, feitos: A.f, cargas: A.c, esforco: e.v, dor: o.v === 'nao' ? '' : o.v, comentario: $('#cc', d).value }); limpar();
+      let falhou = ''; if (img) { $('#cs', d).textContent = 'Enviando a foto…'; try { await api('enviarFoto', S.tk, { img, legenda: '' }); } catch (x) { falhou = x.message; } }      // o treino já está salvo: se a foto falhar, só ela é reenviada
+      f(); S.aba = 'treino'; window.scrollTo(0, 0); if (falhou) folhaEnviarFoto(img, 'Seu treino foi registrado, mas a foto não foi enviada. ' + falhou); else if (r.completo) folhaFeito(r.mes, !!img); else toast(img ? 'Treino parcial registrado e foto enviada' : 'Treino parcial registrado'); inicio(); }, $('#cm', d)); };
   });
 }
-function folhaFeito(m) {
+function folhaFeito(m, comFotoJa) {
   const bateu = m.feitos === m.meta;
-  folha(`<div class="fun"><h3>${bateu ? 'Meta do mês batida' : 'Treino registrado'}</h3><p class="sub">${bateu ? `${plural(m.meta, 'check-in', 'check-ins')} em ${mesNome(m.mes).toLowerCase()}. Constância é o que faz o treino funcionar.` : 'Que tal mandar uma foto do treino? Só você e o ' + PROF + ' veem.'}</p>${barraMes(m)}<div style="margin-top:16px">${botaoFoto('Enviar foto do treino')}</div><button class="btn out full" id="ok" style="margin-top:10px">Fechar</button></div>`, (d, f) => { $('#ok', d).onclick = f; ligarFoto(d, f); });
+  folha(`<div class="fun"><h3>${bateu ? 'Meta do mês batida' : 'Treino registrado'}</h3><p class="sub">${bateu ? `${plural(m.meta, 'check-in', 'check-ins')} em ${mesNome(m.mes).toLowerCase()}. Constância é o que faz o treino funcionar.` : comFotoJa ? 'Bom trabalho.' : 'Que tal mandar uma foto do treino? Só você e o ' + PROF + ' veem.'}</p>${barraMes(m)}${comFotoJa ? `<p class="sub" style="margin-top:14px">Sua foto já foi para o ${PROF}.</p>` : `<div style="margin-top:16px">${botaoFoto('Enviar foto do treino')}</div>`}<button class="btn out full" id="ok" style="margin-top:10px">Fechar</button></div>`, (d, f) => { $('#ok', d).onclick = f; ligarFoto(d, f); });
 }
 function folhaFechar() {
   folha(`<h3>Fechamento da série ${S.p.serie.num}</h3><p style="margin:0 0 6px;font-weight:600">Você conseguiu subir a carga?</p>${chips('f1', [['sim', 'Sim, na maioria'], ['parte', 'Em alguns'], ['nao', 'Ainda não']])}
@@ -301,8 +310,10 @@ async function fotoLeve(f) {   // reduz no celular (lado maior 1080 px) e conver
   const k = Math.min(1, 1080 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .78);
 }
 function ligarFoto(r, antes) {
-  $$('[data-foto]', r).forEach(e => e.onchange = () => { const arq = e.files[0]; e.value = ''; if (arq) com(null, async () => { const img = await fotoLeve(arq); if (antes) antes();
-    folha(`<h3>Enviar foto</h3><img class="fprev" src="${img}" alt="Foto escolhida"><label class="field" style="margin-top:12px"><span>Legenda (opcional)</span><input id="fl" type="text" maxlength="300"></label><p class="sub" style="font-size:14px">Só você e o ${PROF} veem. Se aparecer outra pessoa na foto, peça a autorização dela.</p><div class="msg" id="fm"></div><div class="row"><button class="btn out" id="fc">Cancelar</button><button class="btn" id="fe">Enviar</button></div>`, (d, f) => { $('#fc', d).onclick = f; $('#fe', d).onclick = () => com($('#fe', d), async () => { $('#fe', d).textContent = 'Enviando…'; try { await api('enviarFoto', S.tk, { img, legenda: $('#fl', d).value }); } catch (x) { $('#fe', d).textContent = 'Enviar'; throw x; } f(); toast('Foto enviada'); S.aba = 'fotos'; S.p = await api('painel', S.tk); telaAluno(); window.scrollTo(0, 0); }, $('#fm', d)); }); }); });
+  $$('[data-foto]', r).forEach(e => e.onchange = () => { const arq = e.files[0]; e.value = ''; if (arq) com(null, async () => { const img = await fotoLeve(arq); if (antes) antes(); folhaEnviarFoto(img); }); });
+}
+function folhaEnviarFoto(img, aviso = '') {
+  folha(`<h3>Enviar foto</h3>${aviso ? `<p class="comoe">${esc(aviso)}</p>` : ''}<img class="fprev" src="${img}" alt="Foto escolhida"><label class="field" style="margin-top:12px"><span>Legenda (opcional)</span><input id="fl" type="text" maxlength="300"></label><p class="sub" style="font-size:14px">Só você e o ${PROF} veem. Se aparecer outra pessoa na foto, peça a autorização dela.</p><div class="msg" id="fm"></div><div class="row"><button class="btn out" id="fc">Cancelar</button><button class="btn" id="fe">Enviar</button></div>`, (d, f) => { $('#fc', d).onclick = f; $('#fe', d).onclick = () => com($('#fe', d), async () => { $('#fe', d).textContent = 'Enviando…'; try { await api('enviarFoto', S.tk, { img, legenda: $('#fl', d).value }); } catch (x) { $('#fe', d).textContent = 'Enviar'; throw x; } f(); toast('Foto enviada'); S.aba = 'fotos'; S.p = await api('painel', S.tk); telaAluno(); window.scrollTo(0, 0); }, $('#fm', d)); });
 }
 function cartaoFoto(f, dir) {
   return `<article class="fc" data-f="${f.id}"><div class="fi" data-img="${f.id}"></div>${dir ? `<div class="fn"><button class="link" data-al="${f.aluno}">${esc(f.nome)}</button>${f.visto ? '' : ' <span class="tag y">nova</span>'}</div>` : ''}<p><small>${br(f.data)}</small>${esc(f.legenda)}</p>
@@ -614,8 +625,8 @@ if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = demo.ana; S.modo = '
 inicio();
 
 /* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
-const VERSAO = '27';
-async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); const q = new URLSearchParams(location.search); q.set('v', v); location.replace(location.pathname + '?' + q); } } catch (e) { } }
+const VERSAO = '27.1';
+async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && !$('.sheet') && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); const q = new URLSearchParams(location.search); q.set('v', v); location.replace(location.pathname + '?' + q); } } catch (e) { } }
 /* Voltou para o app: busca o que mudou (treino liberado, cortesia, recado), sem mexer em treino em andamento, folha aberta ou texto sendo escrito */
 let vistoEm = Date.now();
 const podeAtualizar = () => S.tk && !$('.sheet') && !$('#fim') && !$('#vt') && (S.modo === 'direcao' ? S.d && ['alunos', 'dfotos'].indexOf(S.aba) >= 0 : S.p);
