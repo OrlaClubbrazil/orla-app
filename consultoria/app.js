@@ -614,7 +614,7 @@ if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = demo.ana; S.modo = '
 inicio();
 
 /* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
-const VERSAO = '27';
+const VERSAO = '28';
 async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); const q = new URLSearchParams(location.search); q.set('v', v); location.replace(location.pathname + '?' + q); } } catch (e) { } }
 /* Voltou para o app: busca o que mudou (treino liberado, cortesia, recado), sem mexer em treino em andamento, folha aberta ou texto sendo escrito */
 let vistoEm = Date.now();
