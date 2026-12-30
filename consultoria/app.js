@@ -428,6 +428,30 @@ function sessaoTxt(s, i, serie, mt, fechado) {
     ${s.princ.map((l, k) => `<div class="tr">${fig(l.ex)}<span><b>${esc(l.g)}</b> ${esc(EX[l.ex].nome)}<small>${esc(doseTxt(l))}${l.d ? ' · descanso ' + esc(l.d) : ''}${l.n ? ' · ' + esc(l.n) : ''}</small></span>${serie ? `<button class="link" data-tr="${serie}|${i}|${k}|${l.ex}">Trocar</button>` : ''}</div>`).join('')}
     <div class="lbl">Metabólico final · ${esc(s.metab.tipo)} · ${s.metab.tempo}</div><p>${esc(s.metab.formato)} ${esc(it(s.metab.itens))}</p>${mt ? `<button class="link" data-mt="${mt}" style="min-height:36px">Trocar metabólico</button>` : ''}<div class="lbl">Volta à calma</div><p>${esc(it(s.calma))}</p></details>`;
 }
+/* Encaixar o treino atual no tempo da pessoa, sem trocar exercícios. Nada é gravado antes de "Aplicar" */
+function folhaTempo(a, depois) {
+  const S0 = a.ativa.plano.sessoes, F = S0.map((s, i) => ({ s, i })).filter(x => x.s.bloco !== 'C'), D = F.map(x => ({ ...x, L: duplasDe(x.s) })).filter(x => x.L.length), sep = {}, era = JSON.stringify(S0.map(s => s.princ)), quem = esc(prim(a.nome));
+  const dias = {}; a.treinos.forEach(t => { const x = F.find(y => y.s.nome === t.nome); if (x && !dias.u) dias.u = x.i + 1; }); const ini = dias.u ? dias.u - 1 : F[0].i;
+  folha(`<h3>Ajustar o tempo</h3><p class="sub">Os exercícios continuam os mesmos. Primeiro diminui o descanso; só se precisar, tira séries.</p>
+    <label class="field"><span>O treino deve ter (minutos)</span><input id="tm" type="tel" inputmode="numeric" maxlength="3" value="${{ 30: 30, 45: 45, 60: 60, 75: 75 }[a.anam.minutos] || 60}"></label>
+    <label class="field"><span>Quanto ${quem} levou de verdade (minutos, se souber)</span><input id="tr" type="tel" inputmode="numeric" maxlength="3" placeholder="Ex.: 80"></label>
+    <label class="field"><span>Em qual treino</span><select id="ts">${F.map(x => `<option value="${x.i}"${x.i === ini ? ' selected' : ''}>${esc((x.s.rot ? x.s.rot + ': ' : '') + x.s.nome)}</option>`).join('')}</select></label>
+    <button type="button" class="op" id="tu" aria-pressed="false"><i></i><span style="font-weight:400;font-size:15px">Ajustar só este treino<small style="display:block;color:var(--g)">Sem marcar, o ajuste vale para todos os treinos da série</small></span></button>
+    ${D.length ? `<p style="margin:14px 0 6px"><b>Fazer separado</b><br>Marque as duplas de aparelhos que ficam longe um do outro.</p>${D.map(x => x.L.map(q => `<button type="button" class="op" data-sp="${x.i}|${q.n}" aria-pressed="false"><i></i><span style="font-weight:400;font-size:15px">${q.ex.map(e => esc(EX[e].nome)).join(' + ')}<small style="display:block;color:var(--g)">${esc(x.s.nome)}</small></span></button>`).join('')).join('')}` : ''}
+    <div class="msg" id="tz"></div><button class="btn full" id="tv" style="margin-top:14px">Ver como fica</button><div id="tp"></div><button class="btn out full" id="tf" style="margin-top:10px">Cancelar</button>`, (d, f) => {
+    const pede = () => ({ meta: Number($('#tm', d).value), real: Number($('#tr', d).value) || 0, sessao: Number($('#ts', d).value), separar: sep, so }), limpa = () => { $('#tp', d).innerHTML = ''; $('#tz', d).textContent = ''; };
+    let so = false; $('#tu', d).onclick = () => { so = !so; $('#tu', d).setAttribute('aria-pressed', so); limpa(); };
+    $('#tf', d).onclick = f; ['tm', 'tr', 'ts'].forEach(k => { $('#' + k, d).oninput = limpa; });
+    $$('[data-sp]', d).forEach(b => b.onclick = () => { const [i, n] = b.dataset.sp.split('|').map(Number), L = sep[i] = sep[i] || [], j = L.indexOf(n); if (j < 0) L.push(n); else L.splice(j, 1); b.setAttribute('aria-pressed', j < 0); limpa(); });
+    $('#tv', d).onclick = () => {
+      const q = pede(); limpa(); if (!(q.meta >= 20 && q.meta <= 120)) { $('#tz', d).textContent = 'Diga quantos minutos o treino deve ter, de 20 a 120.'; return; } if (q.real && !(q.real >= 15 && q.real <= 240)) { $('#tz', d).textContent = 'Confira quanto tempo levou.'; return; }
+      const R = mudancasTempo(a.ativa.plano, q), muda = R.some(x => x.linhas.length);
+      $('#tp', d).innerHTML = `<div class="nova" style="margin-top:16px"><b>Como fica</b>${R.map(x => `<p><span style="font-weight:600">${esc(x.nome)}</span><br>Cerca de ${x.min} min${x.passa ? `, ainda acima de ${q.meta}. Para baixar mais, só com um metabólico mais curto ou menos exercícios.` : ''}${x.linhas.map(l => `<br>${esc(EX[l.ex].nome)}: ${[l.sep ? 'sozinho' : '', l.s[0] !== l.s[1] ? `${l.s[0]} → ${l.s[1]} séries` : '', l.d[0] !== l.d[1] ? `descanso ${esc(l.d[0])} → ${esc(l.d[1])}` : ''].filter(Boolean).join(', ')}`).join('')}${x.linhas.length ? '' : '<br>Não muda nada.'}</p>`).join('')}<p>É uma estimativa. Os treinos já feitos e as cargas continuam registrados.</p>${muda ? '<button class="btn full" id="ta">Aplicar no treino atual</button>' : ''}</div>`;
+      if ($('#ta', d)) $('#ta', d).onclick = () => com($('#ta', d), async () => { await api('dirTempo', S.tk, a.id, a.ativa.id, q, era); f(); toast('Tempo ajustado'); await depois(); }, $('#tz', d));
+      $('#tp', d).scrollIntoView({ block: 'nearest' });
+    };
+  });
+}
 /* A direção preenche com o que já sabe, sem incomodar o aluno. Nada é obrigatório: o que ficar em branco segue como estava */
 const PREFS_DIR = { carga: 'Carga que usa hoje', impacto: 'Saltos e corrida', divisao: 'Superior e inferior', focos: 'Dar mais atenção (até duas)', menos: 'Treinar menos', estilo: 'O que gosta de usar', pesos: 'Além de halteres, a academia tem', variar: 'Repetir ou variar', evitar: 'Exercícios a evitar' };
 function folhaPorVoce(a, depois) {
@@ -461,7 +485,7 @@ async function dAluno(id) {
       <label class="field" style="margin-top:16px"><span>Nível</span><select id="nv">${NIVEIS.map((n, i) => `<option value="${i}"${i === p.nivel ? ' selected' : ''}>${n}</option>`).join('')}</select></label><button class="btn out full" id="ot">Gerar outra opção</button>
       ${vermelho ? '<button type="button" class="op" id="cf" aria-pressed="false" style="margin-top:14px"><i></i><span style="font-weight:400;font-size:15px">Conversei com o aluno sobre a condição de saúde e conferi a liberação médica quando necessária.</span></button>' : ''}
       <div class="msg" id="lm"></div><button class="btn full" id="lb">${a.ativa ? 'Liberar nova série' : 'Liberar acesso'}</button>` : ''}
-    ${a.ativa ? `<h2><span class="sq"></span>Série atual (${a.ativa.num}ª)</h2><p class="sub">${esc(a.ativa.plano.metodoNome)} · desde ${br(a.ativa.inicio)} · ${plural(a.prog.feitos, 'treino completo', 'treinos completos')}</p><p class="sub" style="font-size:14px">Abra um treino e toque em Trocar para ajustar um exercício sem montar outra série.</p>${p ? '' : confereTxt(a.confere && a.confere.ativa, true)}${volumeTxt(a.ativa.plano, an)}${a.ativa.plano.sessoes.map((s, i) => sessaoTxt(s, i, s.bloco === 'C' ? null : a.ativa.id, a.ativa.id + '|' + i, true)).join('')}${p ? '' : '<button class="btn out full" id="ot" style="margin-top:14px">Montar nova série agora</button>'}
+    ${a.ativa ? `<h2><span class="sq"></span>Série atual (${a.ativa.num}ª)</h2><p class="sub">${esc(a.ativa.plano.metodoNome)} · desde ${br(a.ativa.inicio)} · ${plural(a.prog.feitos, 'treino completo', 'treinos completos')}</p><p class="sub" style="font-size:14px">Abra um treino e toque em Trocar para ajustar um exercício sem montar outra série.</p>${a.ativa.plano.sessoes.some(s => s.bloco !== 'C') ? `<button class="btn out full" id="at">Ajustar o tempo do treino</button>${a.ativa.plano.antesTempo ? '<p style="text-align:center;margin:10px 0 0"><button class="link" id="ad">Desfazer o último ajuste de tempo</button></p>' : ''}` : ''}${p ? '' : confereTxt(a.confere && a.confere.ativa, true)}${volumeTxt(a.ativa.plano, an)}${a.ativa.plano.sessoes.map((s, i) => sessaoTxt(s, i, s.bloco === 'C' ? null : a.ativa.id, a.ativa.id + '|' + i, true)).join('')}${p ? '' : '<button class="btn out full" id="ot" style="margin-top:14px">Montar nova série agora</button>'}
       <h2><span class="sq"></span>Treinos</h2>${a.treinos.length ? a.treinos.slice(0, 12).map(t => `<div class="item"><span class="bl ${t.bloco}">${t.bloco}</span><span class="nm">${esc(t.nome)}<small>${br(t.data)} · ${t.feitos} feitos · ${{ leve: 'leve', certo: 'na medida', pesado: 'pesado demais' }[t.esforco] || ''}${t.dor ? ' · dor: ' + esc(rotulo('limites', t.dor).toLowerCase()) : ''}${t.comentario ? '<br>"' + esc(t.comentario) + '"' : ''}${Object.keys(t.cargas).length ? '<br>' + esc(Object.keys(t.cargas).filter(k => EX[k]).map(k => EX[k].nome + ' ' + kg(t.cargas[k])).join(', ')) : ''}</small></span></div>`).join('') : '<p class="empty">Nenhum treino registrado ainda.</p>'}` : ''}
     ${htmlDesafios(a)}
     ${htmlPagto(a)}
@@ -473,6 +497,8 @@ async function dAluno(id) {
   const rev = (b, sim) => com(b, async () => { await api('dirAjuste', S.tk, id, sim); await ab(); folhaRecado(id, a.nome, sim ? `Oi, ${prim(a.nome)}! Revisei seu treino com base no que você me contou e fiz os ajustes no seu planejamento. Já está no app.` : `Oi, ${prim(a.nome)}! Analisei o que você me contou e seu treino atual continua certo para você. Seguimos assim.`); });
   if ($('#pv')) $('#pv').onclick = () => com($('#pv'), async () => { await api('dirPrefsVistas', S.tk, id); await ab(); });
   if ($('#rr')) $('#rr').onclick = () => com($('#rr'), async () => { for (const x of romeno) await api('dirTrocar', S.tk, a.ativa.id, x.i, x.k, x.novo); toast('Terra romeno trocado'); await ab(); });
+  if ($('#at')) $('#at').onclick = () => folhaTempo(a, ab);
+  if ($('#ad')) $('#ad').onclick = () => com($('#ad'), async () => { await api('dirTempo', S.tk, id, a.ativa.id, 'desfazer', JSON.stringify(a.ativa.plano.sessoes.map(s => s.princ))); toast('Ajuste desfeito'); await ab(); });
   if ($('#eu')) $('#eu').onclick = () => folhaPorVoce(a, ab);
   if ($('#pq')) $('#pq').onclick = () => com($('#pq'), async () => { await api('dirPerguntar', S.tk, id, !an.pedir); toast(an.pedir ? 'Pedido cancelado' : 'As perguntas aparecem quando o aluno abrir o app'); await ab(); });
   if ($('#aj1')) $('#aj1').onclick = () => rev($('#aj1'), true); if ($('#aj0')) $('#aj0').onclick = () => rev($('#aj0'), false);
@@ -614,7 +640,7 @@ if (DEMO) { demo = criarDemo(); nucleoDemo = demo.N; S.tk = demo.ana; S.modo = '
 inicio();
 
 /* Atualização automática: versão nova publicada recarrega o app ao abrir ou voltar, sem perder o login */
-const VERSAO = '28';
+const VERSAO = '29';
 async function conferirVersao() { try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).versao; if (v && v !== VERSAO && sessionStorage.getItem('orlacons_v') !== v) { sessionStorage.setItem('orlacons_v', v); const q = new URLSearchParams(location.search); q.set('v', v); location.replace(location.pathname + '?' + q); } } catch (e) { } }
 /* Voltou para o app: busca o que mudou (treino liberado, cortesia, recado), sem mexer em treino em andamento, folha aberta ou texto sendo escrito */
 let vistoEm = Date.now();
