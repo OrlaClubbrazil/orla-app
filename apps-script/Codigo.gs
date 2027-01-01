@@ -31,6 +31,7 @@ const CONFIG = {
     INDICACAO_MES: 3,
     EXPERIMENTAL: 50,      // amigo indicado fez aula experimental (a equipe confirma)
     MATRICULA: 100,        // amigo indicado fechou matrícula (a equipe confirma)
+    DESAFIO: 10,           // topar o desafio do ano: uma vez por ano (valor proposto, aguardando o Pedro)
     INICIO: '2027-01-01',  // início da temporada (Pedro, 11/12: lançamento em janeiro/2027; antes disso é teste e não pontua)
     TESTE_3K: 0            // corrida: pontos só por fazer o teste de 3 km (Pedro, 10/12: só presença e evolução pontuam)
   },
@@ -60,6 +61,7 @@ const ABAS = {
   // Check-in da aula de sábado: uma linha por aluno e sábado. Resposta = Vou / Não vou. Por = aluno ou nome do professor.
   Recados: ['ID', 'Publicado em', 'Por', 'Recado', 'Fixado até', 'Apagado'],
   Indicacoes: ['ID', 'Data', 'Aluno', 'Tipo', 'Amigo', 'Registrado por'],
+  Desafios: ['Aluno', 'Ano', 'Treinos por semana', 'Entrou em', 'Atualizado em'],
   Avatares: ['Chave', 'Foto', 'Atualizado em'],
   Sorteios: ['Mês', 'Sorteado em', 'Vencedor (ID)', 'Vencedor', 'Treinos no mês', 'Participantes', 'Lista de participantes'],
   Sabado: ['Data do sábado', 'Aluno', 'Nome', 'Resposta', 'Atualizado em', 'Por'],
@@ -85,7 +87,7 @@ function doGet() {
 const API = ['entrar', 'carregar', 'abrirChamada', 'salvarChamada', 'salvarAluno', 'salvarTurma', 'salvarProfessor', 'relatorio',
   'historicoAluno', 'salvarAvaliacao', 'salvarBio', 'acessoAluno', 'entrarAluno', 'meuPainel', 'verArquivo', 'ranking', 'mural', 'fotoMural', 'postar', 'curtir', 'moderarPost', 'comentarios', 'comentar', 'apagarComentario',
   'minhaCorrida', 'registrarCorrida', 'apagarCorrida', 'salvarTeste3k', 'turmasCadastro', 'cadastrarAluno', 'salvarCodigo',
-  'sabadoAluno', 'responderSabado', 'listaSabado', 'marcarSabado', 'assumirAluno', 'lerBio', 'moverBloco', 'recados', 'publicarRecado', 'apagarRecado', 'salvarNascimento', 'registrarConvite', 'registrarIndicacao', 'indicacoesAluno', 'salvarAvatar', 'fotosAlunos', 'soltarAluno'];
+  'sabadoAluno', 'responderSabado', 'listaSabado', 'marcarSabado', 'assumirAluno', 'lerBio', 'moverBloco', 'recados', 'publicarRecado', 'apagarRecado', 'salvarNascimento', 'registrarConvite', 'registrarIndicacao', 'indicacoesAluno', 'salvarAvatar', 'fotosAlunos', 'soltarAluno', 'meuAno', 'entrarDesafio'];
 function doPost(e) {
   let out;
   try {
@@ -695,16 +697,44 @@ function sessaoAluno_(token) {
   return a;
 }
 
-function meuPainel(token) {
-  const a = sessaoAluno_(token);
-  const dias = {};                       // datas em que treinou (qualquer turma; quem só corre, também as corridas lançadas)
+// Datas em que o aluno treinou: chamada, corrida lançada ou foto no mural (1 por dia)
+function diasTreino_(a) {
+  const dias = {};
   chamadas_().concat(atividadesPts(corridas_().filter(x => x.aluno === a.id), postsVisiveis_().filter(r => r[3] === 'A:' + a.id).map(r => ({ aluno: a.id, data: r[1] })))).forEach(c => { if (c.ids.indexOf(a.id) >= 0) dias[c.data] = 1; });
+  return dias;
+}
+function desafios_() {
+  return aba_('Desafios') ? linhas_('Desafios').filter(r => r[0]).map(r => ({ aluno: r[0], ano: String(r[1]), freq: +r[2] || 0, data: String(r[3]).slice(0, 10) })) : [];
+}
+function anoAluno_(a, dias) {
+  const hoje = hojePts_(), ano = hoje.slice(0, 4), ini = CONFIG.PONTOS.INICIO, L = Object.keys(dias).filter(d => d.slice(0, 4) === ano && d <= hoje && (!ini || d >= ini));
+  const x = desafios_().find(y => y.aluno === a.id && y.ano === ano);
+  return { total: L.length, bonus: CONFIG.PONTOS.DESAFIO || 0, desafio: x ? { freq: x.freq, entrada: x.data, feitos: L.filter(d => d >= inicioDesafio(x.data)).length } : null };
+}
+/** Contagem do ano e desafio escolhido (barrinha do Mural). */
+function meuAno(token) { const a = sessaoAluno_(token); return anoAluno_(a, diasTreino_(a)); }
+/** Entra no desafio do ano ou troca a frequência. A data de entrada (e o ponto extra) valem só na primeira vez. */
+function entrarDesafio(token, freq) {
+  const a = sessaoAluno_(token); freq = Number(freq);
+  if (DESAFIOS_ANO.indexOf(freq) < 0) throw new Error('Escolha um dos três desafios.');
+  return comTrava_(() => {
+    const aba = abaMural_('Desafios'), hoje = hojePts_(), ano = hoje.slice(0, 4), agora = Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd HH:mm');
+    const i = linhas_('Desafios').findIndex(r => r[0] === a.id && String(r[1]) === ano);
+    if (i >= 0) { aba.getRange(i + 2, 3).setValue(String(freq)); aba.getRange(i + 2, 5).setValue(agora); }
+    else aba.appendRow([a.id, ano, String(freq), hoje, agora]);
+    SpreadsheetApp.flush();
+    return anoAluno_(a, diasTreino_(a));
+  });
+}
+
+function meuPainel(token) {
+  const a = sessaoAluno_(token), dias = diasTreino_(a);
   const treinosMes = {};                 // 'yyyy-MM' -> nº de treinos
   Object.keys(dias).forEach(d => { const m = d.slice(0, 7); treinosMes[m] = (treinosMes[m] || 0) + 1; });
   const t = turmas_().find(x => x.id === a.turma);
   return {
     nome: a.nome, foto: avatares_()['A:' + a.id] || '', turma: t ? t.nome : '', professor: a.professor, desde: a.desde, modalidade: a.modalidade,
-    treinosMes: treinosMes,
+    treinosMes: treinosMes, ano: anoAluno_(a, dias),
     avaliacoes: avaliacoes_(a.id).map(x => { delete x.prof; return x; }),
     bios: bios_(a.id).map(x => { delete x.prof; return x; }),
     pontos: pontosAluno_(a)
@@ -736,9 +766,9 @@ function nomeCurtoPts(n) { const p = String(n).trim().split(/\s+/); return p[0] 
 
 // Pontos de cada aluno entre ini e fim (datas 'AAAA-MM-DD'). Bioimpedância conta só a participação.
 // indic = [{ aluno, data, tipo: 'convite' | 'experimental' | 'matricula' }] (Chame um amigo; convites com limite por mês)
-function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P, posts, testes, indic) {
+function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P, posts, testes, indic, desafios) {
   const R = {}, ini0 = P.INICIO && P.INICIO > ini ? P.INICIO : ini, dentro = d => d >= ini0 && d <= fim;
-  alunos.forEach(a => R[a.id] = { id: a.id, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, posts: 0, testes: 0, rec3k: 0, convites: 0, experimentais: 0, matriculas: 0, pIndic: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, pPost: 0, pTeste: 0, total: 0 });
+  alunos.forEach(a => R[a.id] = { id: a.id, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, posts: 0, testes: 0, rec3k: 0, convites: 0, experimentais: 0, matriculas: 0, desafios: 0, pDesafio: 0, pIndic: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, pPost: 0, pTeste: 0, total: 0 });
   const dias = {};
   chamadas.forEach(c => { if (!dentro(c.data)) return; c.ids.forEach(i => { if (R[i]) (dias[i] = dias[i] || {})[c.data] = 1; }); });
   Object.keys(dias).forEach(i => {
@@ -790,19 +820,23 @@ function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P, posts, testes,
     else if (x.tipo === 'matricula') r.matriculas++;
     else if (x.tipo === 'convite') { const k = x.aluno + '|' + x.data.slice(0, 7); convMes[k] = (convMes[k] || 0) + 1; if (convMes[k] <= (P.INDICACAO_MES || 0)) r.convites++; }
   });
+  const topou = {};                         // topar o desafio do ano pontua uma vez por ano, mesmo trocando de desafio
+  (desafios || []).forEach(x => { if (R[x.aluno] && dentro(x.data)) topou[x.aluno + '|' + x.data.slice(0, 4)] = 1; });
+  Object.keys(topou).forEach(k => R[k.split('|')[0]].desafios++);
   Object.keys(R).forEach(i => {
     const r = R[i];
+    r.pDesafio = r.desafios * (P.DESAFIO || 0);
     r.pIndic = r.convites * (P.INDICACAO || 0) + r.experimentais * (P.EXPERIMENTAL || 0) + r.matriculas * (P.MATRICULA || 0);
     r.pTreinos = r.treinos * P.TREINO; r.pConst = r.mesesMeta * P.BONUS_MES; r.pAval = r.avaliacoes * P.AVALIACAO; r.pBio = r.bios * P.BIO;
     r.pPost = r.posts * (P.POST || 0);
     r.pTeste += r.testes * (P.TESTE_3K || 0);
-    r.total = r.pTreinos + r.pConst + r.pAval + r.pBio + r.pRec + r.pPost + r.pTeste + r.pIndic;
+    r.total = r.pTreinos + r.pConst + r.pAval + r.pBio + r.pRec + r.pPost + r.pTeste + r.pIndic + r.pDesafio;
   });
   return R;
 }
 // Lista com posição separada por sexo (empate divide a posição). dados = { alunos (ativos), turmas, chamadas, avaliacoes, bios }
 function rankear(dados, per, P) {
-  const R = pontuar(dados.alunos, dados.chamadas, dados.avaliacoes, dados.bios, per.ini, per.fim, P, dados.posts, dados.testes, dados.indicacoes);
+  const R = pontuar(dados.alunos, dados.chamadas, dados.avaliacoes, dados.bios, per.ini, per.fim, P, dados.posts, dados.testes, dados.indicacoes, dados.desafios);
   const ts = {}; dados.turmas.forEach(t => ts[t.id] = t.nome);
   const lista = dados.alunos.map(a => Object.assign(R[a.id], { nome: a.nome, sexo: sexoPts(a.sexo), nivel: a.nivel || '', turma: ts[a.turma] || '' }));
   ['F', 'M'].forEach(sx => {
@@ -877,13 +911,26 @@ function atividadesPts(corridas, posts) {
   });
   return out;
 }
+// Desafio do ano (Pedro, 01/01/2027): o aluno escolhe 2, 3 ou 5 treinos por semana e acompanha a meta.
+// Meta cheia = 52 semanas. Quem entra até 31/01 conta desde 1º/01; depois disso, conta da entrada e a meta é proporcional.
+// Cor: verde no ritmo (folga de 1 treino), amarelo até 2 semanas atrás, vermelho acima disso.
+const DESAFIOS_ANO = [2, 3, 5];
+function inicioDesafio(entrada) { return entrada.slice(5, 7) === '01' ? entrada.slice(0, 4) + '-01-01' : entrada; }
+function contaDesafio(freq, entrada, feitos, hoje) {
+  const dia = x => Date.UTC(+x.slice(0, 4), +x.slice(5, 7) - 1, +x.slice(8, 10)) / 864e5;
+  const ini = inicioDesafio(entrada), total = dia(entrada.slice(0, 4) + '-12-31') - dia(ini) + 1;
+  const meta = ini.slice(5) === '01-01' ? freq * 52 : Math.max(1, Math.round(freq * total / 7));
+  const passou = Math.max(0, Math.min(total, dia(hoje) - dia(ini)));      // hoje ainda não é cobrado
+  const esperado = Math.floor(meta * passou / total), dif = feitos - esperado;
+  return { freq, ini, meta, feitos, esperado, dif, cor: feitos >= meta ? 'feito' : dif >= -1 ? 'verde' : dif >= -2 * freq ? 'amarelo' : 'vermelho' };
+}
 /* === fim do bloco de pontos === */
 
 function dadosPts_() {
   const avs = linhas_('Avaliacoes').filter(r => r[0]).map(r => { const o = { aluno: r[2], data: r[1] }; EXERCICIOS.forEach(([k], i) => o[k] = lerNum_(r[3 + i])); return o; });
   const posts = postsVisiveis_().filter(r => r[3].indexOf('A:') === 0).map(r => ({ aluno: r[3].slice(2), data: r[1] }));
   return { alunos: alunos_().filter(a => a.ativo), turmas: turmas_(), chamadas: chamadas_().concat(atividadesPts(corridas_(), posts)), avaliacoes: avs, bios: linhas_('Bio').filter(r => r[0]).map(r => ({ aluno: r[2], data: r[1] })),
-    posts, indicacoes: indicacoes_().map(x => ({ aluno: x.aluno, data: x.data, tipo: x.tipo })),
+    posts, desafios: desafios_(), indicacoes: indicacoes_().map(x => ({ aluno: x.aluno, data: x.data, tipo: x.tipo })),
     testes: testes3k_().map(t => ({ aluno: t.aluno, data: t.data, seg: t.seg })) };
 }
 function hojePts_() { return Utilities.formatDate(new Date(), CONFIG.FUSO, 'yyyy-MM-dd'); }
