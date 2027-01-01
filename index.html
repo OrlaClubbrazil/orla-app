@@ -1784,13 +1784,15 @@ function desenharRel() {
   const total = L.reduce((s, x) => s + x.treinos, 0);
   const media = L.length ? (total / L.length).toFixed(1).replace('.', ',') : '0';
   const alerta = L.filter(x => x.semTreino != null && x.semTreino >= S.alertaDias).sort((a, b) => b.semTreino - a.semTreino);
-  const contato = L.filter(x => x.treinos < meta).sort((a, b) => a.treinos - b.treinos || (b.semTreino || 0) - (a.semTreino || 0) || a.nome.localeCompare(b.nome, 'pt'));
+  // Treino por conta (foto no mural ou corrida lançada, dia sem aula) conta para a meta (Pedro, 01/01/2027), mas aparece separado da aula
+  const tot = x => x.treinos + (x.extras || 0), conta = x => x.extras ? `treinou por conta ${x.extras}x` : '';
+  const contato = L.filter(x => tot(x) < meta).sort((a, b) => tot(a) - tot(b) || (b.semTreino || 0) - (a.semTreino || 0) || a.nome.localeCompare(b.nome, 'pt'));
   const trein = [...L].sort((a, b) => b.treinos - a.treinos || a.nome.localeCompare(b.nome, 'pt'));
   const D = (r.dias || []).map(x => Object.assign({}, x, { foram: x.foram.filter(a => ids.has(a.id)), naoVieram: (x.naoVieram || []).filter(a => ids.has(a.id)) })).filter(x => x.foram.length || x.naoVieram.length);
   const porPer = { M: 0, T: 0, N: 0 }; D.forEach(x => x.foram.forEach(a => { if (a.per) porPer[a.per]++; }));
   const perResumo = ['M', 'T', 'N'].filter(k => porPer[k]).map(k => `${porPer[k]} de ${PER[k]}`).join(' · ');
   const ultTxt = x => x.ultima ? 'último treino ' + br(x.ultima) : 'ainda sem treino registrado';
-  const veio = x => x.treinos ? `veio ${x.treinos}x: ${(x.dias || []).map(diaPer).join(', ')}` : 'não veio';
+  const veio = x => (x.treinos ? `veio ${x.treinos}x: ${(x.dias || []).map(diaPer).join(', ')}` : x.extras ? 'não veio à aula' : 'não veio') + (x.extras ? ', ' + conta(x) : '');
   const diaTxt = S.periodo === 'semana' ? 'desta semana' : S.periodo === 'passada' ? 'da semana passada' : 'dos últimos dias';
   const grupoDia = x => ['M', 'T', 'N', ''].map(k => { const g = x.foram.filter(a => (a.per || '') === k); return g.length ? `<p class="lbl">${k ? PER[k] : 'sem horário'} (${g.length})</p><p class="nomes">${g.map(a => esc(a.nome)).join(', ')}</p>` : ''; }).join('');
   $('#rc').innerHTML = `
@@ -1804,12 +1806,12 @@ function desenharRel() {
     ${!L.length ? '<p class="empty">Nenhum aluno no bloco ainda. Adicione na aba Alunos.</p>' : ''}
     ${L.length ? `<h2><span class="ci"></span>${semana ? `Faltaram ou vieram menos de ${meta}x` : 'Não vieram no período'} (${contato.length})</h2>
       <p class="sub" style="margin-top:-4px">Toque em Mensagem para chamar no WhatsApp.</p>
-      ${contato.length ? contato.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${veio(x)}${x.treinos ? '' : ' · ' + ultTxt(x)}${x.extras ? ' · +' + x.extras + ' atividade extra' : ''}</small></span>${waBtn(x, S.msg.falta, diaTxt, 'Mensagem', !x.treinos)}</div>`).join('') : '<p class="empty">Todo mundo bateu a meta. Ótima semana.</p>'}` : ''}
+      ${contato.length ? contato.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${veio(x)}${tot(x) ? '' : ' · ' + ultTxt(x)}</small></span>${waBtn(x, S.msg.falta, diaTxt, 'Mensagem', !x.treinos)}</div>`).join('') : '<p class="empty">Todo mundo bateu a meta. Ótima semana.</p>'}` : ''}
     ${alerta.length ? `<h2><span class="ci" style="border-radius:0"></span>${S.alertaDias} dias ou mais sem treinar (${alerta.length})</h2>
       <p class="sub" style="margin-top:-4px">Vale um contato pessoal antes que a pessoa se afaste.</p>
       ${alerta.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${x.semTreino} dias · ${ultTxt(x)}</small></span>${waBtn(x, S.msg.alerta, '', 'Mensagem', true)}</div>`).join('')}` : ''}
     ${L.length ? `<h2><span class="sq"></span>Quantas vezes cada um veio</h2>
-      ${trein.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${x.treinos ? (x.dias || []).map(diaPer).join(' · ') : 'não veio'}${x.extras ? ' · +' + x.extras + ' ' + (x.extras === 1 ? 'atividade extra' : 'atividades extras') : ''}</small></span><span class="num">${x.treinos}x</span></div>`).join('')}` : ''}
+      ${trein.map(x => `<div class="item"><span class="nm">${esc(x.nome)}<small>${x.treinos ? (x.dias || []).map(diaPer).join(' · ') : x.extras ? 'não veio à aula' : 'não veio'}${x.extras ? ' · ' + conta(x) : ''}</small></span><span class="num">${x.treinos}x</span></div>`).join('')}` : ''}
     ${D.length ? `<h2><span class="sq" style="border-radius:50%"></span>Dia a dia</h2>
       <p class="sub" style="margin-top:-4px">Toque num dia para ver quem veio de manhã e à noite.</p>
       ${D.map(x => { const c = ['M', 'T', 'N'].map(k => [k, x.foram.filter(a => a.per === k).length]).filter(([, n]) => n).map(([k, n]) => n + ' ' + PER[k]).join(' · ');
@@ -2790,7 +2792,7 @@ const Demo = (() => {
 /* ---------- atualização automática (versão hospedada) ----------
    A cada publicação, VERSAO aqui e o arquivo version.json mudam juntos. Ao abrir o app ou voltar para ele,
    compara com o version.json publicado e recarrega sozinho (o login fica salvo no aparelho). */
-const VERSAO = '202612271051';
+const VERSAO = '202701011135';
 let versaoT = 0;
 async function checarVersao() {
   if (!API_URL || Date.now() - versaoT < 60000) return;
