@@ -24,3 +24,7 @@ App separado para alunos de consultoria em academia (`/orla-app/consultoria/`). 
 - `gerarUnica` monta até 24 opções e fica com a menos parecida com o treino dos outros alunos; `conferirPlano` avisa a direção sobre treino repetido (80% ou mais), idade ignorada, dor, exercício evitado, aparelho que falta, dias, divisão e tempo.
 - Testes: `node consultoria/testes/testar.js` ou, mais rápido, `sh consultoria/testes/paralelo.sh`.
 - Ao publicar mudança: subir juntos `VERSAO` (app.js), `version.json` e os `?v=` do `index.html`.
+
+## Desafio do ano
+
+O aluno escolhe 2, 3 ou 5 treinos por semana (104, 156 ou 260 no ano) e acompanha a barrinha no Mural e em Meu Orla. Regras em `contaDesafio` (bloco de pontos, igual no `Codigo.gs` e na tela); escolhas na aba `Desafios`; ponto por topar em `CONFIG.PONTOS.DESAFIO`. Com o Apps Script antigo, a escolha fica no celular (só em janeiro) e é enviada sozinha quando a versão nova entra.

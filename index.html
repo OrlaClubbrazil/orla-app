@@ -274,6 +274,22 @@ h2 .vtm{margin-left:auto;font-size:13px;font-weight:500;color:var(--g)}
 /* === fim VIAGEM CSS === */
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 textarea{font:inherit;resize:vertical}
+.ano{border:1.5px solid var(--ink);border-radius:18px;padding:16px;margin:14px 0 4px;--c:var(--ink)}
+.ano.verde,.ano.feito{--c:#1f9d55}.ano.amarelo{--c:var(--y)}.ano.vermelho{--c:#d63a2c}
+.ano .t{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:var(--g)}
+.ano .t em{font-style:normal;font-weight:600;font-size:13px;color:var(--ink);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.ano .t em::before{content:'';width:12px;height:12px;border-radius:50%;background:var(--c)}
+.ano .n{display:flex;align-items:baseline;gap:8px;margin:6px 0 10px}.ano .n b{font-size:46px;line-height:1;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.ano .n span{font-size:17px;color:#333}
+.anob{position:relative;height:24px;border-radius:12px;background:#e9e9e6}
+.anob i{position:absolute;left:0;top:0;bottom:0;min-width:24px;border-radius:12px;background:var(--c);transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.anob i::after{content:'';position:absolute;right:5px;top:5px;width:14px;height:14px;border-radius:50%;background:#fff}
+.anob u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:var(--ink);border-radius:2px}
+.ano .l{display:flex;justify-content:space-between;font-size:12px;color:var(--g);margin-top:8px}
+.ano p{margin:10px 0 0;font-size:15px}.ano .btn{margin-top:12px}.ano .link{margin-top:10px;font-size:14px;min-height:32px}
+.dzo{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:1.5px solid var(--line);border-radius:16px;background:#fff;padding:13px 14px;margin:0 0 10px;cursor:pointer}
+.dzo[aria-pressed=true]{border-color:var(--ink);background:var(--soft)}
+.dzo>b{flex:none;width:52px;height:52px;border-radius:50%;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px}
+.dzo span{flex:1;font-size:17px;font-weight:600;line-height:1.25}.dzo small{display:block;font-size:13.5px;font-weight:400;color:var(--g)}
 .convite{display:flex;gap:12px;align-items:center;border:1.5px solid var(--line);border-radius:18px;padding:14px 14px 14px 16px;margin:14px 0 4px}
 .convite b{display:block;font-size:17px}.convite span{display:block;font-size:14px;color:var(--g);margin-top:2px}
 .convite .btn{flex:none;min-height:46px;padding:0 16px}
@@ -1463,6 +1479,7 @@ async function painelAluno() {
     <div class="row" style="gap:14px;align-items:center;margin-top:6px"><button class="avbtn" id="avm" aria-label="${d.foto ? 'Trocar' : 'Adicionar'} foto de perfil">${avHTML(d.nome, d.foto, false, ' gr')}<small>${d.foto ? 'trocar' : '+ foto'}</small></button><h1 style="margin:0">Olá, ${esc(primeiroNome(d.nome))}</h1></div>
     <p class="sub">Sua evolução no Orla.</p>
     <div class="meuprof"><span class="ci"></span>${d.professor ? `Seu professor: <b>${esc(d.professor)}</b>` : 'Em breve um professor do Orla vai acompanhar você.'}</div>
+    <div id="anoc"></div>
     <div id="sabc"></div>
     <div id="cvc"></div>
     <div class="tiles">
@@ -1477,6 +1494,7 @@ async function painelAluno() {
     <p class="foot">Seus dados são confidenciais: só você e a equipe técnica do Orla têm acesso. Dúvidas sobre os números? Fale com seu professor.</p>`;
   desenharPontosAluno();
   $('#avm').onclick = () => trocarAvatar(S.tokenAluno, () => painelAluno());
+  cartaoAno($('#anoc'), d);
   cartaoSabado($('#sabc'));
   cartaoConvite($('#cvc'));
   ligarEvolucao($('#ev'), S.tokenAluno);
@@ -1556,7 +1574,7 @@ function formCorrida(pre) {
     setTimeout(() => d.querySelector(pre.km ? '#ctm' : '#ck').focus(), 50);
   });
 }
-function sairAluno() { S.tokenAluno = ''; S.nomeAluno = ''; S.modAluno = ''; localStorage.removeItem('orla_mod_aluno'); localStorage.removeItem('orla_aluno'); localStorage.removeItem('orla_nome_aluno'); telaLogin(); }
+function sairAluno() { S.tokenAluno = ''; S.ano = null; S.nomeAluno = ''; S.modAluno = ''; localStorage.removeItem('orla_mod_aluno'); localStorage.removeItem('orla_aluno'); localStorage.removeItem('orla_nome_aluno'); telaLogin(); }
 
 /* ---------- PROFESSOR: evolução, avaliações e acesso do aluno ---------- */
 async function painelAlunoProf(a) {
@@ -2035,19 +2053,84 @@ function fotoPerfilMural(meu) {
     : `<button class="convite" id="mpfb" style="width:100%;text-align:left;background:#fff;cursor:pointer;font:inherit;color:inherit"><span class="av" style="width:44px;height:44px;display:flex;color:#fff;font-size:24px;font-weight:400;margin:0">+</span><div><b>Coloque sua foto de perfil</b><span>Assim todo mundo te reconhece no mural.</span></div></button>`;
   $('#mpfb').onclick = () => trocarAvatar(tokenAtual(), () => telaMural($('#main')));
 }
+/* Desafio do ano (Pedro, 01/01/2027): barrinha com os treinos do ano e a meta que o aluno escolheu.
+   Enquanto o servidor não tem entrarDesafio, a escolha fica no celular (só em janeiro, quando todos contam desde 1º/01) e sobe sozinha depois. */
+const dzChave = () => { let t = String(S.tokenAluno).split('.')[0]; try { t = atob(t.replace(/-/g, '+').replace(/_/g, '/')); } catch (e) { } return 'orla_dz_' + hojeISO().slice(0, 4) + '_' + t.split('|')[0]; };   // por aluno, mesmo depois de entrar de novo
+const semFuncao = e => /Função inválida/.test(erroTxt(e));
+function dzLocal(v) { try { if (v === undefined) return +localStorage.getItem(dzChave()) || 0; v ? localStorage.setItem(dzChave(), v) : localStorage.removeItem(dzChave()); } catch (e) { } return 0; }
+function anoDoPainel(d) {           // servidor antigo: só a contagem por mês
+  const h = hojeISO(), ano = h.slice(0, 4), tm = d.treinosMes || {}, total = Object.keys(tm).filter(m => m.startsWith(ano)).reduce((s, m) => s + tm[m], 0), f = dzLocal();
+  return { antigo: true, total, bonus: 0, desafio: f ? { freq: f, entrada: ano + '-01-01', feitos: total } : null };
+}
+async function cartaoAno(el, d) {
+  if (!el) return;
+  let A = d ? d.ano || anoDoPainel(d) : S.ano;
+  if (A) desenharAno(el, A);
+  try {
+    if (!d) { try { A = await api('meuAno', S.tokenAluno); } catch (e) { if (!semFuncao(e)) throw e; A = anoDoPainel(await api('meuPainel', S.tokenAluno)); } }
+    if (!A.antigo && dzLocal()) { if (!A.desafio) A = await api('entrarDesafio', S.tokenAluno, dzLocal()); dzLocal(0); }
+  } catch (e) { return; }            // sem conexão: o resto da tela segue normal
+  if (el.isConnected) desenharAno(el, A);
+}
+function desenharAno(el, A) {
+  S.ano = A;
+  const h = hojeISO(), ano = h.slice(0, 4), t1 = n => n + (n === 1 ? ' treino' : ' treinos');
+  const barra = (v, max, marca) => `<div class="anob" role="img" aria-label="${v} de ${max} treinos">${v ? `<i style="width:0" data-w="${Math.min(100, v / max * 100)}"></i>` : ''}${marca ? `<u style="left:${Math.min(100, marca / max * 100)}%"></u>` : ''}</div>`;
+  const pode = !A.antigo || h.slice(5, 7) === '01';
+  if (!A.desafio) {
+    el.innerHTML = `<section class="ano"><div class="t"><span>Meu ano em movimento · ${ano}</span></div>
+      <div class="n"><b>${A.total}</b><span>de 365 dias com treino</span></div>${barra(A.total, 365)}
+      ${pode ? `<p>Escolha seu desafio do ano e acompanhe sua meta aqui.${A.bonus ? ` Só por topar você ganha <b>+${A.bonus} pts</b>.` : ''}</p><button class="btn full" data-dz>Escolher meu desafio</button>` : ''}</section>`;
+  } else {
+    const c = contaDesafio(A.desafio.freq, A.desafio.entrada, A.desafio.feitos, h), falta = c.esperado - c.feitos, marca = c.cor !== 'feito' && c.esperado / c.meta >= .08 ? c.esperado : 0;      // no começo do ano a marca ficaria embaixo da bolinha
+    const [selo, frase] = {
+      feito: ['Desafio completo', `Parabéns! Você cumpriu o desafio de ${c.meta} treinos.`],
+      verde: ['No ritmo', c.dif > 0 ? `Você está ${t1(c.dif)} à frente do ritmo da sua meta.` : 'Você está no ritmo da sua meta. Siga assim.'],
+      amarelo: ['Quase no ritmo', `Mais ${t1(falta)} e você volta ao ritmo da sua meta.`],
+      vermelho: ['Hora de retomar', `Faltam ${t1(falta)} para voltar ao ritmo. Retome aos poucos, um treino de cada vez. Se a rotina mudou, ajuste seu desafio.`]
+    }[c.cor];
+    el.innerHTML = `<section class="ano ${c.cor}"><div class="t"><span>Desafio ${ano} · ${c.freq}x/semana</span><em>${selo}</em></div>
+      <div class="n"><b>${c.feitos}</b><span>de ${t1(c.meta)}</span></div>${barra(c.feitos, c.meta, marca)}
+      ${marca ? `<div class="l"><span>A linha preta marca o ritmo esperado até hoje: ${c.esperado}</span></div>` : ''}
+      <p>${frase}</p><button class="link" data-dz>Trocar desafio</button></section>`;
+  }
+  requestAnimationFrame(() => requestAnimationFrame(() => el.querySelectorAll('[data-w]').forEach(i => i.style.width = i.dataset.w + '%')));
+  const b = el.querySelector('[data-dz]'); if (b) b.onclick = () => escolherDesafio(A, N => desenharAno(el, N));
+}
+function escolherDesafio(A, depois) {
+  const h = hojeISO(), ano = h.slice(0, 4), at = A.desafio, ent = at ? at.entrada : h, prop = inicioDesafio(ent).slice(5) !== '01-01';
+  const T = { 2: 'O essencial para manter a constância', 3: 'Ritmo firme a semana toda', 5: 'Movimento em quase todos os dias' };
+  folha(`<h3>${at ? 'Trocar meu desafio' : 'Desafio ' + ano}</h3><p class="sub">Quantas vezes por semana você quer treinar?${prop ? ' A meta é proporcional à data em que você entrou.' : ''}</p>
+    ${DESAFIOS_ANO.map(f => `<button class="dzo" data-f="${f}" aria-pressed="${!!at && at.freq === f}"><b>${f}x</b><span>${contaDesafio(f, ent, 0, h).meta} treinos no ano<small>${T[f]}${at && at.freq === f ? ' · seu desafio atual' : ''}</small></span></button>`).join('')}
+    <p class="sub" style="font-size:13.5px;margin:4px 0 14px">Conta 1 por dia: aula com presença, foto de treino no mural ou corrida lançada. Está começando ou voltando de uma pausa? Converse com seu professor antes de escolher 5x. Você pode trocar quando quiser.</p>
+    <button class="btn out full" id="dzx">Agora não</button>`, (d, fechar) => {
+    d.querySelector('#dzx').onclick = fechar;
+    const bs = d.querySelectorAll('[data-f]');
+    bs.forEach(b => b.onclick = async () => {
+      const f = +b.dataset.f; bs.forEach(x => x.disabled = true);
+      try {
+        let N;
+        if (A.antigo) { dzLocal(f); N = Object.assign({}, A, { desafio: { freq: f, entrada: ano + '-01-01', feitos: A.total } }); }
+        else N = await api('entrarDesafio', S.tokenAluno, f);
+        fechar(); depois(N);
+        toast(at ? 'Desafio trocado' : N.bonus ? `Desafio aceito: +${N.bonus} pts` : 'Desafio aceito');
+      } catch (e) { bs.forEach(x => x.disabled = false); tratarErro(e); }
+    });
+  });
+}
 async function telaMural(m) {
   m.innerHTML = `
     <h1>Mural</h1>
     <p class="sub">O dia a dia do Orla, só para alunos e equipe.${S.modo === 'aluno' ? ` Postou foto do seu treino? Vale ${(S.regrasPost || 5)} pts (1 por dia) e, em dia sem aula, conta como dia de treino.` : ''}</p>
     <div id="rec"></div>
-    ${S.modo === 'aluno' ? '<div id="sabc"></div><div id="cvc"></div>' : ''}
+    ${S.modo === 'aluno' ? '<div id="anoc"></div><div id="sabc"></div><div id="cvc"></div>' : ''}
     <div id="mpf"></div>
     <label class="btn full" style="margin:4px 0 6px"><input type="file" accept="image/*" id="mf" class="hidden">+ Postar foto</label>
     <div id="mlist"><p class="empty">Carregando…</p></div>
     <button class="btn out full hidden" id="mmais" style="margin-top:14px">Ver mais</button>`;
   $('#mf').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) formPost(f); };
   carregarRecados();
-  if (S.modo === 'aluno') { cartaoSabado($('#sabc')); cartaoConvite($('#cvc')); }
+  if (S.modo === 'aluno') { cartaoAno($('#anoc')); cartaoSabado($('#sabc')); cartaoConvite($('#cvc')); }
   S.mural = { posts: [], fim: false, equipe: false };
   await maisMural(true);
   $('#mmais').onclick = () => maisMural(false);
@@ -2215,6 +2298,7 @@ function regrasHTML(P) {
     ${P.POST ? `<li><span>Foto no mural (1 por dia, vale treino fora da aula)</span><b>${P.POST} pts</b></li>` : ''}
     <li><span>Corrida: recorde pessoal no teste de 3 km</span><b>${P.RECORDE_POR_PCT} pts por 1% mais rápido, até ${P.RECORDE_MAX}</b></li>
     ${P.TESTE_3K ? `<li><span>Teste de 3 km feito</span><b>${P.TESTE_3K} pts</b></li>` : ''}
+    ${P.DESAFIO ? `<li><span>Topar o desafio do ano (1 vez por ano)</span><b>${P.DESAFIO} pts</b></li>` : ''}
     ${P.EXPERIMENTAL ? `<li><span>Chame um amigo: convite enviado pelo app (até ${P.INDICACAO_MES} por mês)</span><b>${P.INDICACAO} pts</b></li>
     <li><span>Amigo que você chamou fez aula experimental</span><b>${P.EXPERIMENTAL} pts</b></li>
     <li><span>Amigo que você chamou se matriculou</span><b>${P.MATRICULA} pts</b></li>` : ''}
@@ -2233,6 +2317,7 @@ function extratoHTML(e, P) {
       <li><span>${e.bios} ${e.bios === 1 ? 'bioimpedância' : 'bioimpedâncias'}</span><b>${pts(e.pBio)}</b></li>
       ${P.POST ? `<li><span>${e.posts || 0} ${(e.posts || 0) === 1 ? 'dia' : 'dias'} com foto no mural</span><b>${pts(e.pPost)}</b></li>` : ''}
       ${e.testes || e.pTeste ? `<li><span>${e.testes} ${e.testes === 1 ? 'teste' : 'testes'} de 3 km · ${e.rec3k || 0} ${(e.rec3k || 0) === 1 ? 'recorde' : 'recordes'}</span><b>${pts(e.pTeste)}</b></li>` : ''}
+      ${e.pDesafio ? `<li><span>Topou o desafio do ano</span><b>${pts(e.pDesafio)}</b></li>` : ''}
       ${e.pIndic ? `<li><span>Chame um amigo: ${e.convites || 0} ${(e.convites || 0) === 1 ? 'convite' : 'convites'} · ${e.experimentais || 0} ${(e.experimentais || 0) === 1 ? 'aula experimental' : 'aulas experimentais'} · ${e.matriculas || 0} ${(e.matriculas || 0) === 1 ? 'matrícula' : 'matrículas'}</span><b>${pts(e.pIndic)}</b></li>` : ''}
       <li><span><b>Total</b></span><b>${pts(e.total)}</b></li>
     </ul>`;
@@ -2475,9 +2560,9 @@ function nomeCurtoPts(n) { const p = String(n).trim().split(/\s+/); return p[0] 
 
 // Pontos de cada aluno entre ini e fim (datas 'AAAA-MM-DD'). Bioimpedância conta só a participação.
 // indic = [{ aluno, data, tipo: 'convite' | 'experimental' | 'matricula' }] (Chame um amigo; convites com limite por mês)
-function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P, posts, testes, indic) {
+function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P, posts, testes, indic, desafios) {
   const R = {}, ini0 = P.INICIO && P.INICIO > ini ? P.INICIO : ini, dentro = d => d >= ini0 && d <= fim;
-  alunos.forEach(a => R[a.id] = { id: a.id, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, posts: 0, testes: 0, rec3k: 0, convites: 0, experimentais: 0, matriculas: 0, pIndic: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, pPost: 0, pTeste: 0, total: 0 });
+  alunos.forEach(a => R[a.id] = { id: a.id, treinos: 0, mesesMeta: 0, avaliacoes: 0, bios: 0, recordes: 0, posts: 0, testes: 0, rec3k: 0, convites: 0, experimentais: 0, matriculas: 0, desafios: 0, pDesafio: 0, pIndic: 0, pTreinos: 0, pConst: 0, pAval: 0, pBio: 0, pRec: 0, pPost: 0, pTeste: 0, total: 0 });
   const dias = {};
   chamadas.forEach(c => { if (!dentro(c.data)) return; c.ids.forEach(i => { if (R[i]) (dias[i] = dias[i] || {})[c.data] = 1; }); });
   Object.keys(dias).forEach(i => {
@@ -2529,19 +2614,23 @@ function pontuar(alunos, chamadas, avaliacoes, bios, ini, fim, P, posts, testes,
     else if (x.tipo === 'matricula') r.matriculas++;
     else if (x.tipo === 'convite') { const k = x.aluno + '|' + x.data.slice(0, 7); convMes[k] = (convMes[k] || 0) + 1; if (convMes[k] <= (P.INDICACAO_MES || 0)) r.convites++; }
   });
+  const topou = {};                         // topar o desafio do ano pontua uma vez por ano, mesmo trocando de desafio
+  (desafios || []).forEach(x => { if (R[x.aluno] && dentro(x.data)) topou[x.aluno + '|' + x.data.slice(0, 4)] = 1; });
+  Object.keys(topou).forEach(k => R[k.split('|')[0]].desafios++);
   Object.keys(R).forEach(i => {
     const r = R[i];
+    r.pDesafio = r.desafios * (P.DESAFIO || 0);
     r.pIndic = r.convites * (P.INDICACAO || 0) + r.experimentais * (P.EXPERIMENTAL || 0) + r.matriculas * (P.MATRICULA || 0);
     r.pTreinos = r.treinos * P.TREINO; r.pConst = r.mesesMeta * P.BONUS_MES; r.pAval = r.avaliacoes * P.AVALIACAO; r.pBio = r.bios * P.BIO;
     r.pPost = r.posts * (P.POST || 0);
     r.pTeste += r.testes * (P.TESTE_3K || 0);
-    r.total = r.pTreinos + r.pConst + r.pAval + r.pBio + r.pRec + r.pPost + r.pTeste + r.pIndic;
+    r.total = r.pTreinos + r.pConst + r.pAval + r.pBio + r.pRec + r.pPost + r.pTeste + r.pIndic + r.pDesafio;
   });
   return R;
 }
 // Lista com posição separada por sexo (empate divide a posição). dados = { alunos (ativos), turmas, chamadas, avaliacoes, bios }
 function rankear(dados, per, P) {
-  const R = pontuar(dados.alunos, dados.chamadas, dados.avaliacoes, dados.bios, per.ini, per.fim, P, dados.posts, dados.testes, dados.indicacoes);
+  const R = pontuar(dados.alunos, dados.chamadas, dados.avaliacoes, dados.bios, per.ini, per.fim, P, dados.posts, dados.testes, dados.indicacoes, dados.desafios);
   const ts = {}; dados.turmas.forEach(t => ts[t.id] = t.nome);
   const lista = dados.alunos.map(a => Object.assign(R[a.id], { nome: a.nome, sexo: sexoPts(a.sexo), nivel: a.nivel || '', turma: ts[a.turma] || '' }));
   ['F', 'M'].forEach(sx => {
@@ -2616,6 +2705,19 @@ function atividadesPts(corridas, posts) {
   });
   return out;
 }
+// Desafio do ano (Pedro, 01/01/2027): o aluno escolhe 2, 3 ou 5 treinos por semana e acompanha a meta.
+// Meta cheia = 52 semanas. Quem entra até 31/01 conta desde 1º/01; depois disso, conta da entrada e a meta é proporcional.
+// Cor: verde no ritmo (folga de 1 treino), amarelo até 2 semanas atrás, vermelho acima disso.
+const DESAFIOS_ANO = [2, 3, 5];
+function inicioDesafio(entrada) { return entrada.slice(5, 7) === '01' ? entrada.slice(0, 4) + '-01-01' : entrada; }
+function contaDesafio(freq, entrada, feitos, hoje) {
+  const dia = x => Date.UTC(+x.slice(0, 4), +x.slice(5, 7) - 1, +x.slice(8, 10)) / 864e5;
+  const ini = inicioDesafio(entrada), total = dia(entrada.slice(0, 4) + '-12-31') - dia(ini) + 1;
+  const meta = ini.slice(5) === '01-01' ? freq * 52 : Math.max(1, Math.round(freq * total / 7));
+  const passou = Math.max(0, Math.min(total, dia(hoje) - dia(ini)));      // hoje ainda não é cobrado
+  const esperado = Math.floor(meta * passou / total), dif = feitos - esperado;
+  return { freq, ini, meta, feitos, esperado, dif, cor: feitos >= meta ? 'feito' : dif >= -1 ? 'verde' : dif >= -2 * freq ? 'amarelo' : 'vermelho' };
+}
 /* === fim do bloco de pontos === */
 
 const Demo = (() => {
@@ -2670,7 +2772,7 @@ const Demo = (() => {
     [prox, ant].forEach((s, k) => { db.sabado[s] = {}; db.alunos.filter((a, i) => i % 2 === k).slice(0, 9).forEach((a, i) => db.sabado[s][a.id] = { resposta: i === 8 ? 'Não vou' : 'Vou', por: i === 7 ? 'Douglas' : 'aluno' }); });
     db.chamadas.push({ data: ant, turma: 'T5', prof: 'Douglas', km: 0, ids: Object.keys(db.sabado[ant]).filter(id => db.sabado[ant][id].resposta === 'Vou').slice(1).concat('A0') });
   }
-  const REGRAS_DEMO = { TREINO: 10, META_MES: 8, BONUS_MES: 30, AVALIACAO: 20, BIO: 10, RECORDE_POR_PCT: 2, RECORDE_MAX: 20, POST: 5, TESTE_3K: 0, INDICACAO: 5, INDICACAO_MES: 3, EXPERIMENTAL: 50, MATRICULA: 100, INICIO: '2027-01-01' };
+  const REGRAS_DEMO = { TREINO: 10, META_MES: 8, BONUS_MES: 30, AVALIACAO: 20, BIO: 10, RECORDE_POR_PCT: 2, RECORDE_MAX: 20, POST: 5, TESTE_3K: 0, INDICACAO: 5, INDICACAO_MES: 3, EXPERIMENTAL: 50, MATRICULA: 100, DESAFIO: 10, INICIO: '2027-01-01' };
   // Demonstração do sorteio automático: cada mês fechado da temporada tem um sorteado (escolha fixa por mês)
   const sorteioDemo = (mes, curto) => {
     if (mes < REGRAS_DEMO.INICIO.slice(0, 7) || mes >= h.slice(0, 7)) return null;
@@ -2681,7 +2783,7 @@ const Demo = (() => {
   const sorteadosDemo = () => { const out = []; let m = mesAnteriorPts(h.slice(0, 7)); for (let i = 0; i < 12; i++) { const s = sorteioDemo(m); if (!s) break; out.push(s); m = mesAnteriorPts(m); } return out; };
   const corDemo = () => ({ corridas: (db.corridas || []).filter(x => !x.apagada), chamadas: db.chamadas, turmas: db.turmas.map(t => Object.assign({ tipo: 'Funcional' }, t)), testes: db.testes || [] });
   const aDemo = tk => { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); return a; };
-  const dadosDemo = () => ({ alunos: db.alunos.filter(a => a.ativo), turmas: db.turmas, chamadas: db.chamadas.concat(atividadesPts((db.corridas || []).filter(x => !x.apagada), (db.posts || []).filter(x => !x.oculto && x.autor.startsWith('A:')).map(x => ({ aluno: x.autor.slice(2), data: x.data })))), avaliacoes: db.avaliacoes, bios: db.bios, testes: db.testes || [], indicacoes: db.indicacoes || [], posts: (db.posts || []).filter(x => !x.oculto && x.autor.startsWith('A:')).map(x => ({ aluno: x.autor.slice(2), data: x.data })) });
+  const dadosDemo = () => ({ alunos: db.alunos.filter(a => a.ativo), turmas: db.turmas, chamadas: db.chamadas.concat(atividadesPts((db.corridas || []).filter(x => !x.apagada), (db.posts || []).filter(x => !x.oculto && x.autor.startsWith('A:')).map(x => ({ aluno: x.autor.slice(2), data: x.data })))), avaliacoes: db.avaliacoes, bios: db.bios, testes: db.testes || [], indicacoes: db.indicacoes || [], desafios: db.desafios || [], posts: (db.posts || []).filter(x => !x.oculto && x.autor.startsWith('A:')).map(x => ({ aluno: x.autor.slice(2), data: x.data })) });
   const FOTOS_DEMO = {};
   const quem = tk => { if (String(tk).startsWith('AL:')) { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); return { chave: 'A:' + a.id, equipe: false }; } const p = eu(tk); return { chave: 'P:' + p.nome, equipe: true }; };
   const grava = () => { try { localStorage.setItem('orla_demo13', JSON.stringify(db)); } catch (e) { } };
@@ -2719,7 +2821,9 @@ const Demo = (() => {
     salvarBio(tk, b) { eu(tk); const o = { id: 'B' + Date.now(), aluno: b.alunoId, data: b.data, arquivo: false }; BIO.forEach(([k]) => o[k] = b[k] === '' ? null : Number(String(b[k]).replace(',', '.'))); db.bios.push(o); db.bios.sort((a, b) => a.data < b.data ? -1 : 1); grava(); return o.id; },
     acessoAluno(tk, id, novo) { eu(tk); const a = db.alunos.find(x => x.id === id); if (!a.pin || novo) a.pin = String(1000 + Math.floor(Math.random() * 9000)); grava(); return { pin: a.pin, tel: a.tel, nome: a.nome }; },
     entrarAluno(tel, pin) { const t = String(tel).replace(/\D/g, ''); const a = db.alunos.find(x => x.pin && x.tel === t); if (!a || a.pin !== String(pin).trim()) throw new Error('WhatsApp ou PIN não conferem. Peça seu PIN ao professor.'); return { token: 'AL:' + a.id, nome: a.nome, modalidade: a.modalidade || 'Funcional' }; },
-    meuPainel(tk) { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); const tm = {}; const dias = {}; dadosDemo().chamadas.forEach(c => { if (c.ids.includes(a.id)) dias[c.data] = 1; }); Object.keys(dias).forEach(d => tm[d.slice(0, 7)] = (tm[d.slice(0, 7)] || 0) + 1); const t = db.turmas.find(x => x.id === a.turma); return { nome: a.nome, foto: (db.avatares || {})['A:' + a.id] || '', modalidade: a.modalidade || 'Funcional', turma: t ? t.nome : '', professor: a.professor || '', treinosMes: tm, avaliacoes: db.avaliacoes.filter(x => x.aluno === a.id), bios: db.bios.filter(x => x.aluno === a.id), pontos: (() => { const v = visaoAluno(a, dadosDemo(), h, REGRAS_DEMO), w = sorteioDemo(mesAnteriorPts(v.mes.mes), true); if (w) v.ganhador = { mes: w.mes, nome: w.nome, eu: w.id === a.id }; return v; })() }; },
+    meuPainel(tk) { const a = db.alunos.find(x => 'AL:' + x.id === tk); if (!a) throw new Error('SESSAO'); const tm = {}; const dias = {}; dadosDemo().chamadas.forEach(c => { if (c.ids.includes(a.id)) dias[c.data] = 1; }); Object.keys(dias).forEach(d => tm[d.slice(0, 7)] = (tm[d.slice(0, 7)] || 0) + 1); const t = db.turmas.find(x => x.id === a.turma); return { nome: a.nome, foto: (db.avatares || {})['A:' + a.id] || '', modalidade: a.modalidade || 'Funcional', turma: t ? t.nome : '', professor: a.professor || '', treinosMes: tm, ano: F.meuAno(tk), avaliacoes: db.avaliacoes.filter(x => x.aluno === a.id), bios: db.bios.filter(x => x.aluno === a.id), pontos: (() => { const v = visaoAluno(a, dadosDemo(), h, REGRAS_DEMO), w = sorteioDemo(mesAnteriorPts(v.mes.mes), true); if (w) v.ganhador = { mes: w.mes, nome: w.nome, eu: w.id === a.id }; return v; })() }; },
+    meuAno(tk) { const a = aDemo(tk), ano = h.slice(0, 4), L = [...new Set(dadosDemo().chamadas.filter(c => c.ids.includes(a.id) && c.data >= ano + '-01-01').map(c => c.data))], x = (db.desafios || []).find(y => y.aluno === a.id && y.data.slice(0, 4) === ano); return { total: L.length, bonus: REGRAS_DEMO.DESAFIO, desafio: x ? { freq: x.freq, entrada: x.data, feitos: L.filter(d => d >= inicioDesafio(x.data)).length } : null }; },
+    entrarDesafio(tk, f) { const a = aDemo(tk); db.desafios = db.desafios || []; const x = db.desafios.find(y => y.aluno === a.id && y.data.slice(0, 4) === h.slice(0, 4)); if (x) x.freq = f; else db.desafios.push({ aluno: a.id, freq: f, data: h }); grava(); return F.meuAno(tk); },
     ranking(tk, cod) {
       eu(tk); const P = REGRAS_DEMO, d = dadosDemo(), hj = temporadaPts(h, P), per = periodoPts(cod, hj), mes = hj.slice(0, 7), ant = mesAnteriorPts(mes);
       return { per, regras: P, lista: rankear(d, per, P), preTemporada: h < hj, sorteio: { atual: { mes, lista: sorteioMes(d, mes, P) }, anterior: P.INICIO && ant < P.INICIO.slice(0, 7) ? null : { mes: ant, lista: sorteioMes(d, ant, P), vencedor: sorteioDemo(ant) } }, sorteados: sorteadosDemo() };
@@ -2792,7 +2896,7 @@ const Demo = (() => {
 /* ---------- atualização automática (versão hospedada) ----------
    A cada publicação, VERSAO aqui e o arquivo version.json mudam juntos. Ao abrir o app ou voltar para ele,
    compara com o version.json publicado e recarrega sozinho (o login fica salvo no aparelho). */
-const VERSAO = '202701011135';
+const VERSAO = '202701011215';
 let versaoT = 0;
 async function checarVersao() {
   if (!API_URL || Date.now() - versaoT < 60000) return;
