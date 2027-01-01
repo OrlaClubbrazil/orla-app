@@ -31,7 +31,7 @@ const CONFIG = {
     INDICACAO_MES: 3,
     EXPERIMENTAL: 50,      // amigo indicado fez aula experimental (a equipe confirma)
     MATRICULA: 100,        // amigo indicado fechou matrícula (a equipe confirma)
-    DESAFIO: 10,           // topar o desafio do ano: uma vez por ano (valor proposto, aguardando o Pedro)
+    DESAFIO: 10,           // topar o desafio do ano: uma vez por ano (Pedro, 01/01/2027)
     INICIO: '2027-01-01',  // início da temporada (Pedro, 11/12: lançamento em janeiro/2027; antes disso é teste e não pontua)
     TESTE_3K: 0            // corrida: pontos só por fazer o teste de 3 km (Pedro, 10/12: só presença e evolução pontuam)
   },
